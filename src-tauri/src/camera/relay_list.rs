@@ -8,7 +8,7 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
-fn global(ip: Ipv4Addr) -> bool {
+pub(super) fn global(ip: Ipv4Addr) -> bool {
     !ip.is_private()
         && !ip.is_loopback()
         && !ip.is_multicast()
@@ -49,13 +49,13 @@ pub(super) fn servers(raw: &str) -> Vec<Ipv4Addr> {
         })
         .unwrap_or_default()
 }
-fn pack(kind: u8, body: &[u8]) -> Vec<u8> {
+pub(super) fn pack(kind: u8, body: &[u8]) -> Vec<u8> {
     let mut p = vec![0xf1, kind];
     p.extend_from_slice(&(body.len() as u16).to_be_bytes());
     p.extend_from_slice(body);
     p
 }
-fn address(ip: Ipv4Addr, port: u16) -> [u8; 16] {
+pub(super) fn address(ip: Ipv4Addr, port: u16) -> [u8; 16] {
     let mut out = [0u8; 16];
     out[1] = 2;
     out[2..4].copy_from_slice(&port.to_le_bytes());
@@ -70,7 +70,7 @@ fn decode(data: &[u8]) -> Option<SocketAddr> {
     let port = u16::from_le_bytes([data[2], data[3]]);
     (global(ip) && port > 0).then_some(SocketAddr::new(ip.into(), port))
 }
-fn receive(
+pub(super) fn receive(
     socket: &UdpSocket,
     deadline: Instant,
     stop: &AtomicBool,

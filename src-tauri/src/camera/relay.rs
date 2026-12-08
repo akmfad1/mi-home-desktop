@@ -1,8 +1,15 @@
-//! CS2 rendezvous + direct UDP punch, ported from go2rtc PR #2264 (MIT).
-//! Endpoint pool and opaque auth flags are observed protocol constants, not user input.
-use super::{err, relay_table::TABLE, AppError, Result};
+//! CS2 rendezvous + direct UDP punch. Wire sequence (0x20 with the client's sockaddr to every
+//! init_string server, 0x21 result, 0x40 candidates, 0x41/0x42 punch) follows
+//! https://github.com/tikhonex/go2rtc/blob/cloud-relay/pkg/xiaomi/miss/cs2/conn.go (MIT).
+//! Servers come from the signed cloud init_string; the fixed pool is only a fallback.
+use super::{
+    err,
+    relay_list::{address, global, pack, receive},
+    AppError, Result,
+};
 use std::{
-    net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket},
+    collections::HashMap,
+    net::{Ipv4Addr, SocketAddr, UdpSocket},
     sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
@@ -29,142 +36,247 @@ pub(super) fn uid(id: &str) -> Result<[u8; 20]> {
     out[12..12 + parts[2].len()].copy_from_slice(parts[2].as_bytes());
     Ok(out)
 }
-fn packet(kind: u8, body: &[u8]) -> Vec<u8> {
-    let mut out = vec![0xf1, kind];
-    out.extend_from_slice(&(body.len() as u16).to_be_bytes());
-    out.extend_from_slice(body);
-    out
-}
-fn encrypt(data: &[u8]) -> Vec<u8> {
-    let mut key = [0u8; 4];
-    for b in b"SSD@cs2-network." {
-        key[0] = key[0].wrapping_add(*b);
-        key[1] = key[1].wrapping_sub(*b);
-        key[2] = key[2].wrapping_add(*b / 3);
-        key[3] ^= *b;
-    }
-    let mut prev = 0u8;
-    data.iter()
-        .map(|b| {
-            prev = *b ^ TABLE[prev.wrapping_add(key[(prev & 3) as usize]) as usize];
-            prev
-        })
-        .collect()
-}
-fn auth(uid: &[u8; 20], local: SocketAddr) -> Vec<u8> {
-    let mut body = [0u8; 84];
-    body[..20].copy_from_slice(uid);
-    body[20..36].copy_from_slice(&[0, 0, 0, 6, 0, 20, 0, 1, 0, 136, 0, 0, 122, 0, 0, 0]);
-    if let IpAddr::V4(ip) = local.ip() {
-        for offset in [36, 52] {
-            body[offset + 2..offset + 4].copy_from_slice(&local.port().to_le_bytes());
-            body[offset + 4..offset + 8].copy_from_slice(&u32::from(ip).to_le_bytes());
-        }
-    }
-    packet(0xf9, &encrypt(&body))
-}
-pub(super) fn connect(id: &str, stop: &AtomicBool) -> Result<(UdpSocket, SocketAddr)> {
+pub(super) fn connect(
+    id: &str,
+    provisioned: &[Ipv4Addr],
+    stop: &AtomicBool,
+) -> Result<(UdpSocket, SocketAddr)> {
     if stop.load(Ordering::Acquire) {
         return Err(AppError::stale());
     }
     let uid = uid(id)?;
-    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))
-        .map_err(|_| err("videoNetwork", "无法建立远程视频连接。"))?;
-    socket
-        .set_read_timeout(Some(Duration::from_millis(200)))
+    let servers = if provisioned.is_empty() {
+        &SERVERS[..]
+    } else {
+        provisioned
+    };
+    let route = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).map_err(|_| AppError::protocol())?;
+    route
+        .connect((servers[0], 32100))
         .map_err(|_| AppError::protocol())?;
-    let port = socket
-        .local_addr()
-        .map_err(|_| AppError::protocol())?
-        .port();
-    let mut body = [0u8; 36];
-    body[..20].copy_from_slice(&uid);
-    body[22..26].copy_from_slice(&(crate::models::epoch_secs() as u32).to_be_bytes());
-    let request = packet(0x20, &body);
-    let mut requests = Vec::new();
-    for ip in SERVERS {
-        let route =
-            UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).map_err(|_| AppError::protocol())?;
-        let peer = SocketAddr::new(ip.into(), 32100);
-        route.connect(peer).map_err(|_| AppError::protocol())?;
-        let local = SocketAddr::new(
-            route.local_addr().map_err(|_| AppError::protocol())?.ip(),
-            port,
-        );
-        requests.push((peer, auth(&uid, local)));
-    }
-    let deadline = Instant::now() + Duration::from_secs(20);
-    let mut last = Instant::now() - Duration::from_secs(3);
-    let mut peer = None;
-    let mut buf = [0u8; 2048];
+    let local = route.local_addr().map_err(|_| AppError::protocol())?.ip();
+    let socket =
+        UdpSocket::bind((local, 0)).map_err(|_| err("videoNetwork", "无法建立远程视频连接。"))?;
+    let servers: Vec<_> = servers
+        .iter()
+        .map(|ip| SocketAddr::new((*ip).into(), 32100))
+        .collect();
+    let timeout = Duration::from_secs(20);
+    let peer = handshake(&socket, &servers, &uid, global, timeout, stop)?;
+    Ok((socket, peer))
+}
+/// Accepts 0x21/0x40 only from the servers asked, and camera frames only from the IPs those
+/// servers returned (the camera's NAT may change the port, never the address).
+fn handshake(
+    socket: &UdpSocket,
+    servers: &[SocketAddr],
+    uid: &[u8; 20],
+    allow: fn(Ipv4Addr) -> bool,
+    timeout: Duration,
+    stop: &AtomicBool,
+) -> Result<SocketAddr> {
+    socket
+        .set_read_timeout(Some(Duration::from_millis(150)))
+        .map_err(|_| AppError::protocol())?;
+    let SocketAddr::V4(local) = socket.local_addr().map_err(|_| AppError::protocol())? else {
+        return Err(AppError::protocol());
+    };
+    let mut body = uid.to_vec();
+    body.extend_from_slice(&address(*local.ip(), local.port()));
+    let request = pack(0x20, &body);
+    let punch = pack(0x41, uid);
+    let ready = pack(0x42, uid);
+    let mut candidates: Vec<SocketAddr> = Vec::new();
+    let mut rejected: HashMap<SocketAddr, u8> = HashMap::new();
+    let deadline = Instant::now() + timeout;
+    let mut next_request = Instant::now();
+    let mut next_punch = Instant::now();
     while Instant::now() < deadline && !stop.load(Ordering::Acquire) {
-        if last.elapsed() >= Duration::from_secs(2) {
-            for (address, auth) in &requests {
-                let _ = socket.send_to(&request, address);
-                let _ = socket.send_to(auth, address);
+        if Instant::now() >= next_request {
+            for server in servers {
+                let _ = socket.send_to(&request, server);
             }
-            last = Instant::now();
+            next_request = Instant::now() + Duration::from_secs(2);
         }
-        if let Ok((len, from)) = socket.recv_from(&mut buf) {
-            if len >= 12
-                && buf[0] == 0xf1
-                && buf[1] == 0x40
-                && requests.iter().any(|(s, _)| s.ip() == from.ip())
-            {
-                let ip = Ipv4Addr::new(buf[11], buf[10], buf[9], buf[8]);
-                let port = u16::from_le_bytes(buf[6..8].try_into().unwrap());
-                if !ip.is_unspecified() && !ip.is_multicast() && !ip.is_loopback() && port > 0 {
-                    peer = Some(SocketAddr::new(ip.into(), port));
-                    break;
+        if !candidates.is_empty() && Instant::now() >= next_punch {
+            for candidate in &candidates {
+                let _ = socket.send_to(&punch, candidate);
+            }
+            next_punch = Instant::now() + Duration::from_millis(250);
+        }
+        let wake = if candidates.is_empty() {
+            next_request
+        } else {
+            next_request.min(next_punch)
+        };
+        let Some((kind, body, from)) = receive(socket, wake.min(deadline), stop) else {
+            continue;
+        };
+        let from_server = servers.contains(&from);
+        let from_candidate = candidates.iter().any(|c| c.ip() == from.ip());
+        match kind {
+            0x21 if from_server && !body.is_empty() => {
+                if body[0] == 0 {
+                    rejected.remove(&from);
+                } else {
+                    rejected.insert(from, body[0]);
+                    if rejected.len() == servers.len() {
+                        return Err(rejection());
+                    }
                 }
             }
-        }
-    }
-    let peer =
-        peer.ok_or_else(|| err("videoRelayTimeout", "远程视频服务器未返回摄像机连接信息。"))?;
-    let mut punch = packet(0x41, &uid);
-    let deadline = Instant::now() + Duration::from_secs(15);
-    last = Instant::now() - Duration::from_secs(2);
-    while Instant::now() < deadline && !stop.load(Ordering::Acquire) {
-        if last.elapsed() >= Duration::from_millis(500) {
-            let _ = socket.send_to(&punch, peer);
-            last = Instant::now();
-        }
-        if let Ok((len, from)) = socket.recv_from(&mut buf) {
-            if from == peer && len >= 4 && buf[0] == 0xf1 {
-                match buf[1] {
-                    0x42 => return Ok((socket, peer)),
-                    0x41 => punch = buf[..len].to_vec(),
-                    _ => {}
+            0x40 if from_server && body.len() >= 16 => {
+                let ip = Ipv4Addr::new(body[7], body[6], body[5], body[4]);
+                // Servers encode this port in either byte order; punch both readings.
+                for port in [
+                    u16::from_le_bytes([body[2], body[3]]),
+                    u16::from_be_bytes([body[2], body[3]]),
+                ] {
+                    let candidate = SocketAddr::new(ip.into(), port);
+                    if allow(ip)
+                        && port > 0
+                        && candidates.len() < 16
+                        && !candidates.contains(&candidate)
+                    {
+                        candidates.push(candidate);
+                        let _ = socket.send_to(&punch, candidate);
+                    }
                 }
             }
+            0x41 if from_candidate => {
+                let _ = socket.send_to(&ready, from);
+                let _ = socket.send_to(&punch, from);
+            }
+            0x42 | 0xd0 | 0xd1 if from_candidate => {
+                for _ in 0..4 {
+                    let _ = socket.send_to(&ready, from);
+                }
+                return Ok(from);
+            }
+            _ => {}
         }
     }
     if stop.load(Ordering::Acquire) {
         return Err(AppError::stale());
     }
+    if !rejected.is_empty() && candidates.is_empty() {
+        return Err(rejection());
+    }
+    if candidates.is_empty() {
+        return Err(err(
+            "videoRelayTimeout",
+            "远程视频服务器未返回摄像机连接信息。",
+        ));
+    }
     Err(err("videoPunchTimeout", "摄像机未完成远程视频握手。"))
+}
+fn rejection() -> AppError {
+    err("videoRelayRejected", "远程视频服务器拒绝了此摄像机的连接请求。")
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn any(_: Ipv4Addr) -> bool {
+        true
+    }
+    fn mock() -> UdpSocket {
+        let s = UdpSocket::bind("127.0.0.1:0").unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+        s
+    }
+    fn candidate(addr: SocketAddr) -> Vec<u8> {
+        let SocketAddr::V4(v4) = addr else { panic!() };
+        pack(0x40, &address(*v4.ip(), v4.port()))
+    }
     #[test]
     fn identifiers_are_canonical_and_bounded() {
         assert_eq!(
             &uid("ABCDEF-123456-GHIJK").unwrap()[8..12],
             &123456u32.to_be_bytes()
         );
+        assert!(uid("XMSYGHA-123456-ABCDE").is_ok());
         assert!(uid("TOOLONGID-1-ABC").is_err());
         assert!(uid("A-4294967296-B").is_err());
     }
     #[test]
-    fn auth_has_fixed_size_without_identifier_leak() {
-        let p = auth(
-            &uid("ABCDEF-123456-GHIJK").unwrap(),
-            "192.168.1.2:1234".parse().unwrap(),
-        );
-        assert_eq!(p.len(), 88);
-        assert_eq!(&p[..4], &[0xf1, 0xf9, 0, 84]);
-        assert!(!p.windows(6).any(|s| s == b"ABCDEF"));
+    fn punches_only_server_provided_candidates() {
+        let id = uid("ABCDEF-123456-GHIJK").unwrap();
+        let (server, camera, spoof) = (mock(), mock(), mock());
+        let client = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let client_port = client.local_addr().unwrap().port();
+        let servers = [server.local_addr().unwrap()];
+        let camera_addr = camera.local_addr().unwrap();
+        let spoof_addr = spoof.local_addr().unwrap();
+        let rendezvous = std::thread::spawn(move || {
+            let mut b = [0u8; 2048];
+            let (len, from) = server.recv_from(&mut b).unwrap();
+            assert_eq!(&b[..4], &[0xf1, 0x20, 0, 36]);
+            assert_eq!(&b[4..24], &id);
+            assert_eq!(&b[24..len], &address(Ipv4Addr::LOCALHOST, client_port));
+            // A foreign host can neither inject a candidate nor complete the punch.
+            spoof.send_to(&candidate(spoof_addr), from).unwrap();
+            spoof.send_to(&pack(0x42, &id), from).unwrap();
+            server.send_to(&pack(0x21, &[0, 0, 0, 0]), from).unwrap();
+            server.send_to(&candidate(camera_addr), from).unwrap();
+            spoof.set_read_timeout(Some(Duration::from_millis(500))).unwrap();
+            assert!(spoof.recv_from(&mut b).map(|(_, f)| f != from).unwrap_or(true));
+        });
+        let peer = std::thread::spawn(move || {
+            let mut b = [0u8; 2048];
+            let (len, from) = camera.recv_from(&mut b).unwrap();
+            assert_eq!(&b[..len], &pack(0x41, &id)[..]);
+            camera.send_to(&pack(0x41, &id), from).unwrap();
+            loop {
+                let (len, from) = camera.recv_from(&mut b).unwrap();
+                if b[1] == 0x42 {
+                    assert_eq!(&b[..len], &pack(0x42, &id)[..]);
+                    camera.send_to(&pack(0x42, &id), from).unwrap();
+                    return;
+                }
+            }
+        });
+        let stop = AtomicBool::new(false);
+        let timeout = Duration::from_secs(5);
+        let found = handshake(&client, &servers, &id, any, timeout, &stop).unwrap();
+        assert_eq!(found, camera_addr);
+        rendezvous.join().unwrap();
+        peer.join().unwrap();
+    }
+    #[test]
+    fn refusal_from_every_server_is_reported_without_waiting() {
+        let id = uid("ABCDEF-123456-GHIJK").unwrap();
+        let server = mock();
+        let servers = [server.local_addr().unwrap()];
+        let refuse = std::thread::spawn(move || {
+            let mut b = [0u8; 2048];
+            let (_, from) = server.recv_from(&mut b).unwrap();
+            server.send_to(&pack(0x21, &[0xfd, 0, 0, 0]), from).unwrap();
+        });
+        let client = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let started = Instant::now();
+        let stop = AtomicBool::new(false);
+        let timeout = Duration::from_secs(10);
+        let error = handshake(&client, &servers, &id, any, timeout, &stop).unwrap_err();
+        assert_eq!(error.kind, "videoRelayRejected");
+        assert!(started.elapsed() < Duration::from_secs(3));
+        refuse.join().unwrap();
+    }
+    #[test]
+    fn private_candidates_are_never_punched() {
+        let id = uid("ABCDEF-123456-GHIJK").unwrap();
+        let server = mock();
+        let servers = [server.local_addr().unwrap()];
+        let offer = std::thread::spawn(move || {
+            let mut b = [0u8; 2048];
+            let (_, from) = server.recv_from(&mut b).unwrap();
+            let private = candidate("192.168.1.5:4000".parse().unwrap());
+            server.send_to(&private, from).unwrap();
+        });
+        let client = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let stop = AtomicBool::new(false);
+        let timeout = Duration::from_millis(800);
+        let error = handshake(&client, &servers, &id, global, timeout, &stop).unwrap_err();
+        assert_eq!(error.kind, "videoRelayTimeout");
+        offer.join().unwrap();
     }
 }

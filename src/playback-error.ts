@@ -42,6 +42,9 @@ export function cameraViewMessage(issue:AppError|undefined,fallback:string):stri
   case 'videoQualityRestore':return '未收到所选画质的画面。';
   case 'videoTransportUnavailable':return '没有可用的摄像机视频连接。';
   case 'videoConnectTimeout':return '连接摄像机超时。';
+  case 'videoRelayDiscovery':case 'videoRelayTimeout':return '小米远程视频服务器未返回摄像机连接信息。';
+  case 'videoRelayRejected':return '小米远程视频服务器拒绝了此摄像机的连接请求。';
+  case 'videoPunchTimeout':return '摄像机未完成远程视频握手，请确认摄像机在线。';
   case 'videoDecode':return '视频无法解码。';
   case 'videoRender':return '视频已解码，但无法显示画面。';
   case 'videoRuntime':return playbackMessage('runtime');

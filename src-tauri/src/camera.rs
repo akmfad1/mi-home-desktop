@@ -16,7 +16,6 @@ mod record_cache;
 mod record_writer;
 mod relay;
 mod relay_list;
-mod relay_table;
 pub mod saved_media;
 pub mod startup;
 mod transport;
@@ -760,7 +759,9 @@ impl Sessions {
                             err("videoTransportUnavailable", "云端未提供远程视频标识。")
                     })?;
                     let peer = relay_list::connect(uid, &config.servers, &worker_stop)
-                        .or_else(|error| relay::connect(uid, &worker_stop).map_err(|_| error))?;
+                        .or_else(|error| {
+                            relay::connect(uid, &config.servers, &worker_stop).map_err(|_| error)
+                        })?;
                     transport::Connection::from_relay(peer)
                 };
                 let local = || -> Result<transport::Connection> {
