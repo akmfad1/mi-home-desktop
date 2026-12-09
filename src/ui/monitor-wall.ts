@@ -31,7 +31,7 @@ function monitorWindow(enabled:boolean,error:(e:unknown)=>void,startupTicket?:st
 
 
 export class MonitorWall {
- readonly root=element('main','monitor-wall');private grid=monitorGridView();private empty=element('div','monitor-empty','当前家庭暂无可显示的摄像头');
+ readonly root=element('main','monitor-wall');private grid=monitorGridView();private empty=element('div','monitor-empty','No cameras to show in this home');
  private tiles=new Map<string,Tile>();private connection:MonitorConnection;private key='';private context?:MonitorContext;private paused=false;private presentationHidden=false;private enabled=false;private observer:ResizeObserver;
  private detail?:MonitorDetailView&{leaseId:string;closing?:boolean};
  private detailOpening?:MonitorDetailView;
@@ -70,7 +70,7 @@ export class MonitorWall {
    const detail=this.detail;
    return detail?.tile.device.did===row.did&&detail.revision===row.revision&&detail.tile.page.acceleratedReplay;
   });
-  this.root.append(this.grid,this.empty,this.pager.root);this.root.setAttribute('aria-label','监控模式');
+  this.root.append(this.grid,this.empty,this.pager.root);this.root.setAttribute('aria-label','Monitor mode');
   this.root.tabIndex=0;
   this.root.addEventListener('contextmenu',event=>{
    if((event.target as Element).closest('.monitor-detail'))return;
@@ -140,7 +140,7 @@ export class MonitorWall {
   const homeNames=displayHomeId?undefined:Object.fromEntries(members.map(({home})=>[home.id,home.name]));
   const homeId=displayHomeId??view.homes[0]?.home.id??'';
   const savedOrder=displayHomeId===undefined?view.deviceOrder:view.homes.find(row=>row.home.id===displayHomeId)?.deviceOrder;
-  this.empty.textContent=view.incomplete&&!members.some(member=>!member.excluded)?'摄像头列表读取失败':'当前家庭暂无可显示的摄像头';
+  this.empty.textContent=view.incomplete&&!members.some(member=>!member.excluded)?'Could not read the camera list':'No cameras to show in this home';
   this.updateSelection({
    snapshot:{homeId,generation:view.generation,devices:members.map(m=>m.device)},excluded,
    scope:{allHomes:true,memberHomes,homeNames,displayHomeId},account,ordering:ordering??{ids:savedOrder??[]},
@@ -354,11 +354,11 @@ export class MonitorWall {
    command:(revision,operation)=>this.connection.command(device.did,revision,operation),
    screenshot:(revision,png)=>this.connection.screenshot(device.did,revision,png),
    context:this.context?{homeId:this.context.memberHomes?.[device.did]??this.context.homeId,generation:this.context.generation,did:device.did}:undefined,
-   label:this.context?.homeNames?`${device.name} · ${this.context.homeNames[this.context.memberHomes?.[device.did]??'']} · ${device.roomName||'未分配房间'}`:undefined,
+   label:this.context?.homeNames?`${device.name} · ${this.context.homeNames[this.context.memberHomes?.[device.did]??'']} · ${device.roomName||'No room'}`:undefined,
    open:view=>{if(this.detail?.tile===tile)void this.closeDetail();else void this.openDetail(tile,view);},
-   detailCommand:(revision,operation)=>{const d=this.detail;if(!d||d.tile!==tile||d.revision!==revision)throw Error('详情连接已关闭。');return this.connection.detailCommand(device.did,revision,d.leaseId,operation);},
+   detailCommand:(revision,operation)=>{const d=this.detail;if(!d||d.tile!==tile||d.revision!==revision)throw Error('The details connection is closed.');return this.connection.detailCommand(device.did,revision,d.leaseId,operation);},
    microphone:(revision,packet):Promise<void>=>{
-    const d=this.detail;if(d&&d.tile===tile){if(d.revision!==revision)throw Error('对讲连接已关闭。');return this.connection.microphone(device.did,revision,d.leaseId,packet);}
+    const d=this.detail;if(d&&d.tile===tile){if(d.revision!==revision)throw Error('The talk connection is closed.');return this.connection.microphone(device.did,revision,d.leaseId,packet);}
     return this.connection.microphone(device.did,revision,null,packet);
    },
    beforeTalk:async()=>{await Promise.all([...this.tiles.values()].filter(other=>other!==tile).map(other=>other.page.stopTalk()));},
@@ -393,11 +393,11 @@ export class MonitorWall {
   const epoch=++this.detailEpoch,revision=tile.routeRevision;
   const current=()=>epoch===this.detailEpoch&&this.enabled&&tile.routeRevision===revision;
   const root=element('dialog','monitor-detail');
-  const loading=deviceOpeningStage(tile.device.name,()=>void this.closeDetail(),'返回监控');
+  const loading=deviceOpeningStage(tile.device.name,()=>void this.closeDetail(),'Back to monitor');
   const backdrop=element('div','monitor-detail-backdrop',loading);
   const opening={tile,revision,root,returnTo};
   this.detailOpening=opening;
-  root.setAttribute('aria-label',tile.device.name+'设备详情');
+  root.setAttribute('aria-label',tile.device.name+'Device details');
   root.addEventListener('cancel',e=>{e.preventDefault();this.handleEscape();});
   dismissOnBackdrop(backdrop,()=>{
    if(this.detailOpening===opening||this.detail?.root===root&&!tile.page.dismissPopup())void this.closeDetail();
@@ -472,7 +472,7 @@ export class MonitorWall {
   clearTimeout(this.renewTimer);this.renewTimer=undefined;
   this.homePicker?.dismiss();this.homePicker?.root.remove();this.homePicker=undefined;this.switchingHome=false;
   this.splitLenses=false;
-  this.empty.textContent='当前家庭暂无可显示的摄像头';document.body.classList.remove('monitor-mode');
+  this.empty.textContent='No cameras to show in this home';document.body.classList.remove('monitor-mode');
   this.selection=undefined;this.views.clear();this.groupKey='';this.order=[];this.page=0;this.pageCount=0;this.preset=1;this.pager.root.hidden=true;
  }
 }

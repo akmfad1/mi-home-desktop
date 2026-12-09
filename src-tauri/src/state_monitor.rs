@@ -11,7 +11,7 @@ impl AppState {
         if session.auth_version == account_epoch && session.authenticated()
             && session.cloud.as_ref().is_some_and(|current| !Arc::ptr_eq(current, source))
         {
-            return Err(AppError::new("monitorSessionRenewed", "登录已更新，正在重新连接。", true));
+            return Err(AppError::new("monitorSessionRenewed", "Sign-in refreshed; reconnecting.", true));
         }
         result
     }
@@ -40,7 +40,7 @@ impl AppState {
             operation,
             Operation::Quality { .. } | Operation::Record { .. } | Operation::Microphone { .. }
         ) {
-            return Err(AppError::invalid("此操作需要专用接口。"));
+            return Err(AppError::invalid("This action needs a dedicated interface."));
         }
         if device.shared_read_only
             && matches!(
@@ -48,7 +48,7 @@ impl AppState {
                 Operation::Talk { enabled: true } | Operation::Ptz { .. }
             )
         {
-            return Err(AppError::invalid("此共享设备仅有读取权限。"));
+            return Err(AppError::invalid("This shared device is read-only."));
         }
         self.monitors
             .detail_operation(&target, &lease_id, &operation)?;
@@ -84,7 +84,7 @@ impl AppState {
             || !crate::camera::media_control::device_features(&device).talk
             || packet.len() > 1700
         {
-            return Err(AppError::invalid("此对讲请求无效。"));
+            return Err(AppError::invalid("Invalid talk request."));
         }
         let (stream, session) = match lease_id.as_deref() {
             Some(lease) => self.monitors.detail_route(&target, lease, None)?,
@@ -92,7 +92,7 @@ impl AppState {
         };
         let packet = base64::engine::general_purpose::STANDARD
             .decode(packet)
-            .map_err(|_| AppError::invalid("音频包无效。"))?;
+            .map_err(|_| AppError::invalid("Invalid audio packet."))?;
         stream
             .command(
                 &target.home_id,
@@ -158,7 +158,7 @@ impl AppState {
         ) && (device.shared_read_only
             || !crate::camera::media_control::device_features(&device).talk)
         {
-            return Err(AppError::invalid("此设备不提供可写的对讲权限。"));
+            return Err(AppError::invalid("This device does not allow talking."));
         }
         let (stream, session) = self.monitors.route(&target)?;
         let recording = destination.map(|path| crate::camera::media_control::RecordSettings {
@@ -198,11 +198,11 @@ impl AppState {
         use base64::Engine;
         self.validate_monitor_media_target(&target).await?;
         if png.len() > 44 * 1024 * 1024 {
-            return Err(AppError::invalid("截图数据过大。"));
+            return Err(AppError::invalid("The snapshot data is too large."));
         }
         let bytes = base64::engine::general_purpose::STANDARD
             .decode(png)
-            .map_err(|_| AppError::invalid("截图数据无效。"))?;
+            .map_err(|_| AppError::invalid("Invalid snapshot data."))?;
         self.camera_exports.screenshot(
             &target.home_id,
             target.generation,
@@ -219,7 +219,7 @@ impl AppState {
         split_lenses: bool,
     ) -> Result<String> {
         if !crate::monitor::valid_selection(&dids) {
-            return Err(AppError::invalid("摄像头列表无效。"));
+            return Err(AppError::invalid("Invalid camera list."));
         }
         let _serial = self.local_preferences.lock().await;
         let _lifecycle = self.camera_lifecycle.lock().await;
@@ -229,7 +229,7 @@ impl AppState {
             if dids.iter().any(|id| {
                 !inner.devices.iter().any(|d| &d.did == id && crate::monitor::eligible(d))
             }) {
-                return Err(AppError::invalid("摄像头列表已变化。"));
+                return Err(AppError::invalid("The camera list has changed."));
             }
             let cloud = inner.cloud.as_ref().ok_or_else(AppError::auth)?;
             PreferenceStore::scope(&cloud.credentials.user_id, &cloud.credentials.region)
@@ -241,7 +241,7 @@ impl AppState {
             Ok::<_, AppError>((excluded, store.camera_qualities(&scope)?))
         })
         .await
-        .map_err(|_| AppError::new("localPreferences", "本地设置无法读取，请重试。", true))??;
+        .map_err(|_| AppError::new("localPreferences", "Local settings cannot be read. Please try again.", true))??;
         self.inner.lock().await.check(&home_id, generation)?;
         #[cfg(feature = "desktop")]
         for did in &dids { crate::camera_card_preview::release_camera(&home_id, did).await; }
@@ -320,7 +320,7 @@ impl AppState {
         }
         Err(AppError::new(
             "videoStopping",
-            "视频连接尚未完成关闭。",
+            "The video connection is still closing.",
             true,
         ))
     }

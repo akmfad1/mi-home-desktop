@@ -189,7 +189,7 @@ impl Runtime {
         }
         Err(crate::error::AppError::new(
             "windowUnavailable",
-            "主窗口尚未就绪。",
+            "The main window is not ready yet.",
             true,
         ))
     }
@@ -426,13 +426,13 @@ fn tray(app: &tauri::AppHandle) -> tauri::Result<()> {
         menu::{Menu, MenuItem},
         tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     };
-    let open = MenuItem::with_id(app, "open", "打开软件", true, None::<&str>)?;
-    let monitor = MenuItem::with_id(app, "monitor", "进入监控", true, None::<&str>)?;
-    let settings = MenuItem::with_id(app, "settings", "设置", true, None::<&str>)?;
-    let exit = MenuItem::with_id(app, "exit", "退出", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", "Open Mi Home", true, None::<&str>)?;
+    let monitor = MenuItem::with_id(app, "monitor", "Open monitor", true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
+    let exit = MenuItem::with_id(app, "exit", "Exit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &monitor, &settings, &exit])?;
     let mut builder = TrayIconBuilder::with_id("mijia-main")
-        .tooltip("米家Desktop")
+        .tooltip("Mi Home Desktop")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -534,7 +534,7 @@ impl PowerRequest {
     fn new() -> Option<Self> {
         unsafe {
             use windows_sys::Win32::System::{Power::*, Threading::*};
-            let mut reason = "米家Desktop 全屏监控\0".encode_utf16().collect::<Vec<_>>();
+            let mut reason = "Mi Home Desktop fullscreen monitor\0".encode_utf16().collect::<Vec<_>>();
             let context = REASON_CONTEXT {
                 Version: 0,
                 Flags: POWER_REQUEST_CONTEXT_SIMPLE_STRING,

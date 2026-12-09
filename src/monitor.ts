@@ -97,16 +97,16 @@ export class MonitorConnection {
  private async action<T>(did:string,revision:number,run:(c:MonitorContext,id:string)=>Promise<T>):Promise<T>{
   const c=this.context,id=this.id,epoch=this.epoch;
   const current=()=>epoch===this.epoch&&this.revisions.get(did)===revision;
-  if(!c||!id||!current())throw {kind:'staleContext',message:'视频会话已改变。',retryable:false};
+  if(!c||!id||!current())throw {kind:'staleContext',message:'The video session has changed.',retryable:false};
   const result=await run({...c,homeId:c.memberHomes?.[did]??c.homeId},id);
-  if(!current())throw {kind:'staleContext',message:'视频会话已改变。',retryable:false};
+  if(!current())throw {kind:'staleContext',message:'The video session has changed.',retryable:false};
   return result;
  }
- command(did:string,revision:number,operation:MonitorOperation):Promise<CameraReply>{return this.action(did,revision,(c,id)=>{if(!this.transport.command)throw {kind:'unsupported',message:'当前连接不支持此操作。',retryable:false};return this.transport.command(c,id,did,revision,operation);});}
- screenshot(did:string,revision:number,png:string):Promise<SavedCameraMedia|null>{return this.action(did,revision,(c,id)=>{if(!this.transport.screenshot)throw {kind:'unsupported',message:'当前连接不支持截图。',retryable:false};return this.transport.screenshot(c,id,did,revision,png);});}
- detailOpen(did:string,revision:number):Promise<MonitorDetail>{return this.action(did,revision,(c,id)=>{if(!this.transport.detailOpen)throw Error('当前连接不支持设备详情。');return this.transport.detailOpen(c,id,did,revision);});}
- detailCommand(did:string,revision:number,leaseId:string,operation:CameraOperation):Promise<CameraReply>{return this.action(did,revision,(c,id)=>{if(!this.transport.detailCommand)throw Error('详情连接已关闭。');return this.transport.detailCommand(c,id,did,revision,leaseId,operation);});}
- microphone(did:string,revision:number,leaseId:string|null,packet:string):Promise<void>{return this.action(did,revision,(c,id)=>{if(!this.transport.microphone)throw Error('对讲连接已关闭。');return this.transport.microphone(c,id,did,revision,leaseId,packet);});}
+ command(did:string,revision:number,operation:MonitorOperation):Promise<CameraReply>{return this.action(did,revision,(c,id)=>{if(!this.transport.command)throw {kind:'unsupported',message:'This connection does not support this action.',retryable:false};return this.transport.command(c,id,did,revision,operation);});}
+ screenshot(did:string,revision:number,png:string):Promise<SavedCameraMedia|null>{return this.action(did,revision,(c,id)=>{if(!this.transport.screenshot)throw {kind:'unsupported',message:'This connection does not support snapshots.',retryable:false};return this.transport.screenshot(c,id,did,revision,png);});}
+ detailOpen(did:string,revision:number):Promise<MonitorDetail>{return this.action(did,revision,(c,id)=>{if(!this.transport.detailOpen)throw Error('This connection does not support device details.');return this.transport.detailOpen(c,id,did,revision);});}
+ detailCommand(did:string,revision:number,leaseId:string,operation:CameraOperation):Promise<CameraReply>{return this.action(did,revision,(c,id)=>{if(!this.transport.detailCommand)throw Error('The details connection is closed.');return this.transport.detailCommand(c,id,did,revision,leaseId,operation);});}
+ microphone(did:string,revision:number,leaseId:string|null,packet:string):Promise<void>{return this.action(did,revision,(c,id)=>{if(!this.transport.microphone)throw Error('The talk connection is closed.');return this.transport.microphone(c,id,did,revision,leaseId,packet);});}
  detailClose(did:string,revision:number,leaseId:string):Promise<void>{return this.action(did,revision,(c,id)=>this.transport.detailClose?.(c,id,did,revision,leaseId)??Promise.resolve());}
  close():void {
   ++this.epoch;if(this.timer!==undefined)clearTimeout(this.timer);this.timer=undefined;

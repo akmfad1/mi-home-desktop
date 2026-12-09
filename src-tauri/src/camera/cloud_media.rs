@@ -42,7 +42,7 @@ impl PlaybackSessions {
         let session = uuid::Uuid::new_v4().to_string();
         let mut sessions = self.0.lock().map_err(|_| AppError::stale())?;
         if sessions.len() >= 4 {
-            return Err(AppError::new("cloudVideoBusy", "云录像连接繁忙，请重试。", true));
+            return Err(AppError::new("cloudVideoBusy", "The cloud recording connection is busy. Please try again.", true));
         }
         let parts = manifest.durations.clone();
         sessions.insert(session.clone(), Arc::new(Playback {
@@ -234,7 +234,7 @@ impl Manifest {
     async fn key(&self, cloud: &Cloud, device: &Device) -> Result<Vec<u8>> {
         let key = cloud.camera_cloud_segment(device, &self.key, true).await?;
         if key.len() != 16 {
-            return Err(AppError::new("cloudVideoKey", "云端录像暂时无法取得播放密钥。", true));
+            return Err(AppError::new("cloudVideoKey", "Cannot get the cloud recording playback key right now.", true));
         }
         Ok(key)
     }
@@ -246,11 +246,11 @@ impl Manifest {
             .map_err(|_| AppError::protocol())?
             .decrypt_padded_mut::<Pkcs7>(&mut encrypted)
             .map_err(|_| {
-                AppError::new("cloudVideoDecrypt", "云端录像暂时无法解密，请重试。", true)
+                AppError::new("cloudVideoDecrypt", "Cannot decrypt the cloud recording right now. Please try again.", true)
             })?.len();
         encrypted.truncate(size);
         if size < 16 || encrypted[4..8] != *b"ftyp" || size > MAX_VIDEO {
-            return Err(AppError::new("cloudVideoFormat", "此云录像的媒体格式暂时无法播放。", true));
+            return Err(AppError::new("cloudVideoFormat", "This cloud recording's media format cannot be played yet.", true));
         }
         Ok(encrypted)
     }
@@ -274,7 +274,7 @@ pub async fn playlist(cloud: &Cloud, device: &Device, date: &str, id: &str) -> R
     let record = super::events::record(cloud, device, date, id).await?;
     let file = record
         .file
-        .ok_or_else(|| AppError::invalid("此事件没有可播放的云录像。"))?;
+        .ok_or_else(|| AppError::invalid("This event has no playable cloud recording."))?;
     cloud.camera_cloud_file(device,"/common/app/m3u8",json!({"did":device.control_did(),"model":device.model,"fileId":file,"isAlarm":true,"videoCodec":"H265"}),1024*1024).await
 }
 pub async fn thumbnail(cloud: &Cloud, device: &Device, date: &str, id: &str) -> Result<Vec<u8>> {
@@ -282,7 +282,7 @@ pub async fn thumbnail(cloud: &Cloud, device: &Device, date: &str, id: &str) -> 
     let record = super::events::record(cloud, device, date, id).await?;
     let image = record
         .image
-        .ok_or_else(|| AppError::invalid("此事件没有缩略图。"))?;
+        .ok_or_else(|| AppError::invalid("This event has no thumbnail."))?;
     let mut iv = [0; 16];
     rand::rngs::OsRng.fill_bytes(&mut iv);
     let encrypted=cloud.camera_cloud_file(device,"/common/app/v1/img",json!({"did":device.control_did(),"stoId":image,"region":cloud.credentials.region.to_uppercase(),"segmentIv":STANDARD.encode(iv)}),2*1024*1024).await?;

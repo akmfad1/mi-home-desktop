@@ -12,7 +12,7 @@ interface AudioCodecs{AudioDecoder:new(callbacks:{output:(data:DecodedAudio)=>vo
 const MAX_AUDIO_DATA=64*1024;
 const AUDIO_START_TIMEOUT=2000;
 const AUDIO_RESUME_TIMEOUT=3000;
-const AUDIO_DECODE_FAILED='摄像机音轨解码失败。';
+const AUDIO_DECODE_FAILED='Could not decode the camera audio.';
 const BUFFERED_AUDIO_LIMIT=26;
 const LIVE_AUDIO_LIMIT=.7;
 
@@ -61,7 +61,7 @@ export class CameraAudio{
  }
  private resumeOutput(context:AudioContext):Promise<void>{
   const lifetime=this.outputLifetime??=new AbortController();
-  return startAudioContext(context,lifetime.signal,'本机声音输出未启动，请检查 Windows 声音输出设备。');
+  return startAudioContext(context,lifetime.signal,'Sound output did not start. Check the Windows sound output device.');
  }
  async listen(enabled:boolean):Promise<void>{
   if(!enabled){this.closeListening();return;}
@@ -72,7 +72,7 @@ export class CameraAudio{
  }
  waitForOutput():Promise<void>{
   if(this.decoded)return Promise.resolve();
-  if(!this.context)return Promise.reject(Error('声音已关闭。'));
+  if(!this.context)return Promise.reject(Error('Sound is off.'));
   return new Promise((resolve,reject)=>{
    const finish=(error?:string)=>{
     clearTimeout(timer);
@@ -80,7 +80,7 @@ export class CameraAudio{
     if(error)reject(Error(error));
     else resolve();
    };
-   const timer=setTimeout(()=>finish(this.outputError??'没有收到可播放的摄像机音频。'),AUDIO_START_TIMEOUT);
+   const timer=setTimeout(()=>finish(this.outputError??'No playable camera audio was received.'),AUDIO_START_TIMEOUT);
    this.finishFirstOutput=finish;
   });
  }
@@ -95,7 +95,7 @@ export class CameraAudio{
    }
    const rate=event.sampleRate??8000,codec=event.codec;
    if(codec!=='pcm'&&codec!=='pcma'&&codec!=='pcmu'){
-    this.outputError='摄像机返回了尚未支持的音轨编码。';
+    this.outputError='The camera sent an unsupported audio codec.';
     return;
    }
    if(codec==='pcm'&&bytes.length%2!==0)throw Error(AUDIO_DECODE_FAILED);
@@ -117,7 +117,7 @@ export class CameraAudio{
  private receiveOpus(bytes:Uint8Array,played:()=>void):void{
   const codecs=window as unknown as AudioCodecs;
   if(!codecs.AudioDecoder||!codecs.EncodedAudioChunk){
-   this.outputError='当前系统视频组件不支持摄像机的 Opus 音轨。';
+   this.outputError='The system video component does not support the camera\'s Opus audio.';
    return;
   }
   if(!this.decoder){
@@ -176,31 +176,31 @@ export class CameraAudio{
  async startMicrophone(rate:number,send:(pcm:string)=>Promise<void>,failed:(message:string)=>void,codec='opus',activity?:(speaking:boolean)=>void):Promise<void>{
   this.stopMicrophone();const epoch=this.epoch;
   const codecs=window as unknown as AudioCodecs,config={codec:'opus',sampleRate:rate,numberOfChannels:1,bitrate:32000,opus:{frameDuration:20000}};
-  if(![8000,16000].includes(rate))throw Error('此摄像头的麦克风采样格式尚未支持。');
-  if(!['opus','pcma'].includes(codec))throw Error('尚未支持此摄像机的麦克风编码。');
-  if(codec==='opus'&&(!codecs.AudioEncoder||!codecs.AudioData||!(await codecs.AudioEncoder.isConfigSupported(config)).supported))throw Error('当前系统视频组件 不支持此摄像机需要的 Opus 麦克风编码。');
+  if(![8000,16000].includes(rate))throw Error('This camera\'s microphone sample format is not supported yet.');
+  if(!['opus','pcma'].includes(codec))throw Error('This camera\'s microphone codec is not supported yet.');
+  if(codec==='opus'&&(!codecs.AudioEncoder||!codecs.AudioData||!(await codecs.AudioEncoder.isConfigSupported(config)).supported))throw Error('The system video component does not support the Opus microphone codec this camera needs.');
   if(epoch!==this.epoch)return;
-  if(!navigator.mediaDevices?.getUserMedia)throw Error('当前系统视频组件 无法申请麦克风，请确认系统麦克风权限后重试。');
+  if(!navigator.mediaDevices?.getUserMedia)throw Error('The system video component cannot access the microphone. Check the system microphone permission and try again.');
   try{
   const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
   if(epoch!==this.epoch){stream.getTracks().forEach(t=>t.stop());return;}
-  this.microphone=stream;if(!this.microphoneActive)throw Error('没有取得可用的麦克风音轨。');
+  this.microphone=stream;if(!this.microphoneActive)throw Error('No usable microphone track was obtained.');
   // Capture at the browser/device rate; convert before encoding instead of
   // rejecting 44.1/48kHz hardware or forcing a low-rate hardware context.
   this.microphoneEvents=new AbortController();const signal=this.microphoneEvents.signal;
   const context=new AudioContext();this.microphoneContext=context;
-  await startAudioContext(context,signal,'本机麦克风音频未启动，请检查 Windows 麦克风输入设备。');
+  await startAudioContext(context,signal,'Microphone audio did not start. Check the Windows microphone input device.');
   if(epoch!==this.epoch)return;
   this.source=context.createMediaStreamSource(stream);this.processor=context.createScriptProcessor(1024,1,1);let samples=0;
   if(activity)this.voice=new CameraVoiceActivity(speaking=>{if(epoch===this.epoch)activity(speaking);});
   context.addEventListener('statechange',()=>{if(epoch===this.epoch&&context.state!=='running')this.voice?.reset();},{signal});
-  const enqueue=(bytes:Uint8Array)=>{if(epoch!==this.epoch)return;let binary='';bytes.forEach(b=>binary+=String.fromCharCode(b));this.microphoneQueue.push(btoa(binary));if(this.microphoneQueue.length>12){this.stopMicrophone();failed('麦克风发送未及时完成，通话已结束。');return;}if(this.sending)return;this.sending=true;void(async()=>{try{while(epoch===this.epoch&&this.microphoneQueue.length){await send(this.microphoneQueue.shift()!);}}catch(e){if(epoch===this.epoch){this.stopMicrophone();failed((e as Error)?.message??'麦克风发送中断。');}}finally{if(epoch===this.epoch)this.sending=false;}})();};
+  const enqueue=(bytes:Uint8Array)=>{if(epoch!==this.epoch)return;let binary='';bytes.forEach(b=>binary+=String.fromCharCode(b));this.microphoneQueue.push(btoa(binary));if(this.microphoneQueue.length>12){this.stopMicrophone();failed('Microphone sending fell behind, so the call ended.');return;}if(this.sending)return;this.sending=true;void(async()=>{try{while(epoch===this.epoch&&this.microphoneQueue.length){await send(this.microphoneQueue.shift()!);}}catch(e){if(epoch===this.epoch){this.stopMicrophone();failed((e as Error)?.message??'Microphone sending was interrupted.');}}finally{if(epoch===this.epoch)this.sending=false;}})();};
   const fail=(message:string)=>{if(epoch===this.epoch){this.stopMicrophone();failed(message);}};
-  for(const track of stream.getAudioTracks()){track.addEventListener('ended',()=>fail('麦克风已断开，通话已结束。'),{once:true,signal});track.addEventListener('mute',()=>{if(epoch===this.epoch)this.voice?.reset();},{signal});}
+  for(const track of stream.getAudioTracks()){track.addEventListener('ended',()=>fail('The microphone was disconnected, so the call ended.'),{once:true,signal});track.addEventListener('mute',()=>{if(epoch===this.epoch)this.voice?.reset();},{signal});}
   if(codec==='opus'){this.encoder=new codecs.AudioEncoder({output:packet=>{if(epoch!==this.epoch)return;const bytes=new Uint8Array(packet.byteLength);packet.copyTo(bytes);enqueue(bytes);},error:e=>fail(e.message)});this.encoder.configure(config);}
   const frames=new CameraMicrophoneFrames(rate,input=>{
    if(epoch!==this.epoch)return;this.voice?.push(input,rate);if(codec==='pcma'){enqueue(encodePcma(input));return;}
-   if((this.encoder?.encodeQueueSize??0)>8){fail('本机音频编码未及时完成，通话已结束。');return;}
+   if((this.encoder?.encodeQueueSize??0)>8){fail('Audio encoding fell behind, so the call ended.');return;}
    const frame=new codecs.AudioData({format:'f32-planar',sampleRate:rate,numberOfFrames:input.length,numberOfChannels:1,timestamp:Math.round(samples*1000000/rate),data:input});samples+=input.length;try{this.encoder!.encode(frame);}finally{frame.close();}
   });
   this.processor.onaudioprocess=event=>{
@@ -232,9 +232,9 @@ export class CameraAudio{
   this.outputError=undefined;
  }
  closeListening():void{
-  this.outputLifetime?.abort(Error('声音已关闭。'));
+  this.outputLifetime?.abort(Error('Sound is off.'));
   this.outputLifetime=undefined;
-  this.finishFirstOutput?.('声音已关闭。');
+  this.finishFirstOutput?.('Sound is off.');
   this.clearPlayback();
   this.decoded=0;
   this.gain?.disconnect();
@@ -247,8 +247,8 @@ export class CameraAudio{
 }
 function microphoneError(error:unknown):string{
  const name=(error as {name?:string})?.name;
- if(name==='NotAllowedError'||name==='SecurityError')return '麦克风访问被拒绝。请允许本应用使用麦克风，并检查 Windows“隐私和安全性 → 麦克风”中的桌面应用权限。';
- if(name==='NotFoundError')return '未找到麦克风，请连接或启用录音设备后重试。';
- if(name==='NotReadableError'||name==='AbortError')return '麦克风暂时无法使用，请检查设备是否被占用或已断开。';
- return (error as Error)?.message??'麦克风启动失败，请检查录音设备和权限。';
+ if(name==='NotAllowedError'||name==='SecurityError')return 'Microphone access was denied. Allow this app to use the microphone and check desktop app access under Windows "Privacy & security → Microphone".';
+ if(name==='NotFoundError')return 'No microphone found. Connect or enable a recording device and try again.';
+ if(name==='NotReadableError'||name==='AbortError')return 'The microphone is unavailable. Check whether it is in use or disconnected.';
+ return (error as Error)?.message??'The microphone failed to start. Check the recording device and permissions.';
 }

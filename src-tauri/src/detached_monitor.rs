@@ -87,7 +87,7 @@ impl DetachedMonitor {
         let _opening = self.opening.lock().await;
         if let Some(ticket) = startup_ticket {
             if !runtime.startup_monitor_current(ticket) {
-                return Err(AppError::new("startupMonitorCancelled", "启动监控已取消。", false));
+                return Err(AppError::new("startupMonitorCancelled", "Starting the monitor was cancelled.", false));
             }
         } else {
             runtime.cancel_startup_monitor();
@@ -99,7 +99,7 @@ impl DetachedMonitor {
 
     pub(crate) fn check_inline(&self, runtime: &Runtime) -> Result<()> {
         if self.label().is_some() || runtime.is_exiting() {
-            return Err(AppError::new("monitorWindowOpen", "监控窗口已打开。", false));
+            return Err(AppError::new("monitorWindowOpen", "The monitor window is already open.", false));
         }
         Ok(())
     }
@@ -151,7 +151,7 @@ impl DetachedMonitor {
                 (home.scope, Some(home.home_id))
             }
             StartupTarget::All { scope, all_homes: true } => (scope, None),
-            _ => return Err(AppError::invalid("请选择要监控的家庭。")),
+            _ => return Err(AppError::invalid("Choose a home to monitor.")),
         };
         if explicit_target {
             let state = app.state::<AppState>();
@@ -204,7 +204,7 @@ impl DetachedMonitor {
             }
             let (width, minimum_width) = initial_widths(app);
             let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("monitor.html".into()))
-                .title("米家监控")
+                .title("Mi Home Monitor")
                 .inner_size(width, crate::monitor_window::logical_height(width))
                 .min_inner_size(minimum_width, crate::monitor_window::logical_height(minimum_width))
                 .center()
@@ -280,7 +280,7 @@ impl DetachedMonitor {
 }
 
 fn unavailable() -> AppError {
-    AppError::new("windowUnavailable", "无法打开监控窗口，请重试。", true)
+    AppError::new("windowUnavailable", "Cannot open the monitor window. Please try again.", true)
 }
 
 fn initial_widths(app: &AppHandle) -> (f64, f64) {
@@ -396,7 +396,7 @@ pub(crate) fn guard(
 ) -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     move |invoke| {
         if DetachedMonitor::is_label(invoke.message.webview_ref().label()) && !allows(invoke.message.command()) {
-            invoke.resolver.reject(AppError::invalid("此窗口无法执行该操作。"));
+            invoke.resolver.reject(AppError::invalid("This window cannot do that."));
             return true;
         }
         handler(invoke)

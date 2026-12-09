@@ -38,7 +38,7 @@ function captionIcon(kind:CaptionIcon):SVGSVGElement {
 }
 
 /** Separate from App renders so device updates never recreate the window frame. */
-export function mountDesktopFrame(native:DesktopWindow,title='米家'):HTMLElement {
+export function mountDesktopFrame(native:DesktopWindow,title='Mi Home'):HTMLElement {
   const lifetime=new AbortController();let disposed=false,unlisten:(()=>void)|undefined;
   window.addEventListener('pagehide',()=>{disposed=true;lifetime.abort();unlisten?.();},{once:true});
   document.body.classList.add('desktop-framed');
@@ -47,9 +47,9 @@ export function mountDesktopFrame(native:DesktopWindow,title='米家'):HTMLEleme
   const drag=element('div','desktop-title-drag',appIcon,element('span','',title));
   const actions=element('div','desktop-window-actions');
   const monitorActions=element('div','desktop-monitor-actions');
-  const exit=element('button','desktop-monitor-action','退出监控');exit.type='button';exit.addEventListener('click',()=>window.dispatchEvent(new Event('monitor-exit')));
-  const fullscreen=element('button','desktop-monitor-action','全屏');fullscreen.type='button';fullscreen.addEventListener('click',()=>{void setNativeFullscreen(!nativeFullscreen()).catch(()=>{});});
-  window.addEventListener('desktop-fullscreen-state',()=>{fullscreen.textContent=nativeFullscreen()?'退出全屏':'全屏';},{signal:lifetime.signal});
+  const exit=element('button','desktop-monitor-action','Exit monitor');exit.type='button';exit.addEventListener('click',()=>window.dispatchEvent(new Event('monitor-exit')));
+  const fullscreen=element('button','desktop-monitor-action','Fullscreen');fullscreen.type='button';fullscreen.addEventListener('click',()=>{void setNativeFullscreen(!nativeFullscreen()).catch(()=>{});});
+  window.addEventListener('desktop-fullscreen-state',()=>{fullscreen.textContent=nativeFullscreen()?'Exit fullscreen':'Fullscreen';},{signal:lifetime.signal});
   if(isTauri()){
     let ownsNative=false;
     let transition=Promise.resolve();
@@ -71,15 +71,15 @@ export function mountDesktopFrame(native:DesktopWindow,title='米家'):HTMLEleme
     button.type='button';button.setAttribute('aria-label',label);button.setAttribute('aria-description',label);
     button.addEventListener('click',()=>run(operation));actions.append(button);return button;
   };
-  control('最小化','minimize',()=>native.minimize());
-  const maximize=control('最大化','maximize',()=>native.toggleMaximize());
-  control('关闭窗口','close',()=>native.close()).classList.add('desktop-window-close');
+  control('Minimize','minimize',()=>native.minimize());
+  const maximize=control('Maximize','maximize',()=>native.toggleMaximize());
+  control('Close window','close',()=>native.close()).classList.add('desktop-window-close');
   const update=async()=>{
     if(native.isMinimized)window.dispatchEvent(new CustomEvent('desktop-window-state',{detail:{minimized:await native.isMinimized()}}));
     const maximized=await native.isMaximized();
     if(disposed)return;
     maximize.replaceChildren(captionIcon(maximized?'restore':'maximize'));
-    maximize.setAttribute('aria-label',maximized?'还原':'最大化');maximize.setAttribute('aria-description',maximized?'还原':'最大化');
+    maximize.setAttribute('aria-label',maximized?'Restore':'Maximize');maximize.setAttribute('aria-description',maximized?'Restore':'Maximize');
     maximize.setAttribute('aria-pressed',String(maximized));
   };
   drag.addEventListener('mousedown',event=>{

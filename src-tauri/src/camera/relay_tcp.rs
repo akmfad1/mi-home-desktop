@@ -197,7 +197,7 @@ fn handshake(
         return Err(if refused {
             rejection()
         } else {
-            err("videoRelayDiscovery", "小米远程视频服务器未返回摄像机连接信息。")
+            err("videoRelayDiscovery", "The Xiaomi remote video server returned no camera connection details.")
         });
     };
     let mut nonce = [0u8; 8];
@@ -205,14 +205,14 @@ fn handshake(
     let ask_relay = request(&stream, uid, nonce, 1).ok_or_else(AppError::protocol)?;
     stream
         .write_all(&ask_relay)
-        .map_err(|_| err("videoNetwork", "无法建立远程视频连接。"))?;
+        .map_err(|_| err("videoNetwork", "Cannot establish a remote video connection."))?;
     let deadline = Instant::now() + Duration::from_secs(8);
     let (token, relay) = loop {
         let Some((kind, body)) = receive(&mut stream, &mut buffer, deadline, stop) else {
             if stop.load(Ordering::Acquire) {
                 return Err(AppError::stale());
             }
-            return Err(err("videoRelayTimeout", "远程视频服务器未分配中继。"));
+            return Err(err("videoRelayTimeout", "The remote video server did not assign a relay."));
         };
         if kind == 0x52 && body.len() >= 40 && body[..20] == uid[..] {
             let ip = Ipv4Addr::new(body[31], body[30], body[29], body[28]);
@@ -223,13 +223,13 @@ fn handshake(
         }
     };
     let mut relay = open(relay, Duration::from_millis(200))
-        .ok_or_else(|| err("videoNetwork", "无法连接远程视频中继。"))?;
+        .ok_or_else(|| err("videoNetwork", "Cannot connect to the remote video relay."))?;
     let mut join = uid.to_vec();
     join.extend_from_slice(&token);
     join.extend_from_slice(&[0; 4]);
     relay
         .write_all(&join)
-        .map_err(|_| err("videoNetwork", "无法连接远程视频中继。"))?;
+        .map_err(|_| err("videoNetwork", "Cannot connect to the remote video relay."))?;
     // The relay answers with both public endpoints (48 raw bytes) once the camera has joined.
     let (mut paired, mut got) = ([0u8; 48], 0);
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -246,7 +246,7 @@ fn handshake(
                 Err(e) => retryable(&e),
             };
         if !joined {
-            return Err(err("videoPunchTimeout", "摄像机未加入远程视频会话。"));
+            return Err(err("videoPunchTimeout", "The camera did not join the remote video session."));
         }
     }
     Ok(relay)

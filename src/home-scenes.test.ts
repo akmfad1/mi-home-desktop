@@ -10,7 +10,7 @@ describe('home scene grouping and readings',()=>{
  it('groups choices in room order, retains global and unassigned tasks, and includes multi-room tasks in each room',()=>{
   const scene=(id:string,roomIds:string[])=>({id,roomIds,name:id,icon:null,common:false});
   const scenes=[scene('global',[]),scene('living',['a']),scene('both',['a','b']),scene('unknown',['removed'])],rooms=[{id:'b',name:'次卧'},{id:'a',name:'客厅'},{id:'empty',name:'厨房'}];
-  expect(sceneShortcutGroups(scenes,rooms).map(g=>[g.name,g.scenes.map(s=>s.id)])).toEqual([['全屋',['global']],['次卧',['both']],['客厅',['living','both']],['未分配',['unknown']]]);
+  expect(sceneShortcutGroups(scenes,rooms).map(g=>[g.name,g.scenes.map(s=>s.id)])).toEqual([['Whole home',['global']],['次卧',['both']],['客厅',['living','both']],['Unassigned',['unknown']]]);
   expect(scenes[2].roomIds).toEqual(['a','b']);expect(sceneShortcutGroups([],rooms)).toEqual([]);
  });
  it('groups only lights and wired switches; excludes outlets, camera power, wireless channels',()=>{
@@ -22,7 +22,7 @@ describe('home scene grouping and readings',()=>{
  it('keeps first-card permissions, inventory order and unknown-room membership when indexed',()=>{
   const devices=[device('second','light',{roomId:'b'}),device('missing','light',{roomId:'removed'}),device('first','light',{roomId:'b'}),device('blocked','light',{roomId:'b'})];
   const cards=[card('blocked',{modeAllowed:false}),card('blocked'),card('first'),card('second')];
-  expect(sceneRooms(devices,[{id:'empty',name:'空房间'},{id:'b',name:'卧室'}],cards,'light').map(g=>[g.name,g.devices.map(d=>d.did)])).toEqual([['卧室',['second','first']],['未分配',['missing']]]);
+  expect(sceneRooms(devices,[{id:'empty',name:'空房间'},{id:'b',name:'卧室'}],cards,'light').map(g=>[g.name,g.devices.map(d=>d.did)])).toEqual([['卧室',['second','first']],['Unassigned',['missing']]]);
  });
  it('does not duplicate a task with repeated room IDs or misclassify a partly unknown assignment',()=>{
   const scenes=[{id:'a',name:'重复房间',roomIds:['r','r','missing'],icon:null,common:false}];

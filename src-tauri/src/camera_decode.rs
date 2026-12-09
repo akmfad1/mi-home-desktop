@@ -20,7 +20,7 @@ const MAX_WORKERS:usize=16;
 struct Viewport{width:u32,height:u32}
 impl Viewport{
  fn checked(width:u32,height:u32)->Result<Self>{
-  if width==0||height==0||width>3840||height>3840||width*height>UHD_PIXELS{return Err(AppError::invalid("预览尺寸无效。"));}
+  if width==0||height==0||width>3840||height>3840||width*height>UHD_PIXELS{return Err(AppError::invalid("Invalid preview size."));}
   Ok(Self{width,height})
  }
  fn limited(self,long:u32,short:u32)->Self{
@@ -62,7 +62,7 @@ impl Lease{
 impl Drop for Lease{fn drop(&mut self){self.close();}}
 type Registry=Mutex<HashMap<String,Arc<Lease>>>;
 fn registry()->&'static Registry{static MAP:OnceLock<Registry>=OnceLock::new();MAP.get_or_init(Default::default)}
-fn error(kind:&str)->AppError{AppError::new(kind,"视频兼容播放器暂不可用，请重试。",true)}
+fn error(kind:&str)->AppError{AppError::new(kind,"The compatibility video player is unavailable. Please try again.",true)}
 fn lease(window:&tauri::WebviewWindow,id:&str)->Result<Arc<Lease>>{registry().lock().unwrap().get(id).filter(|l|l.owner==window.label()&&!l.stop.load(Ordering::Acquire)).cloned().ok_or_else(AppError::stale)}
 async fn identity(app:&tauri::AppHandle,owner:&str,c:&Context)->Result<(usize,usize)>{
  if let Some(id)=&c.preview_lease_id{
@@ -195,7 +195,7 @@ mod decoder_job {
 #[cfg(not(windows))]
 fn contain(_child:&Child)->Result<()>{Err(error("decodeUnsupported"))}
 
-fn runtime_error()->AppError{AppError::new("decodeRuntime","兼容播放需要更新 Microsoft Edge WebView2 Runtime。",false)}
+fn runtime_error()->AppError{AppError::new("decodeRuntime","Compatibility playback needs an updated Microsoft Edge WebView2 Runtime.",false)}
 
 #[cfg(windows)]
 pub(crate) fn webview_runtime_available()->bool{
@@ -209,8 +209,8 @@ pub(crate) fn webview_runtime_available()->bool{
   CoTaskMemFree(version.0.cast());
   if !available{
    MessageBoxW(std::ptr::null_mut(),
-    w!("此电脑缺少 Microsoft Edge WebView2 Runtime。请安装微软提供的 WebView2 Evergreen x64 运行时后重新打开。").as_ptr(),
-    w!("米家Desktop").as_ptr(),MB_OK|MB_ICONERROR);
+    w!("This PC is missing the Microsoft Edge WebView2 Runtime. Install Microsoft's WebView2 Evergreen x64 runtime and open the app again.").as_ptr(),
+    w!("Mi Home Desktop").as_ptr(),MB_OK|MB_ICONERROR);
   }
   available
  }
@@ -244,7 +244,7 @@ pub async fn camera_decode_open(window:tauri::WebviewWindow,id:String,context:Co
  let preserve_source=preserve_source.unwrap_or(false);
  let low_power=low_power.unwrap_or(false);
  let replay=replay.unwrap_or(false);
- if uuid::Uuid::parse_str(&id).is_err()||!matches!(format.as_str(),"mpegts"|"mp4")||!offset.is_finite()||!(0.0..=600.0).contains(&offset)||size>48*1024*1024||transport&&size!=0||!transport&&(size==0||preserve_source||low_power||replay)||preserve_source&&(low_power||replay){return Err(AppError::invalid("视频解码参数无效。"));}
+ if uuid::Uuid::parse_str(&id).is_err()||!matches!(format.as_str(),"mpegts"|"mp4")||!offset.is_finite()||!(0.0..=600.0).contains(&offset)||size>48*1024*1024||transport&&size!=0||!transport&&(size==0||preserve_source||low_power||replay)||preserve_source&&(low_power||replay){return Err(AppError::invalid("Invalid video decoder parameters."));}
  if context.preview_lease_id.is_some()&&(!transport||preserve_source||replay){return Err(AppError::stale());}
  let realtime=transport&&!replay;
  let viewport=Viewport::checked(width.unwrap_or(1280),height.unwrap_or(1080))?;
@@ -360,7 +360,7 @@ pub async fn camera_decode_viewport(window:tauri::WebviewWindow,id:String,width:
  let map=registry().lock().unwrap();
  let viewport=admit_viewport(&map,&id,viewport);
  let mut current=l.viewport.lock().unwrap();
- if current.is_none(){return Err(AppError::invalid("此播放器不接受实时尺寸更新。"));}
+ if current.is_none(){return Err(AppError::invalid("This player does not accept live size updates."));}
  if *current!=Some(viewport){*current=Some(viewport);l.pressure.store(0,Ordering::Release);}
  Ok(())
 }
@@ -387,13 +387,13 @@ fn post_frame(_window:&tauri::WebviewWindow,_id:&str,_sequence:u64,_frame:&Frame
 #[tauri::command]
 pub async fn camera_decode_feed(window:tauri::WebviewWindow,id:String,data:String)->Result<()>{
  let l=lease(&window,&id)?;valid(&l).await?;
- if data.len()>350000{return Err(AppError::invalid("视频解码数据过大。"));}let bytes=STANDARD.decode(data).map_err(|_|AppError::invalid("视频解码数据无效。"))?;
- if l.remaining.load(Ordering::Acquire)!=u64::MAX&&l.remaining.fetch_update(Ordering::AcqRel,Ordering::Acquire,|remaining|remaining.checked_sub(bytes.len() as u64)).is_err(){remove(&id,&l);return Err(AppError::invalid("视频解码长度无效。"));}
+ if data.len()>350000{return Err(AppError::invalid("The video decoder data is too large."));}let bytes=STANDARD.decode(data).map_err(|_|AppError::invalid("Invalid video decoder data."))?;
+ if l.remaining.load(Ordering::Acquire)!=u64::MAX&&l.remaining.fetch_update(Ordering::AcqRel,Ordering::Acquire,|remaining|remaining.checked_sub(bytes.len() as u64)).is_err(){remove(&id,&l);return Err(AppError::invalid("Invalid video decoder length."));}
  let sender=l.input.lock().unwrap().as_ref().cloned().ok_or_else(AppError::stale)?;
  tauri::async_runtime::spawn_blocking(move||sender.send(bytes).map_err(|_|AppError::stale())).await.map_err(|_|error("decodeInput"))?
 }
 #[tauri::command]
-pub fn camera_decode_finish(window:tauri::WebviewWindow,id:String)->Result<()>{let l=lease(&window,&id)?;if !matches!(l.remaining.load(Ordering::Acquire),0|u64::MAX){remove(&id,&l);return Err(AppError::invalid("视频解码数据不完整。"));}l.input.lock().unwrap().take();Ok(())}
+pub fn camera_decode_finish(window:tauri::WebviewWindow,id:String)->Result<()>{let l=lease(&window,&id)?;if !matches!(l.remaining.load(Ordering::Acquire),0|u64::MAX){remove(&id,&l);return Err(AppError::invalid("Incomplete video decoder data."));}l.input.lock().unwrap().take();Ok(())}
 #[tauri::command]
 pub fn camera_decode_ack(window:tauri::WebviewWindow,id:String,sequence:u64)->Result<()>{let l=lease(&window,&id)?;let mut ack=l.ack.lock().unwrap();if sequence==*ack+1&&sequence==l.posted.load(Ordering::Acquire){*ack=sequence;l.ack_changed.notify_one();}Ok(())}
 #[tauri::command]

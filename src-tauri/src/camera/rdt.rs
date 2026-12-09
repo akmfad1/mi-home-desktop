@@ -10,12 +10,12 @@ pub struct Clip {
 }
 pub fn index(payload: &[u8], channel: u32) -> Result<Vec<Clip>> {
     if payload.len() < 4 || payload.len() > 16 * 1024 * 1024 || payload.len() % 8 != 4 {
-        return Err(err("recordingIndexInvalid", "存储卡录像索引格式无法识别。"));
+        return Err(err("recordingIndexInvalid", "The SD card recording index format is not recognized."));
     }
     if u32::from_le_bytes(payload[..4].try_into().unwrap()) != 0 {
         return Err(err(
             "recordingCardUnavailable",
-            "摄像机存储卡当前不可读取。",
+            "The camera's SD card cannot be read right now.",
         ));
     }
     let mut out = Vec::new();
@@ -91,7 +91,7 @@ impl Assembler {
                 plain.len()
             );
             self.reset();
-            return Err(err("recordingIndexInvalid", "存储卡响应长度与声明不一致。"));
+            return Err(err("recordingIndexInvalid", "The SD card response length does not match its header."));
         }
         let result = (self.cmd, std::mem::take(&mut self.data));
         self.reset();

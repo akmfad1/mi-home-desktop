@@ -26,27 +26,27 @@ describe('camera quality persistence boundaries',()=>{
 });
 
 describe('effective camera quality tiers',()=>{
- const presets=[{id:'sd',label:'流畅',wireValue:1},{id:'hd',label:'高清',wireValue:2},{id:'uhd',label:'超清',wireValue:3,resolution:'2960×1666'},{id:'auto',label:'自动',wireValue:0}];
+ const presets=[{id:'sd',label:'Smooth',wireValue:1},{id:'hd',label:'HD',wireValue:2},{id:'uhd',label:'Ultra HD',wireValue:3,resolution:'2960×1666'},{id:'auto',label:'Auto',wireValue:0}];
  const low={width:848,height:480},high={width:2960,height:1666},middle={width:1920,height:1080};
  const options=(sizes={})=>cameraQualityOptions(presets,sizes);
  it('uses native tier names even when two models share the same wire value',()=>{
   const forModel=(model:string)=>cameraProfiles.media.find(p=>p.models.includes(model))!.qualities.map(q=>({id:q.id,label:q.label,wireValue:q.value}));
   const c302=forModel('xiaomi.camera.c302'),series069=forModel('xiaomi.camera.069a03');
-  expect(cameraQualityOptions(c302).map(q=>[q.mode,q.label])).toEqual([['hd','高清'],['sd','流畅'],['auto','自动']]);
-  expect(cameraQualityOptions(series069).map(q=>[q.mode,q.label])).toEqual([['uhd','超清'],['hd','高清'],['sd','流畅'],['auto','自动']]);
-  expect(cameraQualityButtonLabel(c302,'hd')).toBe('高清');
-  expect(cameraQualityButtonLabel(series069,'uhd')).toBe('超清');
+  expect(cameraQualityOptions(c302).map(q=>[q.mode,q.label])).toEqual([['hd','HD'],['sd','Smooth'],['auto','Auto']]);
+  expect(cameraQualityOptions(series069).map(q=>[q.mode,q.label])).toEqual([['uhd','Ultra HD'],['hd','HD'],['sd','Smooth'],['auto','Auto']]);
+  expect(cameraQualityButtonLabel(c302,'hd')).toBe('HD');
+  expect(cameraQualityButtonLabel(series069,'uhd')).toBe('Ultra HD');
  });
  it('merges an ultra preset that actually returns the low stream without hiding the real high stream',()=>{
   const sizes={sd:low,hd:high,uhd:low};
-  expect(options(sizes).map(q=>[q.id,q.label,q.aliases])).toEqual([['hd','高清',[]],['sd','流畅',['uhd']],['auto','自动',[]]]);
-  expect(cameraQualityButtonLabel(presets,'uhd',sizes)).toBe('流畅');
+  expect(options(sizes).map(q=>[q.id,q.label,q.aliases])).toEqual([['hd','HD',[]],['sd','Smooth',['uhd']],['auto','Auto',[]]]);
+  expect(cameraQualityButtonLabel(presets,'uhd',sizes)).toBe('Smooth');
  });
  it('recognizes the declared standard-definition height when Ultra first returns it',()=>{
   const declared=presets.map(profile=>profile.id==='sd'?{...profile,label:'480P'}:profile);
-  expect(cameraQualityButtonLabel(declared,'uhd',{uhd:low})).toBe('流畅');
-  expect(cameraQualityButtonLabel(declared,'uhd',{uhd:high})).toBe('超清');
-  expect(cameraQualityButtonLabel(declared,'uhd',{sd:middle,uhd:low})).toBe('超清');
+  expect(cameraQualityButtonLabel(declared,'uhd',{uhd:low})).toBe('Smooth');
+  expect(cameraQualityButtonLabel(declared,'uhd',{uhd:high})).toBe('Ultra HD');
+  expect(cameraQualityButtonLabel(declared,'uhd',{sd:middle,uhd:low})).toBe('Ultra HD');
  });
  it('tries a fresh live start only once for a confirmed Ultra choice that delivers the measured low stream',()=>{
   const readings=new CameraQualityReadings();
@@ -69,10 +69,10 @@ describe('effective camera quality tiers',()=>{
   expect(readings.takeLowQualityRetry(0,presets)).toBe(false);
  });
  it('keeps three genuine sizes and merges high aliases under the high manual option',()=>{
-  expect(options({sd:low,hd:middle,uhd:high}).map(q=>q.label)).toEqual(['超清','高清','流畅','自动']);
-  expect(options({sd:low,hd:high,uhd:high})[0]).toMatchObject({id:'hd',aliases:['uhd'],label:'高清'});
-  expect(cameraQualityButtonLabel(presets,'uhd',{hd:high,uhd:high})).toBe('高清');
-  expect(options({sd:low,hd:low,uhd:high}).map(q=>[q.id,q.label,q.aliases])).toEqual([['uhd','超清',[]],['sd','流畅',['hd']],['auto','自动',[]]]);
+  expect(options({sd:low,hd:middle,uhd:high}).map(q=>q.label)).toEqual(['Ultra HD','HD','Smooth','Auto']);
+  expect(options({sd:low,hd:high,uhd:high})[0]).toMatchObject({id:'hd',aliases:['uhd'],label:'HD'});
+  expect(cameraQualityButtonLabel(presets,'uhd',{hd:high,uhd:high})).toBe('HD');
+  expect(options({sd:low,hd:low,uhd:high}).map(q=>[q.id,q.label,q.aliases])).toEqual([['uhd','Ultra HD',[]],['sd','Smooth',['hd']],['auto','Auto',[]]]);
   expect(cameraQualityOptions(presets.map(q=>q.id==='uhd'?{...q,wireValue:2}:q)).map(q=>q.id)).toEqual(['hd','sd','auto']);
   expect(cameraQualityOptions(presets.map(q=>q.id==='hd'?{...q,resolution:'2960×1666'}:q)).map(q=>q.id)).toEqual(['uhd','hd','sd','auto']);
   expect(cameraQualityOptions(presets,{sd:low,hd:high,auto:low}).map(q=>q.id)).toEqual(['uhd','hd','sd','auto']);
@@ -90,8 +90,8 @@ describe('effective camera quality tiers',()=>{
   expect(readings.sizes(0).uhd).toEqual(low);expect(readings.sizes(10).uhd).toEqual(high);
   readings.reset('sd');
   for(let i=0;i<3;i++){observe(0,low,'sd','codec-3');observe(10,low,'sd','codec-10');}
-  expect(cameraQualityButtonLabel(presets,'uhd',readings.sizes(0))).toBe('流畅');
-  expect(cameraQualityButtonLabel(presets,'uhd',readings.sizes(10))).toBe('超清');
+  expect(cameraQualityButtonLabel(presets,'uhd',readings.sizes(0))).toBe('Smooth');
+  expect(cameraQualityButtonLabel(presets,'uhd',readings.sizes(10))).toBe('Ultra HD');
   readings.bind({...context,generation:32},'fixture');readings.reset('uhd');expect(readings.sizes(0).uhd).toBeUndefined();
  });
 });

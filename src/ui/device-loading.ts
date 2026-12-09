@@ -14,7 +14,7 @@ function detailStatusStage(name:string,back:()=>void,backLabel:string,content:HT
   return element('div','device-stage',page);
 }
 
-export function deviceOpeningStage(name:string,back:()=>void,backLabel='返回家庭',backFocusKey?:string):HTMLElement {
+export function deviceOpeningStage(name:string,back:()=>void,backLabel='Back to home',backFocusKey?:string):HTMLElement {
   return detailStatusStage(name,back,backLabel,deviceLoading(name),true,backFocusKey);
 }
 
@@ -28,7 +28,7 @@ export function deviceUnavailableStage(name:string,message:string,back:()=>void,
 export function deviceLoading(name:string,compact=false):HTMLElement {
   const view=element('div','device-loading');
   view.setAttribute('role','status');
-  view.setAttribute('aria-label',`正在加载${name}`);
+  view.setAttribute('aria-label',`Loading ${name}`);
   view.setAttribute('aria-busy','true');
   view.dataset.deviceLoading='true';
   view.classList.toggle('device-loading-compact',compact);

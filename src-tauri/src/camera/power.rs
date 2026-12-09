@@ -71,15 +71,15 @@ pub fn snapshot(panel: &DevicePanel, read_only: bool, online: bool) -> Snapshot 
         .and_then(Value::as_bool);
     let writable = online && !read_only && p.is_some_and(|p| p.access.iter().any(|a| a == "write"));
     let reason = if p.is_none() {
-        Some("此型号未提供可核实的休眠／唤醒属性。")
+        Some("This model has no verified sleep/wake property.")
     } else if !online {
-        Some("摄像机离线。")
+        Some("The camera is offline.")
     } else if read_only {
-        Some("此共享设备只有读取权限。")
+        Some("This shared device is read-only.")
     } else if !writable {
-        Some("此型号的休眠状态仅支持读取。")
+        Some("This model's sleep state is read-only.")
     } else if awake.is_none() {
-        Some("尚未读到摄像机的休眠状态。")
+        Some("The camera sleep state has not been read yet.")
     } else {
         None
     };
@@ -118,7 +118,7 @@ pub async fn read(
     if state.awake.is_none() {
         return Err(super::at_stage(AppError::new(
             "cameraStateUnknown",
-            "暂时无法读取摄像机休眠状态。",
+            "Cannot read the camera sleep state right now.",
             true,
         ), CameraStage::Power));
     }

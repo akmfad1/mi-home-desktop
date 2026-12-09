@@ -85,7 +85,7 @@ impl Cache {
             .ok_or_else(|| {
                 err(
                     "recordingFrameUnavailable",
-                    "当前播放位置的关键帧尚未准备好，请稍后再录制。",
+                    "The key frame at this position is not ready. Please record again shortly.",
                 )
             })?;
         if !self.frames.iter().any(|f| {
@@ -93,7 +93,7 @@ impl Cache {
         }) {
             return Err(err(
                 "recordingFrameUnavailable",
-                "尚未收到当前播放位置的视频。",
+                "No video received at this playback position yet.",
             ));
         }
         recorder.select_start(at);
@@ -105,7 +105,7 @@ impl Cache {
                         if error.kind == "recordingCodecChanged" {
                             err(
                                 "recordingFrameUnavailable",
-                                "回看缓冲的编码发生变化，请重新定位后再录制。 ",
+                                "The playback buffer codec changed. Seek again before recording. ",
                             )
                         } else {
                             error

@@ -52,22 +52,22 @@ impl AppError {
     pub fn protocol() -> Self {
         Self::new(
             "protocol",
-            "小米服务返回的数据格式无法识别，请稍后重试。",
+            "The Xiaomi service returned data in an unknown format. Please try again later.",
             true,
         )
     }
     pub fn auth() -> Self {
-        Self::new("authExpired", "登录已失效，请重新扫码登录。", false)
+        Self::new("authExpired", "Your sign-in has expired. Please scan the QR code to sign in again.", false)
     }
     pub(crate) fn cloud_rejected(code: i64) -> Self {
-        let mut error = Self::new("cloud", format!("小米云请求失败（代码 {code}）。"), false);
+        let mut error = Self::new("cloud", format!("Xiaomi Cloud request failed (code {code})."), false);
         error.cloud_business_code = Some(code);
         error
     }
     pub fn stale() -> Self {
         Self::new(
             "staleContext",
-            "家庭或账号已经切换，请重新打开设备。",
+            "The home or account has changed. Please reopen the device.",
             false,
         )
     }
@@ -76,23 +76,23 @@ impl AppError {
         Self::new(
             "network",
             if error.is_timeout() {
-                "请求超时，请检查网络后重试。"
+                "The request timed out. Check the network and try again."
             } else {
-                "无法连接小米服务，请检查网络后重试。"
+                "Cannot reach the Xiaomi service. Check the network and try again."
             },
             true,
         )
     }
     pub fn device(code: i64) -> Self {
         let (kind, message) = match code {
-            -704042011 => ("offline", "设备离线或暂时无法连接。"),
-            -704010000 => ("permissionDenied", "此账号没有该操作的权限。"),
-            -704030003 => ("unsupported", "设备不存在此属性。"),
-            -704030013 => ("unsupported", "设备属性不可读取。"),
-            -704220043 => ("invalidValue", "设备拒绝此属性值。"),
-            _ => ("deviceError", "设备返回异常状态，请核实实际效果。"),
+            -704042011 => ("offline", "The device is offline or cannot be reached right now."),
+            -704010000 => ("permissionDenied", "This account is not allowed to do this."),
+            -704030003 => ("unsupported", "The device has no such property."),
+            -704030013 => ("unsupported", "The device property cannot be read."),
+            -704220043 => ("invalidValue", "The device rejected this value."),
+            _ => ("deviceError", "The device returned an unusual status; please check the actual result."),
         };
-        Self::new(kind, format!("{message}（设备代码 {code}）"), false)
+        Self::new(kind, format!("{message} (device code {code})"), false)
     }
 }
 

@@ -118,7 +118,7 @@ impl Parameters {
             || self.sps.len() > 65535
             || self.pps.len() > 65535
         {
-            return Err(err("recordingParameters", "录像尚未收到完整编码参数。"));
+            return Err(err("recordingParameters", "The recording has not received complete codec parameters yet."));
         }
         if self.codec == 4 {
             if self.sps.len() < 4 {
@@ -135,7 +135,7 @@ impl Parameters {
         if self.codec != 5 || self.sps.len() < 16 || self.vps.is_empty() {
             return Err(err(
                 "recordingParameters",
-                "录像尚未收到完整 HEVC 编码参数。",
+                "The recording has not received complete HEVC parameters yet.",
             ));
         }
         let raw = unescape(&self.sps[2..]);
@@ -364,7 +364,7 @@ pub struct Recorder {
 impl Recorder {
     pub fn new(destination: &Path, width: u32, height: u32) -> Result<Self> {
         if !(1..=8192).contains(&width) || !(1..=8192).contains(&height) {
-            return Err(super::AppError::invalid("录像画面尺寸无效。"));
+            return Err(super::AppError::invalid("Invalid recording frame size."));
         }
         super::saved_media::Kind::Recording.validate(destination)?;
         let final_path = destination.to_path_buf();
@@ -373,16 +373,16 @@ impl Recorder {
             .create_new(true)
             .write(true)
             .open(&path)
-            .map_err(|_| err("mediaSaveFailed", "无法保存录像。"))?;
+            .map_err(|_| err("mediaSaveFailed", "Cannot save the recording."))?;
         let ftyp = bx(
             b"ftyp",
             [b"isom".as_slice(), &512u32.to_be_bytes(), b"isomiso2mp41"].concat(),
         );
         file.write_all(&ftyp)
-            .map_err(|_| err("mediaSaveFailed", "录像写入失败。"))?;
+            .map_err(|_| err("mediaSaveFailed", "Writing the recording failed."))?;
         let mdat = ftyp.len() as u64;
         file.write_all(&[&1u32.to_be_bytes()[..], b"mdat", &0u64.to_be_bytes()].concat())
-            .map_err(|_| err("mediaSaveFailed", "录像写入失败。"))?;
+            .map_err(|_| err("mediaSaveFailed", "Writing the recording failed."))?;
         Ok(Self {
             file,
             path,
@@ -426,7 +426,7 @@ impl Recorder {
     }
     pub fn push(&mut self, format: FrameFormat, time: u64, payload: &[u8]) -> Result<()> {
         if self.bytes > 4 * 1024 * 1024 * 1024 || self.video.samples.len() > 20 * 60 * 60 {
-            return Err(err("recordingLimit", "单次录像已达到一小时或 4GB 限制。"));
+            return Err(err("recordingLimit", "The recording reached the one-hour or 4 GB limit."));
         }
         if let FrameFormat::Video(codec) = format {
             let previous = self.parameters.clone();
@@ -437,7 +437,7 @@ impl Recorder {
                 self.parameters = previous;
                 return Err(err(
                     "recordingCodecChanged",
-                    "视频编码参数发生变化，录像已保存并结束。",
+                    "The video codec parameters changed; the recording was saved and stopped.",
                 ));
             }
             let nals: Vec<_> = annex_b(payload).collect();
@@ -458,7 +458,7 @@ impl Recorder {
             if self.video.codec != 0 && self.video.codec != codec {
                 return Err(err(
                     "recordingCodecChanged",
-                    "视频编码发生变化，录像已结束。",
+                    "The video codec changed; the recording stopped.",
                 ));
             }
             self.video.codec = codec;
@@ -475,7 +475,7 @@ impl Recorder {
             };
             self.file
                 .write_all(&data)
-                .map_err(|_| err("mediaSaveFailed", "录像写入失败，请检查磁盘空间。"))?;
+                .map_err(|_| err("mediaSaveFailed", "Writing the recording failed. Check the disk space."))?;
             self.bytes += data.len() as u64;
             self.video.samples.push(sample);
         } else if let FrameFormat::Audio(format) = format {
@@ -487,14 +487,14 @@ impl Recorder {
             {
                 return Err(err(
                     "recordingCodecChanged",
-                    "音频编码参数发生变化，录像已保存并结束。",
+                    "The audio codec parameters changed; the recording was saved and stopped.",
                 ));
             }
             self.audio.codec = format.codec;
             self.audio.scale = format.timescale();
             self.file
                 .write_all(payload)
-                .map_err(|_| err("mediaSaveFailed", "音轨写入失败。"))?;
+                .map_err(|_| err("mediaSaveFailed", "Writing the audio track failed."))?;
             self.audio.samples.push(Sample {
                 offset: self.bytes,
                 size: payload.len() as u32,
@@ -514,14 +514,14 @@ impl Recorder {
         if self.video.samples.is_empty() {
             return Err(err(
                 "recordingEmpty",
-                "尚未收到可保存的完整视频帧，未生成录像。",
+                "No complete video frame was received, so no recording was made.",
             ));
         }
         let (start, end) = self.selection();
         if end <= start {
             return Err(err(
                 "recordingEmpty",
-                "录制时间太短，尚无可保存的视频片段。",
+                "The recording is too short to save.",
             ));
         }
         // Trim the end of the staged media before writing the sample index.
@@ -536,13 +536,13 @@ impl Recorder {
         self.file
             .set_len(self.bytes)
             .and_then(|_| self.file.seek(SeekFrom::Start(self.bytes)))
-            .map_err(|_| err("mediaSaveFailed", "录像裁剪失败。"))?;
+            .map_err(|_| err("mediaSaveFailed", "Trimming the recording failed."))?;
         let moov = self.moov()?;
         self.file
             .write_all(&moov)
             .and_then(|_| self.file.seek(SeekFrom::Start(self.mdat + 8)))
             .and_then(|_| self.file.write_all(&(self.bytes - self.mdat).to_be_bytes()))
-            .map_err(|_| err("mediaSaveFailed", "录像封装或保存失败。"))?;
+            .map_err(|_| err("mediaSaveFailed", "Packaging or saving the recording failed."))?;
         if !self.audio.samples.is_empty() && self.audio.sample_bytes().is_some() {
             // Older cameras send PCM or G.711. Store their native samples in
             // QuickTime with the same header length so mdat offsets stay valid.
@@ -552,16 +552,16 @@ impl Recorder {
             self.file
                 .seek(SeekFrom::Start(0))
                 .and_then(|_| self.file.write_all(&header))
-                .map_err(|_| err("mediaSaveFailed", "录像封装失败。"))?;
+                .map_err(|_| err("mediaSaveFailed", "Packaging the recording failed."))?;
             self.final_path.set_extension("mov");
             if self.final_path.try_exists().unwrap_or(true) {
-                return Err(err("mediaSaveFailed", "录像文件名已存在，请重新录像。"));
+                return Err(err("mediaSaveFailed", "The recording file name already exists. Please record again."));
             }
         }
         self.file
             .sync_all()
             .and_then(|_| std::fs::rename(&self.path, &self.final_path))
-            .map_err(|_| err("mediaSaveFailed", "无法完成录像文件保存。"))?;
+            .map_err(|_| err("mediaSaveFailed", "Cannot finish saving the recording file."))?;
         self.finished = true;
         Ok(self.final_path.clone())
     }
@@ -647,7 +647,7 @@ impl Recorder {
             // PCM-family entries index one sample per tick. A received packet
             // is a chunk of those samples and may have a different length.
             let count = u32::try_from(t.fixed_sample_count(size))
-                .map_err(|_| err("recordingLimit", "录像音轨已达到文件格式上限。"))?;
+                .map_err(|_| err("recordingLimit", "The recording audio track reached the file format limit."))?;
             let mut chunks = Vec::new();
             let mut last = 0;
             for (i, sample) in t.samples.iter().enumerate() {

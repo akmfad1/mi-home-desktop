@@ -109,7 +109,7 @@ pub(crate) async fn camera_gallery_open(
         if active.members.len() >= 8 {
             return Err(AppError::new(
                 "cameraPreviewCapacity",
-                "摄像机预览已满。",
+                "Camera previews are full.",
                 true,
             ));
         }

@@ -8,7 +8,7 @@ export class CameraLiveToolbar{
  readonly root=element('div','camera-live-actions camera-toolbar-motion');
  private entries:{source:HTMLButtonElement;button:HTMLButtonElement;content:string}[]=[];
  constructor(bindings:({source:HTMLButtonElement;press:()=>void}|{node:HTMLButtonElement})[]){
-  this.root.setAttribute('role','toolbar');this.root.setAttribute('aria-label','摄像机播放工具');
+  this.root.setAttribute('role','toolbar');this.root.setAttribute('aria-label','Camera playback tools');
   for(const binding of bindings){if('node'in binding){this.root.append(binding.node);continue;}const b=button('',binding.source.className,binding.press);this.entries.push({source:binding.source,button:b,content:''});this.root.append(b);}
   this.sync();
  }

@@ -71,7 +71,7 @@ impl Mux {
         {
             return Err(AppError::new(
                 "videoCodecUnsupported",
-                "摄像机返回的媒体格式尚不能播放。",
+                "The camera's media format cannot be played yet.",
                 false,
             ));
         }

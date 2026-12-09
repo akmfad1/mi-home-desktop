@@ -97,7 +97,7 @@ class Renderer{
   this.gl?.getExtension('WEBGL_lose_context')?.loseContext();this.gl=null;this.texture=undefined;
   const replacement=this.canvas.cloneNode(false) as HTMLCanvasElement;
   this.context=replacement.getContext('2d',{alpha:false});
-  if(!this.context)throw Error('无法创建视频画面。');
+  if(!this.context)throw Error('Cannot create the video view.');
   replacement.dataset.renderer='software-canvas';
   this.canvas.replaceWith(replacement);this.canvas=replacement;
  }
@@ -109,7 +109,7 @@ class Renderer{
   c.dataset.droppedFrames=String(frame.droppedFrames??0);
   if(this.gl&&!this.gl.isContextLost()){const g=this.gl;g.viewport(0,0,c.width,c.height);g.bindTexture(g.TEXTURE_2D,this.texture!);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,c.width,c.height,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(buffer));g.drawArrays(g.TRIANGLE_STRIP,0,4);}
   else if(this.context)this.context.putImageData(new ImageData(new Uint8ClampedArray(buffer),c.width,c.height),0,0);
-  else throw Error('视频绘制中断。');
+  else throw Error('Video drawing was interrupted.');
  }
  dispose():void{this.canvas.removeEventListener('webglcontextlost',this.contextLost);this.gl?.getExtension('WEBGL_lose_context')?.loseContext();this.canvas.remove();}
 }
@@ -127,11 +127,11 @@ export class CompatVideo implements SoftwareSurface{
   const canvas=document.createElement('canvas');canvas.style.cssText=video.style.cssText;canvas.style.position='absolute';canvas.style.inset='0';canvas.style.width='100%';canvas.style.height='100%';canvas.style.objectFit='contain';canvas.style.pointerEvents='none';canvas.style.background='#000';video.after(canvas);
   try{this.renderer=new Renderer(canvas);}
   catch(error){canvas.remove();throw error;}
-  this.canvas.setAttribute('role','img');this.canvas.setAttribute('aria-label',video.getAttribute('aria-label')??'摄像机画面');this.rate=video.playbackRate;this.pausedValue=!video.autoplay;this.video.style.visibility='hidden';this.video.dataset.decoder='software';this.base=options.offset??0;
+  this.canvas.setAttribute('role','img');this.canvas.setAttribute('aria-label',video.getAttribute('aria-label')??'Camera view');this.rate=video.playbackRate;this.pausedValue=!video.autoplay;this.video.style.visibility='hidden';this.video.dataset.decoder='software';this.base=options.offset??0;
  }
  static async open(video:HTMLVideoElement,options:Options):Promise<CompatVideo>{
   options.signal?.throwIfAborted();
-  const context=mediaContext(video);if(!context||!bridge())throw Error('兼容播放器暂不可用。');
+  const context=mediaContext(video);if(!context||!bridge())throw Error('The compatibility player is unavailable.');
   const id=crypto.randomUUID();
   const isInset=()=>!!options.yielded&&mediaIsInset(video);
   opening.add(isInset);
@@ -228,7 +228,7 @@ export class CompatVideo implements SoftwareSurface{
  }
  get canvas():HTMLCanvasElement{return this.renderer.element;}
  get videoWidth():number{return this.count?this.sourceWidth||this.canvas.width:0;}get videoHeight():number{return this.count?this.sourceHeight||this.canvas.height:0;}
- get readyState():number{return this.count?2:0;}get error():MediaError|null{return this.failed?{code:3,message:'视频解码失败。'} as MediaError:null;}
+ get readyState():number{return this.count?2:0;}get error():MediaError|null{return this.failed?{code:3,message:'Video decoding failed.'} as MediaError:null;}
  get duration():number{return this.options.duration??Infinity;}get ended():boolean{return this.complete&&!this.pending;}
  private get clockTime():number{return this.pausedValue||!this.started?this.base:Math.min(this.duration,this.base+(performance.now()-this.started)*this.rate/1000);}
  get currentTime():number{
@@ -299,7 +299,7 @@ export class CompatVideo implements SoftwareSurface{
   source.start(this.context.currentTime+Math.max(0,Math.min(.5,frame.pts-this.currentTime)));
  }
  private stopAudio():void{for(const source of this.audio){try{source.stop();}catch{/* Already ended. */}source.disconnect();}this.audio.clear();}
- fail(kind:string):void{if(this.disposed||this.failed)return;this.failed=true;try{this.options.error(kind==='staleContext'?'视频会话已关闭。':'视频暂时无法解码，请重试。',kind);}finally{detachSurface(this.video,this);}}
+ fail(kind:string):void{if(this.disposed||this.failed)return;this.failed=true;try{this.options.error(kind==='staleContext'?'The video session is closed.':'The video cannot be decoded right now. Please try again.',kind);}finally{detachSurface(this.video,this);}}
  dispose():void{if(this.disposed)return;this.disposed=true;this.viewportObserver?.disconnect();this.dpi?.removeEventListener('change',this.dpiChanged);document.removeEventListener('fullscreenchange',this.queueViewport);window.removeEventListener('resize',this.queueViewport);clearTimeout(this.viewportTimer);clearTimeout(this.renderTimer);
   if(this.animation!==undefined)cancelAnimationFrame(this.animation);if(this.pending){bridge()?.releaseBuffer(this.pending.buffer);this.pending=undefined;}this.stopAudio();void this.context?.close();this.context=undefined;this.renderer.dispose();this.video.style.visibility='';delete this.video.dataset.decoder;active.delete(this.id);this.closing=closeDecoder(this.id);
  }

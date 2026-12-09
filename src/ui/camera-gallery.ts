@@ -63,7 +63,7 @@ export class CameraGallery {
   private monitorButton=button('','page-icon-button',()=>{void this.openMonitor();},'more');
   private title=element('h2');
   private status=element('p','camera-gallery-status');
-  private retry=button('重试','button button-secondary',()=>this.reload());
+  private retry=button('Retry','button button-secondary',()=>this.reload());
   private groups=element('div','camera-gallery-groups');
   private content=element('div','device-page-scroll device-controls-region',this.status,this.groups);
   private page=element('section','device-page device-surfaces camera-gallery',
@@ -79,13 +79,13 @@ export class CameraGallery {
 
   constructor(private home:HTMLElement,readonly allHomes:boolean,private back:()=>void,private reload:()=>void,
     private launchMonitor:()=>Promise<void>){
-    this.title.textContent=allHomes?'全屋监控':'摄像机';
+    this.title.textContent=allHomes?'Whole-home monitor':'Cameras';
     this.title.id='camera-gallery-title';
     this.page.setAttribute('role','dialog');
     this.page.setAttribute('aria-modal','true');
     this.page.setAttribute('aria-labelledby',this.title.id);
-    this.backButton.setAttribute('aria-label','返回首页');
-    this.monitorButton.setAttribute('aria-label','打开独立监控窗口');
+    this.backButton.setAttribute('aria-label','Back to home');
+    this.monitorButton.setAttribute('aria-label','Open monitor window');
     this.status.setAttribute('role','status');
     this.home.inert=true;
     this.home.parentElement?.classList.add('has-device-page');
@@ -168,7 +168,7 @@ export class CameraGallery {
     for(const [id,grid] of this.sections){
       if(!usedHomes.has(id)){grid.parentElement?.remove();this.sections.delete(id);}
     }
-    const status=message||(!members.length?'暂无摄像机':'');
+    const status=message||(!members.length?'No cameras':'');
     if(this.status.textContent!==status)this.status.textContent=status;
     this.status.hidden=!this.status.textContent;
     if(retryable){if(this.retry.parentNode!==this.content)this.groups.before(this.retry);}
@@ -178,7 +178,7 @@ export class CameraGallery {
   private async enter(key:string,index:number,prepare:()=>CameraCardHandoff|undefined){
     const item=this.items.get(key),selected=item?.cards[index];
     if(!item||!selected||this.opening||this.detail||this.paused||this.disposed)return;
-    const stage=deviceOpeningStage(item.member.device.name,()=>this.cancelOpening(),'返回摄像机列表');
+    const stage=deviceOpeningStage(item.member.device.name,()=>this.cancelOpening(),'Back to camera list');
     const opening:NonNullable<CameraGallery['opening']>={item,selected,stage};
     this.opening=opening;
     this.listStage.hidden=true;
@@ -208,7 +208,7 @@ export class CameraGallery {
       const detailPage=detailStage.querySelector<HTMLElement>('.device-page')!;
       detailPage.setAttribute('role','dialog');detailPage.setAttribute('aria-modal','true');detailPage.setAttribute('aria-label',item.member.device.name);
       const back=detailPage.querySelector<HTMLButtonElement>('.page-icon-button')!;
-      back.setAttribute('aria-label','返回摄像机列表');
+      back.setAttribute('aria-label','Back to camera list');
       bindDialogFocus(detailPage,()=>this.escape());
       dismissOnBackdrop(detailStage,()=>this.closeDetail());
       this.suspendCards();

@@ -138,7 +138,7 @@ fn attempt(
         .map_err(|_| AppError::protocol())?;
     let local = route.local_addr().map_err(|_| AppError::protocol())?.ip();
     let socket =
-        UdpSocket::bind((local, 0)).map_err(|_| err("videoNetwork", "无法建立视频中继连接。"))?;
+        UdpSocket::bind((local, 0)).map_err(|_| err("videoNetwork", "Cannot establish a video relay connection."))?;
     socket
         .set_read_timeout(Some(Duration::from_millis(150)))
         .map_err(|_| AppError::protocol())?;
@@ -203,10 +203,10 @@ fn attempt(
     if candidates.is_empty() {
         return Err(err(
             "videoRelayDiscovery",
-            "小米中继服务器未返回摄像机候选连接。",
+            "The Xiaomi relay server returned no camera candidates.",
         ));
     }
-    let chosen = chosen.ok_or_else(|| err("videoRelayRegistration", "视频中继未确认连接登记。"))?;
+    let chosen = chosen.ok_or_else(|| err("videoRelayRegistration", "The video relay did not confirm registration."))?;
     let mut session = None;
     for _ in 0..4 {
         let _ = socket.send_to(&pack(0x72, &[]), chosen);
@@ -228,7 +228,7 @@ fn attempt(
         }
     }
     let (peer, token) =
-        session.ok_or_else(|| err("videoRelayAllocation", "视频中继未分配会话端口。"))?;
+        session.ok_or_else(|| err("videoRelayAllocation", "The video relay did not assign a session port."))?;
     let IpAddr::V4(ip) = peer.ip() else {
         return Err(AppError::protocol());
     };
@@ -255,7 +255,7 @@ fn attempt(
             }
         }
     }
-    Err(err("videoRelayJoin", "摄像机未加入远程视频会话。"))
+    Err(err("videoRelayJoin", "The camera did not join the remote video session."))
 }
 pub(super) fn link_reply(body: &[u8], local: SocketAddr) -> Option<Vec<u8>> {
     if body.len() < 88 || body[0] != 0xa1 || body[1] != 1 {

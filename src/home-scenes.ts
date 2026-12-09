@@ -20,7 +20,7 @@ export function sceneRooms(devices:readonly Device[],rooms:readonly Room[],cards
  });
  const known=new Set(rooms.map(r=>r.id)),groups=new Map<string,Device[]>();
  for(const device of targets){const key=known.has(device.roomId)?device.roomId:'?',group=groups.get(key)??[];group.push(device);groups.set(key,group);}
- return [...rooms,{id:'?',name:'未分配'}].flatMap(room=>{const devices=groups.get(room.id);return devices?.length?[{...room,devices}]:[];});
+ return [...rooms,{id:'?',name:'Unassigned'}].flatMap(room=>{const devices=groups.get(room.id);return devices?.length?[{...room,devices}]:[];});
 }
 export function sceneControlAvailable(device:Device,card:HomeCardEntry|undefined,intent:HomeCardIntent):boolean{
  const kind=intent==='on'||intent==='off'?'power':'curtain';
@@ -34,7 +34,7 @@ export function sceneShortcutGroups(scenes:readonly HomeScene[],rooms:readonly R
   for(const id of new Set(scene.roomIds)){if(!known.has(id))continue;matched=true;const group=groups.get(id)??[];group.push(scene);groups.set(id,group);}
   if(!matched)unassigned.push(scene);
  }
- return [{id:'@home',name:'全屋',scenes:global},...rooms.map(room=>({...room,scenes:groups.get(room.id)??[]})),{id:'@unassigned',name:'未分配',scenes:unassigned}].filter(group=>group.scenes.length>0);
+ return [{id:'@home',name:'Whole home',scenes:global},...rooms.map(room=>({...room,scenes:groups.get(room.id)??[]})),{id:'@unassigned',name:'Unassigned',scenes:unassigned}].filter(group=>group.scenes.length>0);
 }
 export function latestEnvironment(panel:DevicePanel,metric:EnvironmentMetric):number|null {
  const names=metric==='humidity'?['relative-humidity','humidity']:['temperature'];
@@ -93,7 +93,7 @@ export class HomeScenesState {
     const report=await this.transport.list(context.homeId,context.generation);
     if(epoch!==this.epoch)return;
     if(report.homeId!==context.homeId||report.generation!==context.generation)
-     throw {kind:'staleContext',message:'家庭已切换，请刷新后重试。',retryable:false};
+     throw {kind:'staleContext',message:'The home has changed. Please refresh and try again.',retryable:false};
     this.scenes=report.scenes;
    }catch(error){
     if(epoch===this.epoch){this.error=normalizeError(error);this.sessionError(this.error);}

@@ -138,8 +138,8 @@ function loading(label: string): HTMLElement {
 
 
 const regions: [string, string][] = [
-  ['cn', '中国大陆'], ['de', '欧洲'], ['us', '美国'], ['ru', '俄罗斯'],
-  ['tw', '中国台湾'], ['sg', '新加坡'], ['in', '印度'], ['i2', '印度（i2）'],
+  ['cn', 'Mainland China'], ['de', 'Europe'], ['us', 'United States'], ['ru', 'Russia'],
+  ['tw', 'Taiwan'], ['sg', 'Singapore'], ['in', 'India'], ['i2', 'India (i2)'],
 ];
 
 const compilePanelDocument=(options:Parameters<typeof compileFullPanelDocument>[0])=>compileFullPanelDocument({...options,panel:dailyPanel(options.panel)});
@@ -253,7 +253,7 @@ export class App {
     const state=this.cardPresentationState(),snapshot=this.snapshot;if(!state||!snapshot)return;
     let session=state.sessions.get(device.did);
     if(!session){const context={homeId:snapshot.homeId,generation:snapshot.generation,did:device.did};
-      session=new CardControlSession(async change=>{try{const result=await this.transport.homeCardControl(context,change);if(this.templateCards!==state)throw {kind:'staleContext',message:'家庭已经切换。'};this.acceptCardPresentationResult(result);return result;}catch(error){if(this.templateCards===state){const failure=normalizeError(error);this.handleSessionError(failure);if(['staleContext','stateSuperseded'].includes(failure.kind))this.scheduleCardPresentations(true);}throw error;}},()=>this.updateCardPresentationViews());
+      session=new CardControlSession(async change=>{try{const result=await this.transport.homeCardControl(context,change);if(this.templateCards!==state)throw {kind:'staleContext',message:'The home has changed.'};this.acceptCardPresentationResult(result);return result;}catch(error){if(this.templateCards===state){const failure=normalizeError(error);this.handleSessionError(failure);if(['staleContext','stateSuperseded'].includes(failure.kind))this.scheduleCardPresentations(true);}throw error;}},()=>this.updateCardPresentationViews());
       session.setActive(false);state.sessions.set(device.did,session);
     }
     session.setAccess(device.online&&!device.sharedReadOnly,device.online);
@@ -697,8 +697,8 @@ export class App {
     };
     if(load?.kind!==kind||load.epoch!==epoch)load=start();
     const stage=element('div','device-stage'),page=element('section','device-page device-page-loading');
-    page.append(button('返回','button',()=>this.closePanel()),element('h2','',device.name),
-      load.failed?button('重新加载','button',()=>{start();this.render(true);}):loading('正在加载视频…'));
+    page.append(button('Back','button',()=>this.closePanel()),element('h2','',device.name),
+      load.failed?button('Reload','button',()=>{start();this.render(true);}):loading('Loading video…'));
     stage.append(page);return stage;
   }
   private controlBusy = false;
@@ -756,7 +756,7 @@ export class App {
   private preferencesError: AppError | undefined;
   private preferences = new PreferenceOperations(change => {
     const snapshot = this.snapshot;
-    if (!snapshot) return Promise.reject({kind:'staleContext',message:'家庭已切换。'});
+    if (!snapshot) return Promise.reject({kind:'staleContext',message:'The home has changed.'});
     return this.transport.changeHomePreferences(snapshot.homeId, snapshot.generation, change);
   }, change => this.preferenceChanged(change));
   private homeScrollTop = 0;
@@ -937,13 +937,13 @@ export class App {
     const button=this.root.querySelector('.home-screen .home-account');
     const avatar=button?.querySelector<HTMLElement>('.home-account-avatar');
     if(avatar&&this.avatarProfiles.get(avatar)!==this.accountProfile)avatar.replaceWith(this.accountAvatar('home-account-avatar'));
-    if(this.profileError)button?.setAttribute('aria-description','账号资料暂时不可用');
+    if(this.profileError)button?.setAttribute('aria-description','Account details are unavailable right now');
     else button?.removeAttribute('aria-description');
     const profile=this.root.querySelector('.account-dialog');
     const accountAvatar=profile?.querySelector<HTMLElement>('.account-avatar');
     if(accountAvatar&&this.avatarProfiles.get(accountAvatar)!==this.accountProfile)accountAvatar.replaceWith(this.accountAvatar('account-avatar'));
     const name=profile?.querySelector('.account-display-name');
-    const text=this.accountProfile?.displayName??'小米用户';
+    const text=this.accountProfile?.displayName??'Xiaomi user';
     if(name&&name.textContent!==text)name.textContent=text;
   }
 
@@ -972,7 +972,7 @@ export class App {
     try{
       const current=await this.transport.session();
       if(!this.disposed&&this.session===session&&!current.loggedIn)
-        this.handleSessionError({kind:'authExpired',message:'登录已失效，请重新扫码登录。',retryable:false});
+        this.handleSessionError({kind:'authExpired',message:'Your sign-in has expired. Please scan the QR code to sign in again.',retryable:false});
     }catch{/* The local session check is retried on the next foreground or expiry event. */}
     finally{if(this.sessionCheck===session)this.sessionCheck=undefined;}
   }
@@ -1213,7 +1213,7 @@ export class App {
       if(this.session?.loggedIn&&this.snapshot&&!this.context&&!this.settingsOpen&&!this.accountOpen&&!this.monitorRunning){
         const gallery=this.cameraGallery;
         const catalog=gallery.allHomes?this.monitorCatalog:undefined;
-        const message=catalog?.error||(catalog?.data?.incomplete?'部分家庭的摄像机暂时无法读取':catalog?.loading&&!catalog.data?'正在读取摄像机…':'');
+        const message=catalog?.error||(catalog?.data?.incomplete?'Cameras in some homes cannot be read right now':catalog?.loading&&!catalog.data?'Reading cameras…':'');
         gallery.update(this.galleryMembers(gallery.allHomes),message,!!(catalog?.error||catalog?.data?.incomplete));
         return;
       }
@@ -1310,7 +1310,7 @@ export class App {
      this.resourceRenderPending=undefined;
      this.peripheralChangesPending=false;
      this.root.replaceChildren();
-    if (this.starting) { updateComponents(); this.root.append(deviceLoading('米家',true)); return; }
+    if (this.starting) { updateComponents(); this.root.append(deviceLoading('Mi Home',true)); return; }
     if (!this.session?.loggedIn&&!devicesOpen) {updateComponents();this.root.append(this.settingsOpen?this.renderWorkspace():this.renderLogin());if(this.settingsOpen)restoreSettingsView(this.root,this.settingsView); return; }
     const showDevice=!!this.context||!!peripheralView;
     const shell = element('div', `app-shell${showDevice ? ' has-device-page' : ''}`, this.renderWorkspace());
@@ -1365,6 +1365,7 @@ export class App {
   private renderLogin(): HTMLElement {
     return loginPage({qrState:this.loginState,qr:this.qr,error:this.loginError,
       startQr:()=>{void this.startLogin();},cancelQr:()=>{void this.cancelLogin();},
+      region:this.region,regions,selectRegion:region=>{this.region=region;this.render();},
       openDevices:this.plugins.enabledPlugins.some(plugin=>plugin.manifest.devices.length)?()=>this.openDevices():undefined});
   }
 
@@ -1400,7 +1401,7 @@ export class App {
       if (result.status === 'success') {
         const session = result.session ?? await this.transport.session();
         if (epoch !== this.loginEpoch) return;
-        if (!session.loggedIn) throw new Error('登录确认尚未完成，请重新获取二维码。');
+        if (!session.loggedIn) throw new Error('Sign-in confirmation is not complete. Please get a new QR code.');
         this.session = session; this.qr = undefined; this.loginState = 'idle';
         this.accountProfile=undefined;this.profileError=false;void this.loadAccountProfile();
         ++this.loginEpoch; this.render(); await this.application.load(); await this.loadHomes();
@@ -1540,7 +1541,7 @@ export class App {
     try {
       const snapshot = await readHomeInventory(() => this.transport.selectHome(homeId), signal);
       if (epoch !== this.homeEpoch || this.selectedHomeId !== homeId || this.session !== session) return;
-      if (snapshot.homeId !== homeId) throw new Error('家庭返回数据不匹配，请重新选择家庭。');
+      if (snapshot.homeId !== homeId) throw new Error('The home data did not match. Please choose the home again.');
       if(this.pendingHomeChoice?.session===session&&this.pendingHomeChoice.homeId===homeId){rememberHome(session,homeId);this.pendingHomeChoice=undefined;}
       this.snapshot = snapshot;
       this.homeInventoryReadAt=Date.now();
@@ -1841,7 +1842,7 @@ export class App {
     try {
       const snapshot = await this.transport.refreshDevices(homeId, generation);
       if (epoch !== this.homeEpoch || this.snapshot?.homeId !== homeId || this.snapshot.generation !== generation) return;
-      if (snapshot.homeId !== homeId || snapshot.generation !== generation) throw new Error('家庭数据已变化，请重新选择家庭。');
+      if (snapshot.homeId !== homeId || snapshot.generation !== generation) throw new Error('The home data has changed. Please choose the home again.');
       const previous=this.snapshot;this.snapshot = snapshot; this.homeBusy = false;
       const sharedRoomRemoved=this.roomId===SHARED_DEVICES_ROOM_ID&&!this.hasSharedRoom();
       if(sharedRoomRemoved)this.roomId='*';
@@ -1958,15 +1959,15 @@ export class App {
     const homeRooms=this.homeRooms(),rooms=orderedRooms(homeRooms.filter(room=>room.id!==SHARED_DEVICES_ROOM_ID),this.snapshot?.order);
     const devices=visibleHomeDevices(this.snapshot?.devices??[],!!this.preferences.view?.splitSwitches);
     const unassigned=this.roomId==='?'||devices.some(device=>!device.roomId||!homeRooms.some(room=>room.id===device.roomId));
-    return this.roomTabOrder.project([{id:sceneTabId,name:'场景'},...local,{id:'*',name:'全屋'},...rooms,
-      ...(unassigned?[{id:'?',name:'未分配'}]:[]),
+    return this.roomTabOrder.project([{id:sceneTabId,name:'Scenes'},...local,{id:'*',name:'Whole home'},...rooms,
+      ...(unassigned?[{id:'?',name:'Unassigned'}]:[]),
       ...(this.hasSharedRoom()?[{id:SHARED_DEVICES_ROOM_ID,name:SHARED_DEVICES_ROOM_NAME}]:[])],key)
       .filter(room=>!this.roomTabOrder.isHidden(key,room.id));
   }
 
   private hiddenRooms(key?:string){
     const rooms=this.homeRooms();
-    return [{id:deviceTabId,name:deviceTabName},...rooms,{id:'?',name:'未分配'}].filter(room=>this.roomTabOrder.isHidden(key,room.id));
+    return [{id:deviceTabId,name:deviceTabName},...rooms,{id:'?',name:'Unassigned'}].filter(room=>this.roomTabOrder.isHidden(key,room.id));
   }
 
   private setRoomHidden(key:string|undefined,id:string,hidden:boolean):void{
@@ -2030,7 +2031,7 @@ export class App {
   }
 
   private homeDevicesEmpty():HTMLElement{
-    const empty=emptyState('暂无设备','可切换房间，或在设置中查看隐藏的设备。',null);
+    const empty=emptyState('No devices','Switch rooms, or check hidden devices in Settings.',null);
     empty.classList.add('home-devices-empty');return empty;
   }
 
@@ -2050,12 +2051,12 @@ export class App {
         if(this.settingsOpen&&!this.disposed)this.render();
       });
     }
-    const back=button('返回','settings-back',()=>{this.settingsOpen=false;this.render();},'back');
-    back.setAttribute('aria-label','返回家庭');
+    const back=button('Back','settings-back',()=>{this.settingsOpen=false;this.render();},'back');
+    back.setAttribute('aria-label','Back to home');
     const content=failed
-      ?element('div','settings-content',element('p','settings-empty','设置暂不可用'),
-        button('重试','settings-action',()=>{this.failedSettingsView=undefined;this.render();}))
-      :deviceLoading('设置',true);
+      ?element('div','settings-content',element('p','settings-empty','Settings are unavailable'),
+        button('Retry','settings-action',()=>{this.failedSettingsView=undefined;this.render();}))
+      :deviceLoading('Settings',true);
     return element('main','settings-page',element('div','settings-layout',
       element('nav','settings-sidebar',back),element('div','settings-scroll',content)));
   }
@@ -2090,20 +2091,20 @@ export class App {
     main.dataset.localPending=String(this.preferences.pendingCount);main.dataset.localPreferencesReady=String(!!this.preferences.view);
     const top = element('div', 'home-topbar');
     const account = button('', 'home-account', () => { this.accountMenuOpen = !this.accountMenuOpen; this.homeMenuOpen=false;this.deviceMenu=undefined;this.render();if(this.accountMenuOpen)this.root.querySelector<HTMLButtonElement>('.account-menu button')?.focus({preventScroll:true}); });
-    account.setAttribute('aria-label', '小米账号');
+    account.setAttribute('aria-label', 'Xiaomi account');
     account.setAttribute('aria-haspopup','menu');account.setAttribute('aria-expanded',String(this.accountMenuOpen));if(this.accountMenuOpen)account.setAttribute('aria-controls','account-actions-menu');
-    if(this.profileError)account.setAttribute('aria-description','账号资料暂时不可用');
+    if(this.profileError)account.setAttribute('aria-description','Account details are unavailable right now');
     account.append(this.accountAvatar('home-account-avatar'));
-    const picker = button(this.currentHome()?.name ?? (this.homesLoading ? '正在加载家庭' : '我的家庭'), 'home-title', () => { this.homeMenuOpen = !this.homeMenuOpen; this.render();if(this.homeMenuOpen)this.root.querySelector<HTMLButtonElement>('.home-menu .chosen,.home-menu button')?.focus({preventScroll:true}); });
+    const picker = button(this.currentHome()?.name ?? (this.homesLoading ? 'Loading homes' : 'My home'), 'home-title', () => { this.homeMenuOpen = !this.homeMenuOpen; this.render();if(this.homeMenuOpen)this.root.querySelector<HTMLButtonElement>('.home-menu .chosen,.home-menu button')?.focus({preventScroll:true}); });
     picker.append(officialIcon('home:dropdown'));picker.setAttribute('aria-haspopup','menu'); picker.setAttribute('aria-expanded', String(this.homeMenuOpen));if(this.homeMenuOpen)picker.setAttribute('aria-controls','home-switcher-menu');
     for(const [trigger,selector]of [[picker,'.home-menu'],[account,'.account-menu']]as const)trigger.addEventListener('keydown',event=>{if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();event.stopPropagation();if(trigger.getAttribute('aria-expanded')!=='true')trigger.click();this.root.querySelector<HTMLButtonElement>(`${selector} .chosen,${selector} button`)?.focus({preventScroll:true});}});
     if(this.session?.loggedIn)top.append(picker,account);
     else top.append(element('h1','home-title peripheral-room-title',deviceTabName),
-      button('返回登录','button button-small button-secondary',()=>this.leaveDevices()));
+      button('Back to sign-in','button button-small button-secondary',()=>this.leaveDevices()));
     main.append(top);
-    if(this.accountMenuOpen)main.append(dropdownMenu({label:'账号菜单',className:'account-menu',id:'account-actions-menu',items:[{value:'settings',label:'设置',className:'account-menu-item',focusKey:'account-menu-settings'},{value:'profile',label:'个人信息',className:'account-menu-item',focusKey:'account-menu-profile'}],choose:value=>{this.accountMenuOpen=false;if(value==='settings'){this.settingsView=createSettingsViewState();this.monitorSettingsReturn=undefined;this.settingsOpen=true;}else this.accountOpen=true;this.render();},dismiss:()=>{this.accountMenuOpen=false;this.render();this.root.querySelector<HTMLButtonElement>('.home-account')?.focus({preventScroll:true});}}));
-    if(this.homeMenuOpen)main.append(dropdownMenu({label:'切换家庭',className:'home-menu',id:'home-switcher-menu',selection:true,items:this.homes.map(home=>({value:home.id,label:homeChoiceLabel(home),selected:home.id===this.selectedHomeId,className:'home-choice',focusKey:`home-choice-${home.id}`})),choose:value=>{this.homeMenuOpen=false;void this.selectHome(value,true);},dismiss:()=>{this.homeMenuOpen=false;this.render();this.root.querySelector<HTMLButtonElement>('.home-title')?.focus({preventScroll:true});}}));
-    const rooms = element('nav', 'room-tabs'); rooms.setAttribute('aria-label', '房间');
+    if(this.accountMenuOpen)main.append(dropdownMenu({label:'Account menu',className:'account-menu',id:'account-actions-menu',items:[{value:'settings',label:'Settings',className:'account-menu-item',focusKey:'account-menu-settings'},{value:'profile',label:'Profile',className:'account-menu-item',focusKey:'account-menu-profile'}],choose:value=>{this.accountMenuOpen=false;if(value==='settings'){this.settingsView=createSettingsViewState();this.monitorSettingsReturn=undefined;this.settingsOpen=true;}else this.accountOpen=true;this.render();},dismiss:()=>{this.accountMenuOpen=false;this.render();this.root.querySelector<HTMLButtonElement>('.home-account')?.focus({preventScroll:true});}}));
+    if(this.homeMenuOpen)main.append(dropdownMenu({label:'Switch home',className:'home-menu',id:'home-switcher-menu',selection:true,items:this.homes.map(home=>({value:home.id,label:homeChoiceLabel(home),selected:home.id===this.selectedHomeId,className:'home-choice',focusKey:`home-choice-${home.id}`})),choose:value=>{this.homeMenuOpen=false;void this.selectHome(value,true);},dismiss:()=>{this.homeMenuOpen=false;this.render();this.root.querySelector<HTMLButtonElement>('.home-title')?.focus({preventScroll:true});}}));
+    const rooms = element('nav', 'room-tabs'); rooms.setAttribute('aria-label', 'Rooms');
     rooms.append(...this.roomChoices().map(({id,name})=>this.renderRoomTab(id,name)));
     bindScrollStrip(rooms,orderKey?{
       save:ids=>{
@@ -2118,22 +2119,22 @@ export class App {
     content.tabIndex=0;
     const peripherals=this.peripheralPluginsInRoom();
     if(this.deviceRoomOpen){
-      content.setAttribute('aria-label','设备列表');
+      content.setAttribute('aria-label','Device list');
       if(this.homeError)content.append(notice({tone:'error',title:this.homeError.message}));
       const cards=this.renderPeripheralCards(peripherals);
       if(cards.length)content.append(element('div','device-grid peripheral-grid',...cards));
-      else if(peripherals.size&&!this.plugins.scanned&&!this.plugins.error)content.append(deviceLoading('设备',true));
+      else if(peripherals.size&&!this.plugins.scanned&&!this.plugins.error)content.append(deviceLoading('Device',true));
       main.append(content);return main;
     }
-    content.setAttribute('aria-label',this.roomId==='@scenes'?'家庭场景':'设备列表');
+    content.setAttribute('aria-label',this.roomId==='@scenes'?'Home scenes':'Device list');
     if(this.snapshot&&this.roomId!==SHARED_DEVICES_ROOM_ID&&this.preferences.view&&!this.homeContentLoading)content.append(this.renderSceneShortcuts());
     content.append(...this.homeFeedback());
     if (this.snapshot?.orderNotice) content.append(this.homeOrderNotice(this.snapshot.orderNotice));
-    if (this.homesLoading || this.homeContentLoading || (this.homeBusy && !this.snapshot) || this.preferencesLoading) content.append(loading(this.homesLoading?'正在获取家庭…':this.homeContentLoading?'正在加载家庭…':this.preferencesLoading?'正在读取本地设置…':'正在获取设备…'));
+    if (this.homesLoading || this.homeContentLoading || (this.homeBusy && !this.snapshot) || this.preferencesLoading) content.append(loading(this.homesLoading?'Getting homes…':this.homeContentLoading?'Loading homes…':this.preferencesLoading?'Reading local settings…':'Getting devices…'));
     else if (!this.homes.length && !this.homeError) {
-      const empty = emptyState('暂无可访问的家庭', '请确认米家 App 中同一账号的家庭和共享权限。', 'home'); empty.append(button('重新获取', 'button button-secondary', () => { void this.loadHomes(); }, 'refresh')); content.append(empty);
-    } else if (!this.snapshot && this.homeError) content.append(emptyState('暂时无法获取设备', '请重试或切换家庭。'));
-    else if (!this.preferences.view && this.snapshot) content.append(emptyState('本地设置未读取','读取设置后显示设备。'));
+      const empty = emptyState('No accessible homes', 'Check the homes and sharing permissions of this account in the Mi Home app.', 'home'); empty.append(button('Reload', 'button button-secondary', () => { void this.loadHomes(); }, 'refresh')); content.append(empty);
+    } else if (!this.snapshot && this.homeError) content.append(emptyState('Cannot get devices right now', 'Please retry or switch homes.'));
+    else if (!this.preferences.view && this.snapshot) content.append(emptyState('Local settings not read','Devices appear after the settings are read.'));
     else if(this.roomId==='@scenes')content.append(this.renderHomeScenes());
     else {
       const devices=this.filteredDevices();
@@ -2155,11 +2156,11 @@ export class App {
     const items:HTMLElement[]=[];
     if (this.homeError) {
       const box = notice({ tone: 'error', title: this.homeError.message });
-      if (this.homeError.retryable) box.append(button('重试', 'button button-small button-secondary', () => { if (this.selectedHomeId) void this.selectHome(this.selectedHomeId); else void this.loadHomes(); })); items.push(box);
+      if (this.homeError.retryable) box.append(button('Retry', 'button button-small button-secondary', () => { if (this.selectedHomeId) void this.selectHome(this.selectedHomeId); else void this.loadHomes(); })); items.push(box);
     }
     if (this.uiNotice) items.push(notice(this.uiNotice));
     const preferenceError=this.preferencesError??this.preferences.error;
-    if(preferenceError){const box=notice({tone:'error',title:preferenceError.message});box.append(button('重试','button button-small button-secondary',()=>{void this.loadPreferences();}));items.push(box);}
+    if(preferenceError){const box=notice({tone:'error',title:preferenceError.message});box.append(button('Retry','button button-small button-secondary',()=>{void this.loadPreferences();}));items.push(box);}
     for(const item of items)item.dataset.homeFeedback='';
     return items;
   }
@@ -2178,12 +2179,12 @@ export class App {
   }
 
   private renderAccount(): HTMLElement {
-    const box = element('section', 'account-dialog'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', '小米账号');
+    const box = element('section', 'account-dialog'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Xiaomi account');
     const close = button('', 'icon-button', () => leave(box,()=>{this.accountOpen = false; this.render();}), 'close');
     close.dataset.focusKey='account-close';
-    const logout = button(this.logoutBusy ? '正在退出…' : '退出登录', 'button button-primary', () => { this.accountOpen = false; void this.logout(); }, 'logout'); logout.disabled = this.logoutBusy;
+    const logout = button(this.logoutBusy ? 'Signing out…' : 'Sign out', 'button button-primary', () => { this.accountOpen = false; void this.logout(); }, 'logout'); logout.disabled = this.logoutBusy;
     logout.dataset.focusKey='account-logout';
-    box.append(element('div', 'account-heading', element('h2', '', '小米账号'), close), this.accountAvatar('account-avatar'), element('p','account-display-name',this.accountProfile?.displayName??'小米用户'),element('p', '', this.session?.userId ? `ID ${this.session.userId}` : '已登录'), element('p', 'field-help', `地区：${regions.find(([value]) => value === this.session?.region)?.[1] ?? this.session?.region}`), logout);
+    box.append(element('div', 'account-heading', element('h2', '', 'Xiaomi account'), close), this.accountAvatar('account-avatar'), element('p','account-display-name',this.accountProfile?.displayName??'Xiaomi user'),element('p', '', this.session?.userId ? `ID ${this.session.userId}` : 'Signed in'), element('p', 'field-help', `Region: ${regions.find(([value]) => value === this.session?.region)?.[1] ?? this.session?.region}`), logout);
     const backdrop=element('div','modal-backdrop',box);dismissOnBackdrop(backdrop,()=>{if(!this.logoutBusy){this.accountOpen=false;this.render();this.root.querySelector<HTMLButtonElement>('.home-account')?.focus({preventScroll:true});}});
     return backdrop;
   }
@@ -2298,7 +2299,7 @@ export class App {
   }
   private homeMonitorCaption(count:number):string {
     return this.preferences.view?.cameraGroupAllHomes&&(!this.monitorCatalog.data||this.monitorCatalog.data.incomplete)
-      ?'全部摄像机':'全部摄像机('+count+')';
+      ?'All cameras':'All cameras ('+count+')';
   }
   private renderHomeMonitorCard(count:number):HTMLElement {
     const card=button('','home-monitor-card',()=>{
@@ -2316,7 +2317,7 @@ export class App {
     card.append(element('span','device-card-content',
       element('span','device-card-top',element('span','device-artwork',officialIcon('home:camera-group'))),
       element('span','device-card-label',
-        element('strong','home-monitor-card-title',this.preferences.view?.cameraGroupAllHomes?'全屋监控':'摄像机'),element('small','device-room',this.homeMonitorCaption(count)))));
+        element('strong','home-monitor-card-title',this.preferences.view?.cameraGroupAllHomes?'Whole-home monitor':'Cameras'),element('small','device-room',this.homeMonitorCaption(count)))));
     const selected=element('span','device-select-indicator',officialIcon('home:selected'));
     selected.setAttribute('aria-hidden','true');card.append(selected);
     this.cardPress.bind(card,homeMonitorCardId);
@@ -2347,7 +2348,7 @@ export class App {
     const gallery=this.cameraGallery,snapshot=this.snapshot,scope=this.application.data?.scope;
     if(!gallery||!snapshot||!this.session?.loggedIn)return;
     this.cancelStartupMonitor();
-    const unavailable=()=>showToast(document.body,'无法打开监控窗口，请重试。',false);
+    const unavailable=()=>showToast(document.body,'Cannot open the monitor window. Please try again.',false);
     if(!scope){unavailable();return;}
     const target:StartupMonitorTarget=gallery.allHomes?{scope,allHomes:true}:{scope,homeId:snapshot.homeId};
     const result=await this.launchDetachedMonitor(target,true);
@@ -2405,7 +2406,7 @@ export class App {
       if(!preferences||!this.snapshot?.devices.some(device=>monitorEligible(device)&&monitorCameraSelected(device,excluded,split)))return;
     }
     if(!current())return;
-    try{this.monitorModule??=await import('./ui/monitor-wall');}catch{if(epoch===this.monitorStartEpoch){this.uiNotice={tone:'error',title:'监控暂时无法加载，请重试。'};this.render();}return;}
+    try{this.monitorModule??=await import('./ui/monitor-wall');}catch{if(epoch===this.monitorStartEpoch){this.uiNotice={tone:'error',title:'The monitor cannot load right now. Please try again.'};this.render();}return;}
     if(!current())return;
     if(ticket&&(!await invoke<boolean>('desktop_claim_startup_monitor',{ticket}).catch(()=>false)||!current()))return;
     this.monitorWall??=new this.monitorModule.MonitorWall(()=>this.exitMonitor(),error=>{
@@ -2567,7 +2568,7 @@ export class App {
     for(const button of this.root.querySelectorAll<HTMLButtonElement>('.home-topbar button,.room-tabs button'))button.disabled=true;
     for(const card of this.root.querySelectorAll<HTMLElement>(`.home-content > .device-grid > ${deviceGridCardSelector}`)){
       const selected=state.selected.has(deviceGridCardId(card));card.classList.toggle('arrange-selected',selected);card.setAttribute('aria-pressed',String(selected));
-      card.setAttribute('aria-label',`${card.querySelector('h3,.home-monitor-card-title')?.textContent??'设备'}，${selected?'已选中':'未选中'}`);
+      card.setAttribute('aria-label',`${card.querySelector('h3,.home-monitor-card-title')?.textContent??'Device'}, ${selected?'selected':'not selected'}`);
     }
     const shortcuts=state.localOrderKey?null:this.root.querySelector<HTMLElement>('.scene-shortcuts');
     // Keep the held task mounted: replacing its section would lose pointer capture.
@@ -2579,12 +2580,12 @@ export class App {
     }
     let toolbar=this.root.querySelector<HTMLElement>('.home-arrange-toolbar');
     if(!toolbar){
-      const cancel=button('','arrange-toolbar-button',()=>this.finishArrangement(false));cancel.append(officialIcon('home:arrange-cancel'));cancel.setAttribute('aria-label','取消排列');
-      const done=button('','arrange-toolbar-button',()=>this.finishArrangement(true));done.append(officialIcon('home:arrange-done'));done.setAttribute('aria-label','完成排列');
+      const cancel=button('','arrange-toolbar-button',()=>this.finishArrangement(false));cancel.append(officialIcon('home:arrange-cancel'));cancel.setAttribute('aria-label','Cancel arranging');
+      const done=button('','arrange-toolbar-button',()=>this.finishArrangement(true));done.append(officialIcon('home:arrange-done'));done.setAttribute('aria-label','Done arranging');
       const count=element('span','arrange-selection-count');count.setAttribute('aria-live','polite');
-      toolbar=element('div','home-arrange-toolbar',cancel,count,done);toolbar.setAttribute('role','toolbar');toolbar.setAttribute('aria-label','设备排列');this.root.append(toolbar);
+      toolbar=element('div','home-arrange-toolbar',cancel,count,done);toolbar.setAttribute('role','toolbar');toolbar.setAttribute('aria-label','Arrange devices');this.root.append(toolbar);
     }
-    toolbar.querySelector('.arrange-selection-count')!.textContent=`已选择${state.selected.size+state.sceneSelected.size}`;
+    toolbar.querySelector('.arrange-selection-count')!.textContent=`${state.selected.size+state.sceneSelected.size} selected`;
   }
   private finishArrangement(save:boolean):void{
     const state=this.arrangement;if(!state)return;
@@ -2661,28 +2662,28 @@ export class App {
     this.deviceMenu=undefined;this.root.querySelector('.device-context-menu')?.remove();
   }
   private renderDeviceMenu():HTMLElement{
-    const current=this.deviceMenu!,menu=element('div','device-context-menu');menu.setAttribute('role','menu');menu.setAttribute('aria-label','设备选项');
+    const current=this.deviceMenu!,menu=element('div','device-context-menu');menu.setAttribute('role','menu');menu.setAttribute('aria-label','Device options');
     menu.style.left=`${current.x}px`;menu.style.top=`${current.y}px`;cardMenuKeys(menu,()=>this.closeDeviceMenu(true));
     if(current.kind==='room'){
       const key=roomTabOrderKey(this.session,this.selectedHomeId);
-      menu.setAttribute('aria-label','房间选项');
-      const hide=button('隐藏房间','account-menu-item',()=>this.setRoomHidden(key,current.did,true));
+      menu.setAttribute('aria-label','Room options');
+      const hide=button('Hide room','account-menu-item',()=>this.setRoomHidden(key,current.did,true));
       hide.dataset.focusKey='hide-room';hide.setAttribute('role','menuitem');menu.append(hide);return menu;
     }
     if(current.kind==='home-monitor'){
       const all=!!this.preferences.view?.cameraGroupAllHomes;
-      menu.setAttribute('aria-label',all?'全屋监控选项':'摄像机选项');
-      const monitor=button('监控模式','account-menu-item',()=>{
+      menu.setAttribute('aria-label',all?'Whole-home monitor options':'Camera options');
+      const monitor=button('Monitor mode','account-menu-item',()=>{
         this.closeDeviceMenu();
         void this.beginMonitor(all,{explicitTarget:true});
       });
       monitor.setAttribute('role','menuitem');menu.append(monitor);
-      const toggle=button(all?'切换到当前家庭':'切换到全屋监控','account-menu-item',()=>this.changePreferences({operation:'setCameraGroupAllHomes',value:!all}));
+      const toggle=button(all?'Switch to current home':'Switch to whole-home monitor','account-menu-item',()=>this.changePreferences({operation:'setCameraGroupAllHomes',value:!all}));
       toggle.setAttribute('role','menuitem');menu.append(toggle);
-      const hide=button('仅在全屋隐藏','account-menu-item',()=>this.changePreferences({operation:'setHomeMonitorHidden',value:true}));
+      const hide=button('Hide in Whole home only','account-menu-item',()=>this.changePreferences({operation:'setHomeMonitorHidden',value:true}));
       hide.setAttribute('role','menuitem');menu.append(hide);return menu;
     }
-    if(current.kind==='scene'){menu.setAttribute('aria-label','自动化选项');const hide=button('隐藏','account-menu-item',()=>{const layout=removeSceneShortcuts(this.sceneShortcutLayout(),[current.did]);this.closeDeviceMenu();this.saveSceneShortcutLayout(layout);});hide.setAttribute('role','menuitem');menu.append(hide);return menu;}
+    if(current.kind==='scene'){menu.setAttribute('aria-label','Automation options');const hide=button('Hide','account-menu-item',()=>{const layout=removeSceneShortcuts(this.sceneShortcutLayout(),[current.did]);this.closeDeviceMenu();this.saveSceneShortcutLayout(layout);});hide.setAttribute('role','menuitem');menu.append(hide);return menu;}
     if(current.kind==='peripheral'){this.appendDesktopPinAction(menu,current.did);return menu;}
     const roomId=this.roomId,selected=this.visibleCardSize(current.did);
     menu.append(cardSizeMenu(selected,size=>{
@@ -2691,15 +2692,15 @@ export class App {
     },undefined,current.large));
     if(this.arrangement)return menu;
     const homeHidden=this.preferences.view?.homeHiddenDeviceIds?.includes(current.did)??false;
-    const home=button(homeHidden?'在全屋中显示':'仅在全屋隐藏','account-menu-item',()=>this.changePreferences({operation:'setHomeHidden',did:current.did,hidden:!homeHidden}));home.setAttribute('role','menuitem');
-    const hide=button('隐藏设备','account-menu-item',()=>this.changePreferences({operation:'setHidden',did:current.did,hidden:true}));hide.setAttribute('role','menuitem');menu.append(home,hide);
+    const home=button(homeHidden?'Show in Whole home':'Hide in Whole home only','account-menu-item',()=>this.changePreferences({operation:'setHomeHidden',did:current.did,hidden:!homeHidden}));home.setAttribute('role','menuitem');
+    const hide=button('Hide device','account-menu-item',()=>this.changePreferences({operation:'setHidden',did:current.did,hidden:true}));hide.setAttribute('role','menuitem');menu.append(home,hide);
     this.appendDesktopPinAction(menu,current.did);
     return menu;
   }
   private appendDesktopPinAction(menu:HTMLElement,did:string){
     if(this.widgetSupport.supported){
       const pinned=this.widgetSupport.pins.find(p=>p.homeId===this.snapshot?.homeId&&p.did===did);
-      const pin=button(pinned?'取消固定到桌面':'固定到桌面','account-menu-item',()=>{
+      const pin=button(pinned?'Unpin from desktop':'Pin to desktop','account-menu-item',()=>{
         const snapshot=this.snapshot;this.closeDeviceMenu();if(!snapshot)return;
         void (pinned?desktopWidgets.unpin(pinned.id):desktopWidgets.pin({homeId:snapshot.homeId,generation:snapshot.generation,did})).then(()=>this.refreshWidgetSupport()).catch(error=>{this.homeError=normalizeError(error);this.render();});
       });pin.setAttribute('role','menuitem');pin.disabled=!pinned&&this.widgetSupport.enabledDisplays===0;menu.append(pin);
@@ -2750,7 +2751,7 @@ export class App {
       try{
         const report=await this.transport.homeCards(snapshot.homeId,snapshot.generation,idsToRefresh);
         if(!current())return;
-        if(report.homeId!==snapshot.homeId||report.generation!==snapshot.generation)throw Error('快捷状态与当前家庭不匹配。');
+        if(report.homeId!==snapshot.homeId||report.generation!==snapshot.generation)throw Error('The quick status does not match the current home.');
         const devices=this.snapshot!.devices,ids=new Set(devices.map(device=>device.did));
         const superseded=(did:string)=>{const op=this.homeCardOps.get(did);return !!op&&(op.pending||op.settledRevision>version);};
         const statuses=new Map((this.homeCards?.statuses??[]).filter(status=>ids.has(status.did)).map(status=>[status.did,status]));
@@ -2842,14 +2843,14 @@ export class App {
   }
   private async homeCardRequest(did:string,value:Json,read:boolean):Promise<PropertyReply>{
     const snapshot=this.snapshot,epoch=this.homeEpoch;
-    if(!snapshot)throw {kind:'staleContext',message:'家庭已经切换。'};
+    if(!snapshot)throw {kind:'staleContext',message:'The home has changed.'};
     const context={homeId:snapshot.homeId,generation:snapshot.generation,did};
     const current=()=>epoch===this.homeEpoch&&this.snapshot?.homeId===context.homeId&&this.snapshot.generation===context.generation;
     try{
       const result=await(read?this.transport.confirmHomeCard(context,value as HomeCardIntent):this.transport.changeHomeCard(context,value as HomeCardIntent));
-      if(!current())throw {kind:'staleContext',message:'家庭已经切换。'};
-      if(result.card&&result.card.did!==did)throw {kind:'protocol',message:'快捷控制返回的设备不匹配。'};
-      if(result.status&&result.status.did!==did)throw {kind:'protocol',message:'设备状态返回的设备不匹配。'};
+      if(!current())throw {kind:'staleContext',message:'The home has changed.'};
+      if(result.card&&result.card.did!==did)throw {kind:'protocol',message:'The quick control returned a different device.'};
+      if(result.status&&result.status.did!==did)throw {kind:'protocol',message:'The device status returned a different device.'};
       if(result.card&&this.homeCards)this.homeCards={...this.homeCards,cards:this.homeCards.cards.map(card=>card.did===did?result.card!:card)};
       if(this.homeCards&&result.status!==undefined)this.homeCards={...this.homeCards,statuses:[...(this.homeCards.statuses??[]).filter(status=>status.did!==did),...(result.status?[result.status]:[])]};
       return {outcome:result.verified?'confirmed':'pending',actual:result.actual??undefined,message:result.message};
@@ -2864,7 +2865,7 @@ export class App {
     const status=this.homeCards?.statuses?.find(s=>s.did===device.did),intents:DisplayIntent[]=this.cardPropertyIntents(device.did);
     const template=this.templateCards?.sessions.get(device.did);
     intents.push(...this.switchGroups?.get(device.did)?.displayIntents??[],...template?.confirmedCaption(status?.revision)??[],...template?.displayIntents??[]);
-    const room=device.roomName||this.currentHome()?.rooms.find(room=>room.id===device.roomId)?.name||'未分配房间';
+    const room=device.roomName||this.currentHome()?.rooms.find(room=>room.id===device.roomId)?.name||'No room';
     return cardCaption(device,room,this.homeCards?.statuses,projectCardStatus(status,intents));
   }
   private cardPropertyIntents(did:string):DisplayIntent[]{const prefix=did+'\n',out:DisplayIntent[]=[];for(const [key,op] of this.propertyOps?.entries()??[]){if(!op.pending||!key.startsWith(prefix))continue;const[,siid,piid]=parseOperationKey(key);if(key.slice(0,key.lastIndexOf('\n',key.lastIndexOf('\n')-1))===did)out.push({fieldId:`${siid}:${piid}`,value:op.target,order:op.displayOrder??0});}return out;}
@@ -3023,7 +3024,7 @@ export class App {
       try{
         panel=await freshRequest;
         if(!current())return;
-        if(!matchingPanel(device,panel))throw new Error('设备返回数据不匹配，请重新打开设备。');
+        if(!matchingPanel(device,panel))throw new Error('The device data did not match. Please reopen the device.');
       }catch(error){
         if(!current())return;
         this.panelError=normalizeError(error);this.handleSessionError(this.panelError);
@@ -3065,7 +3066,7 @@ export class App {
     const promise = this.transport.deviceUiResources(context).then(resources => {
       if (!current()) return;
       if (resources.did !== context.did || resources.model !== this.currentDevice()?.model) {
-        this.uiResourcesError = '页面资源与当前设备不匹配，已忽略。'; return;
+        this.uiResourcesError = 'Page resources did not match the current device and were ignored.'; return;
       }
       this.uiResources = resources; this.uiResourcesError = undefined;
       retry = resources.cacheState === 'stale';
@@ -3074,7 +3075,7 @@ export class App {
       if (!current()) return;
       const failure = normalizeError(error);
       if (failure.kind === 'authExpired') { this.handleSessionError(failure); return; }
-      this.uiResourcesError = `页面配置暂未更新：${failure.message}`;
+      this.uiResourcesError = `Page configuration not updated: ${failure.message}`;
       retry = failure.retryable;
       // A layout failure does not remove a working device panel or show a new
       // blocking dialog. The existing capability/visual adapter remains usable.
@@ -3100,7 +3101,7 @@ export class App {
     try{
       const report=await this.transport.washerConfig(context);if(!current())return;
       const device=this.currentDevice();
-      if(!device||report.did!==context.did||report.model!==device.model)throw Error('洗涤程序与设备不匹配。');
+      if(!device||report.did!==context.did||report.model!==device.model)throw Error('The wash program does not match the device.');
       this.washerConfig=report;
       const cached=this.devicePreviewCache.get(this.deviceCacheKey(device,context));
       if(cached)cached.washerConfig=report;
@@ -3137,7 +3138,7 @@ export class App {
     try {
       const panel = await (stateOnly?this.transport.observeProperties(context):this.transport.readProperties(context));
       if (epoch !== this.panelEpoch || !sameContext(context, this.context)) return;
-      if (panel.did !== context.did) throw new Error('设备返回数据不匹配，请重新打开设备。');
+      if (panel.did !== context.did) throw new Error('The device data did not match. Please reopen the device.');
       this.panelLoading = false;
       if(washerPageEligible(this.currentDevice(),panel)&&washerReadVersion!==(this._washerRuntimeCommands?.version??0)){if(!automatic)this.render(true);return;}
       if(this.currentDevice()?.model===airerModel&&airerReadVersion!==(this._airerCommands?.version??0)||this.currentDevice()?.model===fridgeModel&&fridgeReadVersion!==(this._fridgeCommands?.version??0)){if(!automatic)this.render(true);return;}
@@ -3196,7 +3197,7 @@ export class App {
     try {
       const data = await this.transport.sensorHistory(context);
       if (epoch !== this.panelEpoch || !sameContext(context, this.context)) return;
-      if (data.did !== context.did || data.model !== this.currentDevice()?.model) throw new Error('历史记录与当前设备不匹配，请重新打开设备。');
+      if (data.did !== context.did || data.model !== this.currentDevice()?.model) throw new Error('The history does not match the current device. Please reopen the device.');
       const previous=this.sensorHistory;
       changed||=!!this.historyError||!previous||JSON.stringify({...previous,fetchedAt:0})!==JSON.stringify({...data,fetchedAt:0});
       this.sensorHistory=data;this.historyError=undefined;
@@ -3231,7 +3232,7 @@ export class App {
     if(!automatic){this.energyData=undefined;this.energyError=undefined;this.render(true);}
     try{
       const data=await this.transport.outletEnergy(context,selection);if(!current())return;
-      if(data.did!==context.did||data.model!==this.currentDevice()?.model||data.selection.period!==selection.period||data.selection.date!==selection.date)throw Error('统计记录与当前设备或周期不匹配，请重试。');
+      if(data.did!==context.did||data.model!==this.currentDevice()?.model||data.selection.period!==selection.period||data.selection.date!==selection.date)throw Error('The statistics do not match the current device or period. Please try again.');
       const previous=this.energyData;
       changed||=!!this.energyError||!previous||JSON.stringify({...previous,fetchedAt:0})!==JSON.stringify({...data,fetchedAt:0});
       this.energyData=data;this.energyError=undefined;
@@ -3290,7 +3291,7 @@ export class App {
         this.acceptPanel(panel,readVersion);
         if(this.linkedErrors.delete(did)||!panelDisplayEqual(previous,this.linkedPanels.get(did)))changed=true;
       }else if(!automatic){
-        this.linkedPanels.delete(did);this.linkedErrors.set(did,result.error?.message??'返回的设备标识不匹配。');changed=true;
+        this.linkedPanels.delete(did);this.linkedErrors.set(did,result.error?.message??'The returned device ID did not match.');changed=true;
       }
     }
     if(changed&&!this.editing(automatic))this.render(true);
@@ -3308,14 +3309,14 @@ export class App {
   }
   private renderDrawer(previous?:HTMLElement|null): HTMLElement {
     const washer=this.currentDevice();
-    if(this.openingDevice)return deviceOpeningStage(washer?.name??'设备',()=>this.closePanel());
+    if(this.openingDevice)return deviceOpeningStage(washer?.name??'Device',()=>this.closePanel());
     const panel=washer?matchingPanel(washer,this.panel):undefined;
     const appliance=washer&&applianceDetailCategory(washer,panel);
     if(washer&&unavailableApplianceDetail(appliance,washer.model))
       return this.withUiResourceMetadata(deviceUnavailablePage(washer,()=>this.closePanel()));
     if(this.detailViewsFailed)
-      return deviceUnavailableStage(washer?.name??'设备','设备详情加载失败。请关闭详情后重新打开，若仍无法加载，请重启软件。',()=>this.closePanel(),'返回家庭');
-    if(!cachedDetailViews)return deviceOpeningStage(washer?.name??'设备',()=>this.closePanel());
+      return deviceUnavailableStage(washer?.name??'Device','Device details failed to load. Close and reopen the details; if it still fails, restart the app.',()=>this.closePanel(),'Back to home');
+    if(!cachedDetailViews)return deviceOpeningStage(washer?.name??'Device',()=>this.closePanel());
     const {
       sharedDeviceViews, renderCategoryPage, irRemotePage, televisionPage, vacuumPage, speakerPage,
       bathHeaterPage, bathroomHeatingPage, standardBathHeaterPage, toiletPage, fryerPage,
@@ -3329,7 +3330,7 @@ export class App {
     const artwork=()=>washer?this.deviceArtwork(washer):element('span','device-artwork',icon('device'));
     if(washer&&this.panelError&&!panel&&!cameraPageEligible(washer)&&!isCloudDoorbell(washer.model)&&
       !(washer.model===routerModel&&this._router?.report))
-      return deviceUnavailableStage(washer.name,this.panelError.message,()=>this.closePanel(),'返回家庭');
+      return deviceUnavailableStage(washer.name,this.panelError.message,()=>this.closePanel(),'Back to home');
     const environment=washer&&environmentCategory(washer,panel);
     if(washer&&appliance==='scale'){
       const account=this.session?.userId&&this.accountProfile
@@ -3349,7 +3350,7 @@ export class App {
     const sensor=washer&&sensorDetailCategory(washer,this.panel);
     if(washer&&sensor==='temperature-humidity-sensor'){
       const back=button('','page-icon-button',()=>this.closePanel(),'back');
-      back.setAttribute('aria-label','返回家庭');
+      back.setAttribute('aria-label','Back to home');
       const page=element('section','device-page page-temperature-humidity-sensor');
       page.dataset.presentationTemplate=sensor;page.dataset.visualAdapter=sensor;
       const content=sharedDeviceViews.renderTemperatureHumidityPage.call(this.presenterHost(),washer);
@@ -3372,7 +3373,7 @@ export class App {
     if(washer&&batteryOnlyCleaner(washer)){
       const property=this.panel?.did===washer.did&&this.panel.model===washer.model?cleanerBattery(this.panel):undefined;
       const value=washer.online&&!this.panelIsCached?currentCleanerBattery(property):undefined;
-      const readings=property?[{metric:'battery',property:value===undefined?undefined:property,label:'当前电量',
+      const readings=property?[{metric:'battery',property:value===undefined?undefined:property,label:'Battery',
         unit:'%',displayValue:value===undefined?undefined:String(value)}]:[];
       return this.withUiResourceMetadata(sharedDeviceViews.renderStatusReadingsPage.call(this.presenterHost(),washer,'cleaner-battery',readings,()=>this.closePanel(),
         property?undefined:this.panelError?.message));
@@ -3395,7 +3396,7 @@ export class App {
     if(this.presentationRoute.changed){
       const stage=element('div','device-stage'),page=element('section',`device-page page-${dedicated??pinnedLayout}`);
       page.dataset.presentationTemplate=dedicated??pinnedLayout;
-      page.append(element('header','device-page-header',button('','page-icon-button',()=>this.closePanel(),'back'),element('div','device-page-title',element('h2','',washer?.name??'设备'))),element('div','device-page-scroll',notice({tone:'warning',title:'设备能力描述已更新',message:'请返回后重新打开设备，以加载新的控制绑定。'})));
+      page.append(element('header','device-page-header',button('','page-icon-button',()=>this.closePanel(),'back'),element('div','device-page-title',element('h2','',washer?.name??'Device'))),element('div','device-page-scroll',notice({tone:'warning',title:'Device capabilities updated',message:'Go back and reopen the device to load the new controls.'})));
       stage.append(page);return this.withUiResourceMetadata(stage);
     }
     if(washer&&environment&&pinnedLayout==='generic'&&!this.panelLoading&&!this.panelError)
@@ -3440,7 +3441,7 @@ export class App {
       if(appliance==='curtain'&&panel){
         const content=this.renderCurtainPage(washer);
         if(!content.querySelector('.native-card'))return this.withUiResourceMetadata(deviceUnavailablePage(washer,back));
-        const goBack=button('','page-icon-button',back,'back');goBack.setAttribute('aria-label','返回家庭');
+        const goBack=button('','page-icon-button',back,'back');goBack.setAttribute('aria-label','Back to home');
         const page=element('section','device-page page-curtain',
           element('header','device-page-header',goBack,element('div','device-page-title',element('h2','',washer.name))),
           element('div','device-page-scroll',content));
@@ -3499,8 +3500,8 @@ export class App {
       if(appliance==='card-switch'){
         const power=cardSwitchPower(panel);
         if(!power)return this.withUiResourceMetadata(deviceUnavailablePage(washer,back));
-        const buttonBack=button('','page-icon-button',back,'back');buttonBack.setAttribute('aria-label','返回家庭');
-        const control=this.control({name:'Power',props:{property:power,label:'开关',openLabel:'开启',closeLabel:'关闭'}},washer);
+        const buttonBack=button('','page-icon-button',back,'back');buttonBack.setAttribute('aria-label','Back to home');
+        const control=this.control({name:'Power',props:{property:power,label:'Power',openLabel:'On',closeLabel:'Off'}},washer);
         const page=element('section','device-page page-card-switch',
           element('header','device-page-header',buttonBack,element('div','device-page-title',element('h2','',washer.name))),
           element('div','device-page-scroll device-controls-region',
@@ -3544,11 +3545,11 @@ export class App {
     if(!this.deviceDataPresented){
       const stage=element('div','device-stage'),page=element('section',`device-page page-${dedicated??pinnedLayout} device-page-loading`),body=element('div','device-page-scroll');
       page.dataset.presentationVersion=String(PRESENTATION_VERSION);page.dataset.presentationTemplate=dedicated??pinnedLayout;
-      page.append(element('header','device-page-header',button('','page-icon-button',()=>this.closePanel(),'back'),element('div','device-page-title',element('h2','',washer?.name??'设备'))),body);
+      page.append(element('header','device-page-header',button('','page-icon-button',()=>this.closePanel(),'back'),element('div','device-page-title',element('h2','',washer?.name??'Device'))),body);
       const pending=this.panelLoading||(washer?.model==='midjd8.washer.42'&&this.washerLoading);
-      if(!pending)body.append(notice({tone:'warning',title:!washer?.online?'设备离线':this.panelError?.message??this.panel?.unsupportedReason??this._router?.error?.message??'暂未取得设备状态',message:!washer?.online?'设备恢复在线后会自动更新。':'本次读取未返回可用状态，恢复后将自动显示。'}));
-      else body.append(deviceLoading(washer?.name??'设备'));
-      page.querySelector('button')?.setAttribute('aria-label','返回家庭');stage.append(page);return this.withUiResourceMetadata(stage);
+      if(!pending)body.append(notice({tone:'warning',title:!washer?.online?'Device offline':this.panelError?.message??this.panel?.unsupportedReason??this._router?.error?.message??'Device status not available yet',message:!washer?.online?'It updates automatically when the device is back online.':'This read returned no usable status; it will appear automatically once available.'}));
+      else body.append(deviceLoading(washer?.name??'Device'));
+      page.querySelector('button')?.setAttribute('aria-label','Back to home');stage.append(page);return this.withUiResourceMetadata(stage);
     }
     if(washer?.model===bathHeaterModel&&this.panel)return this.withUiResourceMetadata(bathHeaterPage({device:washer,state:this.bathHeater,back:()=>this.closePanel()}));
     const bathroom=bathroomCategory(washer,this.panel);
@@ -3578,8 +3579,8 @@ export class App {
       const battery=bathroomBattery(panel);
       const unit=temperature?.unit==='kelvin'?'K':temperature?.unit==='fahrenheit'?'℉':'℃';
       const readings=[
-        ...(temperature?[{metric:'temperature',label:'当前温度',property:temperature,unit}]:[]),
-        ...(battery?[{metric:'battery',label:'当前电量',property:battery,unit:'%'}]:[]),
+        ...(temperature?[{metric:'temperature',label:'Current temperature',property:temperature,unit}]:[]),
+        ...(battery?[{metric:'battery',label:'Battery',property:battery,unit:'%'}]:[]),
       ];
       return this.withUiResourceMetadata(sharedDeviceViews.renderStatusReadingsPage.call(this.presenterHost(),washer,bathroom,readings,back));
     }
@@ -3596,7 +3597,7 @@ export class App {
         return this.withUiResourceMetadata(dispenserSterilizationPage({device:washer,panel:this.panel,commands:this.dispenserSterilization,cached:this.panelIsCached,busy:this.controlBusy||this.dispenserCommands.pending,artwork,back:()=>{if(current()){this.dispenserSterilization.confirming=false;this.dispenserView={page:'settings'};this.render(true);this.schedulePanelRefresh();}},changed:()=>{if(current())this.render(true);},start:()=>run('start'),stop:()=>run('stop'),refresh:()=>{if(current())void this.dispenserSterilization.refresh(context).finally(()=>{if(current())this.schedulePanelRefresh();});},error:this.panelError?.message}));
       }
       if(this.dispenserView.page==='compatibility'){
-        const panel={...this.panel,services:this.panel.services.filter(s=>s.name!=='no-disturb').map(s=>({...s,actions:s.siid===2?s.actions.filter(a=>![2,3,4].includes(a.aiid)):s.siid===7?s.actions.filter(a=>![1,2].includes(a.aiid)):s.actions,properties:s.properties.map(p=>[[2,7],[2,6],[3,1],[4,1],[2,9],[2,10],[2,11],[2,12]].some(([siid,piid])=>p.siid===siid&&p.piid===piid)?{...p,access:p.access.filter(a=>a!=='write')}:p)}))};const document=compilePanelDocument({device:washer,panel,resources:this.uiResources,includeModelFallback:true});const stage=element('div','device-stage'),page=element('section','device-page page-generic');page.append(element('header','device-page-header',button('','page-icon-button',()=>{this.dispenserView={page:'settings'};this.render(true);},'back'),element('div','device-page-title',element('h2','','其他设备功能'))),element('div','device-page-scroll',this.renderGenericFunctions(washer,true,document)));stage.append(page);return this.withUiResourceMetadata(stage,document);
+        const panel={...this.panel,services:this.panel.services.filter(s=>s.name!=='no-disturb').map(s=>({...s,actions:s.siid===2?s.actions.filter(a=>![2,3,4].includes(a.aiid)):s.siid===7?s.actions.filter(a=>![1,2].includes(a.aiid)):s.actions,properties:s.properties.map(p=>[[2,7],[2,6],[3,1],[4,1],[2,9],[2,10],[2,11],[2,12]].some(([siid,piid])=>p.siid===siid&&p.piid===piid)?{...p,access:p.access.filter(a=>a!=='write')}:p)}))};const document=compilePanelDocument({device:washer,panel,resources:this.uiResources,includeModelFallback:true});const stage=element('div','device-stage'),page=element('section','device-page page-generic');page.append(element('header','device-page-header',button('','page-icon-button',()=>{this.dispenserView={page:'settings'};this.render(true);},'back'),element('div','device-page-title',element('h2','','Other device features'))),element('div','device-page-scroll',this.renderGenericFunctions(washer,true,document)));stage.append(page);return this.withUiResourceMetadata(stage,document);
       }
       return this.withUiResourceMetadata(dispenserPage({device:washer,panel:this.panel,view:this.dispenserView,commands:this.dispenserCommands,cached:this.panelIsCached,busy:this.controlBusy||this.dispenserSterilization.pending||this.dispenserReminders.pending,artwork,back:()=>this.closePanel(),navigate:view=>{if(current()){this.dispenserView=view;this.render(true);if(view.page==='sterilization'||view.page==='selfcheck')void this.readProperties();if(view.page==='reminders'){this.dispenserReminderView={page:'settings'};void this.dispenserReminders.read(context);}}},changed:()=>{if(current())this.render(true);},change:change=>current()?this.dispenserCommands.change(context,change):Promise.resolve(false),refresh:()=>{if(current())void this.dispenserCommands.refresh(context);},compatibility:()=>{if(current()){this.dispenserView={page:'compatibility'};this.render(true);}},error:this.panelError?.message}));
     }
@@ -3615,7 +3616,7 @@ export class App {
     }
     if(washer?.model===airerModel&&this.panel&&airerProfile(this.panel)){
       const context={...this.context!},epoch=this.panelEpoch,current=()=>epoch===this.panelEpoch&&sameContext(context,this.context),home=()=>{if(current()){this.airerView={page:'home'};this.render(true);}};this.airerCommands.bind(context,JSON.stringify([this.session?.region,this.session?.userId]));
-      if(this.airerView.page==='compatibility'){const panel={...this.panel,services:this.panel.services.map(s=>({...s,actions:s.siid===4?s.actions.filter(a=>a.aiid>5):s.actions,properties:s.properties.map(p=>(p.siid===2&&[2,6].includes(p.piid)||p.siid===4&&([1,2,3,4,5,6,9].includes(p.piid)))?{...p,access:p.access.filter(a=>a!=='write')}:p)}))};const document=compilePanelDocument({device:washer,panel,resources:this.uiResources,includeModelFallback:true});const stage=element('div','device-stage'),page=element('section','device-page page-generic');page.append(element('header','device-page-header',button('','page-icon-button',home,'back'),element('div','device-page-title',element('h2','','其他设备功能'))),element('div','device-page-scroll',this.renderGenericFunctions(washer,true,document)));stage.append(page);return this.withUiResourceMetadata(stage,document);}
+      if(this.airerView.page==='compatibility'){const panel={...this.panel,services:this.panel.services.map(s=>({...s,actions:s.siid===4?s.actions.filter(a=>a.aiid>5):s.actions,properties:s.properties.map(p=>(p.siid===2&&[2,6].includes(p.piid)||p.siid===4&&([1,2,3,4,5,6,9].includes(p.piid)))?{...p,access:p.access.filter(a=>a!=='write')}:p)}))};const document=compilePanelDocument({device:washer,panel,resources:this.uiResources,includeModelFallback:true});const stage=element('div','device-stage'),page=element('section','device-page page-generic');page.append(element('header','device-page-header',button('','page-icon-button',home,'back'),element('div','device-page-title',element('h2','','Other device features'))),element('div','device-page-scroll',this.renderGenericFunctions(washer,true,document)));stage.append(page);return this.withUiResourceMetadata(stage,document);}
       return this.withUiResourceMetadata(airerPage({device:washer,panel:this.panel,view:this.airerView,commands:this.airerCommands,cached:this.panelIsCached,busy:this.controlBusy,artwork,back:()=>this.closePanel(),home,changed:()=>{if(current())this.render(true);},lift:intent=>{const status=airerStatus(this.panel!);if(current()&&status!==undefined)void this.airerCommands.lift(context,{intent,expectedStatus:status});},write:(p,v)=>{if(current())void this.setProperty(p,v);},night:()=>{const night=airerNight(this.panel!);if(current()&&night){this.airerView={page:'night',draft:{expected:{...night},target:{...night}}};this.render(true);}},save:()=>{const draft=this.airerView.draft;if(current()&&draft)void this.airerCommands.night(context,draft).then(saved=>{if(saved&&current())home();});},compatibility:()=>{if(current()){this.airerView={page:'compatibility'};this.render(true);}},refresh:()=>{if(current())void this.airerCommands.refresh(context).then(read=>{if(read&&current()&&this.airerView.page==='night'){const night=airerNight(this.panel!);if(night)this.airerView={page:'night',draft:{expected:{...night},target:{...night}}};this.render(true);}});},error:this.panelError?.message}));
     }
     if(washer&&this.panel&&this.context&&airerPageEligible(washer,this.panel)){
@@ -3646,7 +3647,7 @@ export class App {
           isReadableValue(p)&&validChoices(p)&&p.valueList?.some(option=>option.value===modeValue));
       if(appliance==='clothes-dryer'&&!programs.length&&!power&&!runtime?.active&&!canOpenRuntime)
         return this.withUiResourceMetadata(deviceUnavailablePage(washer,()=>this.closePanel()));
-      const powerControl=power?this.control({name:'Power',props:{...power,label:'电源',openLabel:'开启',closeLabel:'关闭'}},washer):undefined;
+      const powerControl=power?this.control({name:'Power',props:{...power,label:'Power',openLabel:'On',closeLabel:'Off'}},washer):undefined;
       const maySelect=()=>{
         const device=this.currentDevice();
         const latest=this.panel&&this.washerRuntimeCommands.display(forDrum(this.panel,drum)).washerRuntime;
@@ -3679,7 +3680,7 @@ export class App {
         }:undefined,
         drums:drums.length?drums.map(d=>{
           const snapshot=washer.online&&!this.panelIsCached?this.washerRuntimeCommands.display(forDrum(panel,d.siid)).washerRuntime:undefined;
-          const status=snapshot?.active?washerHomeStatus(snapshot):snapshot?.state==='off'?'关机':snapshot?.state==='idle'?'待机':snapshot?.state==='fault'?'故障':undefined;
+          const status=snapshot?.active?washerHomeStatus(snapshot):snapshot?.state==='off'?'Off':snapshot?.state==='idle'?'Standby':snapshot?.state==='fault'?'Fault':undefined;
           return {...d,status,selected:d.siid===drum,select:()=>{if(current()&&d.siid!==drum){this.washerDrum=d.siid;this.washerCommands.reset();this.render(true);}}};
         }):undefined,
         openRuntime:canOpenRuntime?()=>{if(current()){this.washerView='runtime';this.render(true);}}:undefined,
@@ -3717,18 +3718,18 @@ export class App {
     page.dataset.pendingOperations=String(this.propertyOps.pendingCount);
     page.dataset.uncertainOperations=String(this.propertyOps.uncertainCount);
     page.setAttribute('aria-busy',String(!!(this.panelLoading||this.controlBusy||this.propertyOps.pendingCount>0)));
-    page.setAttribute('aria-label', `${device?.name ?? '设备'}控制`);
-    const back = button('', 'page-icon-button', () => this.closePanel(), 'back'); back.setAttribute('aria-label','返回家庭');
-    if(this.panelIsCached&&this.panel)page.setAttribute('aria-description',`上次状态${this.panelCachedAt?` · ${new Date(this.panelCachedAt*1000).toLocaleString()}`:''}${this.panelLoading?' · 更新中':''}`);
-    const title = layout === 'outlet' ? '' : device?.name ?? '设备';
-    page.append(element('header', 'device-page-header', back, element('div', 'device-page-title', element('h2', '', title), layout === 'light-group' ? element('p', '', device?.online ? '已连接' : '设备离线') : null)));
+    page.setAttribute('aria-label', `${device?.name ?? 'Device'} controls`);
+    const back = button('', 'page-icon-button', () => this.closePanel(), 'back'); back.setAttribute('aria-label','Back to home');
+    if(this.panelIsCached&&this.panel)page.setAttribute('aria-description',`Last known state${this.panelCachedAt?` · ${new Date(this.panelCachedAt*1000).toLocaleString()}`:''}${this.panelLoading?' · Updating':''}`);
+    const title = layout === 'outlet' ? '' : device?.name ?? 'Device';
+    page.append(element('header', 'device-page-header', back, element('div', 'device-page-title', element('h2', '', title), layout === 'light-group' ? element('p', '', device?.online ? 'Connected' : 'Device offline') : null)));
     const body = element('div', 'device-page-scroll');
-    if (!device?.online) body.append(notice({ tone: 'warning', title: '设备离线', message: '设备恢复在线后可读取和控制。' }));
+    if (!device?.online) body.append(notice({ tone: 'warning', title: 'Device offline', message: 'The device can be read and controlled when it is back online.' }));
     if (this.panelError) body.append(notice({ tone: 'error', title: this.panelError.message }));
     if(this.panelNotice)page.setAttribute('aria-description',[page.getAttribute('aria-description'),this.panelNotice.title,this.panelNotice.message].filter(Boolean).join(' · '));
-    if (initialLoading) body.append(deviceLoading(device?.name??'设备'));
+    if (initialLoading) body.append(deviceLoading(device?.name??'Device'));
     else if (this.panel && device) {
-      if (this.panel.unsupportedReason) body.append(notice({ tone: 'warning', title: '此设备功能受限', message: this.panel.unsupportedReason }));
+      if (this.panel.unsupportedReason) body.append(notice({ tone: 'warning', title: 'This device has limited features', message: this.panel.unsupportedReason }));
       const adapter = simpleClimateCategory(layout)?
         (target:Device)=>sharedDeviceViews.renderSimpleClimatePage.call(this.presenterHost(),target,layout):this.deviceVisualAdapters[layout];
       if (adapter && document) {
@@ -3822,7 +3823,7 @@ export class App {
         continue;
       }
       if (matches.length !== 1 || matches[0].dataset.control !== item.name) {
-        document.diagnostics.push(`${binding.siid}.${binding.piid} 保留已验证专属控件的复合操作语义，不重复生成控件。`); continue;
+        document.diagnostics.push(`${binding.siid}.${binding.piid} keeps the composite semantics of its verified dedicated control; no duplicate control generated.`); continue;
       }
       const control = matches[0], label = item.props.label;
       if (control.classList.contains('climate-socket-relay') || control.closest('.outlet-channel.is-climate-relay')) continue;
@@ -3833,7 +3834,7 @@ export class App {
         ?? (control.classList.contains('native-power') ? control.closest('.switch-key-row')?.querySelector<HTMLElement>('.switch-key-label strong') : null);
       if (title) title.textContent = label;
       const named = [control, ...control.querySelectorAll<HTMLElement>('[aria-label]')].filter(node => node.hasAttribute('aria-label'));
-      for (const node of named) { const previous = node.getAttribute('aria-label')!; const colon = previous.indexOf('：'); node.setAttribute('aria-label', `${label}${colon < 0 ? '' : previous.slice(colon)}`); }
+      for (const node of named) { const previous = node.getAttribute('aria-label')!; const colon = previous.indexOf(': '); node.setAttribute('aria-label', `${label}${colon < 0 ? '' : previous.slice(colon)}`); }
       control.dataset.uiConfigTitle = label;
       const wrapper = control.closest<HTMLElement>('.switch-key-row') ?? control.closest<HTMLElement>('.native-card') ?? control;
       const parent = wrapper.parentElement;
@@ -3852,7 +3853,7 @@ export class App {
       const markers = targets.map(node => { const marker = window.document.createComment('ui-config-order'); node.replaceWith(marker); return marker; });
       markers.forEach((marker, index) => marker.replaceWith(order[index]));
     }
-    if (siblingOrders.size > 1) document.diagnostics.push('官方自定义顺序在同一容器内生效；跨卡片保持已验证的品类布局。');
+    if (siblingOrders.size > 1) document.diagnostics.push('The official custom order applies within one container; across cards the verified category layout is kept.');
     if (additions.length) content.append(this.renderUiDocument({ ...document, items: additions }, device));
   }
 
@@ -3860,8 +3861,8 @@ export class App {
     if(!document.items.length)return deviceUnavailableContent(device);
     const view = element('div', 'generic-functions');
     view.dataset.referenceKind=unverifiedLayout?'capability':'observed';
-    view.append(element('div', 'generic-heading', element('span', '', '设备功能')));
-    const draftStatus = element('div', 'draft-status', element('span', '', '自动刷新已暂停，保留未提交输入。'), button('放弃编辑', 'button button-small button-quiet', () => { this.panelDrafts.clear(); this.render(); this.schedulePanelRefresh(); })); draftStatus.id = 'draft-status'; draftStatus.hidden = this.panelDrafts.size === 0; view.append(draftStatus);
+    view.append(element('div', 'generic-heading', element('span', '', 'Device features')));
+    const draftStatus = element('div', 'draft-status', element('span', '', 'Auto refresh is paused to keep unsaved input.'), button('Discard changes', 'button button-small button-quiet', () => { this.panelDrafts.clear(); this.render(); this.schedulePanelRefresh(); })); draftStatus.id = 'draft-status'; draftStatus.hidden = this.panelDrafts.size === 0; view.append(draftStatus);
     view.append(this.renderUiDocument(document, device));
     return view;
   }
@@ -3907,7 +3908,7 @@ export class App {
   }
 
   private nativeSlider(property: Property | undefined, label: string, unit: string, device: Device, disabledByPower = false, theme = '', valueProperty?: Property): HTMLElement {
-    return this.control({ name: 'Slider', props: { property, label, unit, theme, valueProperty, disabledReason: disabledByPower ? '设备开启后可调节。' : undefined } }, device);
+    return this.control({ name: 'Slider', props: { property, label, unit, theme, valueProperty, disabledReason: disabledByPower ? 'Adjustable when the device is on.' : undefined } }, device);
   }
 
   private renderCurtainPage(device: Device): HTMLElement {
@@ -3939,7 +3940,7 @@ export class App {
     }});
     const sliderProperty=target?.access.includes('write')?target:position??target;
     const slider=sliderProperty&&this.control({name:'Slider',props:{
-      property:sliderProperty,label:'窗帘开合',unit:'%',theme:'curtain',curtainOpening:bindings?.opening,
+      property:sliderProperty,label:'Curtain position',unit:'%',theme:'curtain',curtainOpening:bindings?.opening,
       valueProperty:targetOp?.pending&&target?.access.includes('read')?target:position??target,
     }},device);
     if(slider)view.append(slider);
@@ -3949,7 +3950,7 @@ export class App {
     const options=new Map(styles.map(({choice,opening})=>[choice.description,opening]));
     if(setting?.access.includes('write')&&styles.length>1&&options.size===styles.length&&new Set(options.values()).size===styles.length){
       view.append(this.control({name:'Selector',props:{
-        property:setting,label:'开合方式',
+        property:setting,label:'Opening mode',
         choiceOrder:choice=>styles.findIndex(option=>option.choice===choice),
         choiceLabel:description=>curtainOpeningLabels[options.get(description)!],
         choiceIcon:description=>options.get(description)==='double'?'curtain-open':options.get(description)==='single-left'?'back':'arrow',
@@ -4009,7 +4010,7 @@ export class App {
       const text = displayValue(recent?{...property,code:0,value:reading.value}:property);
       const value = element('span', `property-value${text===missingReadingText?' reading-unavailable':!recent&&property.code != null && property.code !== 0 ? ' value-error' : ''}`, text);
       row.append(element('div', 'property-heading', label, value));
-      const reported = recent?'最近一次读取':reportedValueText(property);
+      const reported = recent?'Last read':reportedValueText(property);
       if (reported) {row.setAttribute('aria-description',reported);row.dataset.readingSource=recent?'recent':'reported';}
       if (property.access.includes('write')) {
         const reason = writeUnsupportedReason(property);
@@ -4018,16 +4019,16 @@ export class App {
           const input = this.propertyInput(property, `property-${service.siid}-${property.piid}`);
           label.htmlFor = input.id;
           input.disabled = !device.online || this.controlBusy;
-          const save = button('应用', 'button button-small button-primary', () => {
+          const save = button('Apply', 'button button-small button-primary', () => {
             try { const value = coercePropertyInput(property, input.value); void this.setBoundProperty(property, value, device.did); }
             catch (error) { this.panelNotice = { tone: 'error', title: normalizeError(error).message }; this.render(); }
           });
           save.disabled = !device.online || this.controlBusy;
           row.append(element('div', 'property-editor', input, save));
-          if (!property.access.includes('read')) input.setAttribute('aria-description', '此属性仅支持写入，无法回读确认；请观察设备实际反馈。');
-          if (property.valueRange) row.append(element('p', 'field-help', `范围 ${property.valueRange[0]}–${property.valueRange[1]} · 步长 ${property.valueRange[2]}`));
+          if (!property.access.includes('read')) input.setAttribute('aria-description', 'This property is write-only and cannot be read back; check the device itself.');
+          if (property.valueRange) row.append(element('p', 'field-help', `Range ${property.valueRange[0]}–${property.valueRange[1]} · step ${property.valueRange[2]}`));
         }
-      } else row.append(element('span', 'read-only-label', '只读'));
+      } else row.append(element('span', 'read-only-label', 'Read-only'));
       return row;
   }
 
@@ -4166,19 +4167,19 @@ export class App {
   }
   private async propertyRequest(key:string,value:Json,read:boolean):Promise<PropertyReply>{
     if(read)return this.propertyTransport(key,value,true);const revision=this.propertyOps.get(key)?.revision,[did]=parseOperationKey(key);
-    return this.serializeDevice(did,()=>this.propertyOps.get(key)?.revision!==revision||!this.propertyOps.get(key)?.pending?Promise.resolve({outcome:'pending' as const,message:'已由最新操作替代'}):this.propertyTransport(key,value,false));
+    return this.serializeDevice(did,()=>this.propertyOps.get(key)?.revision!==revision||!this.propertyOps.get(key)?.pending?Promise.resolve({outcome:'pending' as const,message:'Replaced by a newer action'}):this.propertyTransport(key,value,false));
   }
   private pendingDeviceSends=0;
   private serializeDevice<T>(did:string,send:()=>Promise<T>):Promise<T>{this.pendingDeviceSends++;const task=(this.deviceSends.get(did)??Promise.resolve()).then(send).finally(()=>{this.pendingDeviceSends--;});this.deviceSends.set(did,task.then(()=>{},()=>{}));return task;}
   private async propertyTransport(key:string,value:Json,read:boolean):Promise<PropertyReply>{
-    const binding=this.propertyContexts.get(key);if(!binding)throw {kind:'staleContext',message:'设备已经关闭。'};
+    const binding=this.propertyContexts.get(key);if(!binding)throw {kind:'staleContext',message:'The device is closed.'};
     const[did,siid,piid]=parseOperationKey(key),context={...binding.context},version=this.propertyOps.version;
     const current=()=>binding.homeEpoch===this.homeEpoch&&this.snapshot?.homeId===context.homeId&&this.snapshot.generation===context.generation;
     try{
-      if(!current())throw {kind:'staleContext',message:'家庭已经切换，未发送排队操作。'};
+      if(!current())throw {kind:'staleContext',message:'The home has changed; queued actions were not sent.'};
       if(binding.homePower){
 
-        const intent=value?'on':'off';const r=await(read?this.transport.confirmHomeCard(context,intent):this.transport.changeHomeCard(context,intent));if(!current())throw {kind:'staleContext',message:'家庭已经切换。'};if(r.card&&this.homeCards)this.homeCards={...this.homeCards,cards:this.homeCards.cards.map(c=>c.did===did?r.card!:c)};return{outcome:r.verified?'confirmed':'pending',actual:r.actual==='on'?true:r.actual==='off'?false:undefined,message:r.message};}
+        const intent=value?'on':'off';const r=await(read?this.transport.confirmHomeCard(context,intent):this.transport.changeHomeCard(context,intent));if(!current())throw {kind:'staleContext',message:'The home has changed.'};if(r.card&&this.homeCards)this.homeCards={...this.homeCards,cards:this.homeCards.cards.map(c=>c.did===did?r.card!:c)};return{outcome:r.verified?'confirmed':'pending',actual:r.actual==='on'?true:r.actual==='off'?false:undefined,message:r.message};}
       const confirmed=this.confirmedPanels.get(did);
       if(!read&&binding.playbackEpoch!==undefined){
         const device=this.currentDevice();
@@ -4218,8 +4219,8 @@ export class App {
       if(read&&writeOnlyMotor&&!feedback)throw {kind:'readbackFailed',message:''};
       const result=await(read?this.transport.confirmProperty(context,observed?.siid??siid,observed?.piid??piid,expected):
         this.transport.setProperty(context,siid,piid,value));
-      if(!current())throw {kind:'staleContext',message:'家庭已经切换。'};
-      if(result.panel.did!==did)throw {kind:'protocol',message:'设备回读标识不匹配，仍待确认。'};
+      if(!current())throw {kind:'staleContext',message:'The home has changed.'};
+      if(result.panel.did!==did)throw {kind:'protocol',message:'The device read-back ID did not match; still waiting for confirmation.'};
       const actual=result.panel.services.find(service=>service.siid===(observed?.siid??siid))?.properties.find(property=>property.piid===(observed?.piid??piid));
       this.acceptPanel(result.panel,version);
       if(submitOnly)return {outcome:'submitted',message:''};
@@ -4234,15 +4235,15 @@ export class App {
     const device = this.currentDevice();
     const target = device && splitChildren(this.snapshot?.devices ?? [], device).find(item => item.did === did);
     const reason = controlReason(property, !!target?.online, false);
-    if (!target || reason) { this.panelNotice = { tone: 'warning', title: reason ?? '设备分组已变化，请重新打开设备。' }; this.render(); return; }
+    if (!target || reason) { this.panelNotice = { tone: 'warning', title: reason ?? 'The device group has changed. Please reopen the device.' }; this.render(); return; }
     const context = { ...this.context }; const epoch = this.panelEpoch;
     this.controlBusy = true; this.panelNotice = undefined; this.render();
     try {
       const result = await this.transport.setProperty({ ...context, did }, property.siid, property.piid, value);
       if (epoch !== this.panelEpoch || !sameContext(context, this.context)) return;
-      if (result.panel.did !== did) throw new Error('控制回读的按键不匹配，请重新读取状态。');
+      if (result.panel.did !== did) throw new Error('The read-back key did not match. Please read the status again.');
       this.linkedPanels.set(did, result.panel);
-      this.panelNotice = result.verified?undefined:{tone:'warning',title:'设备状态尚未确认',message:result.message};
+      this.panelNotice = result.verified?undefined:{tone:'warning',title:'Device status not confirmed yet',message:result.message};
     } catch (error) {
       if (epoch !== this.panelEpoch || !sameContext(context, this.context)) return;
       const appError = normalizeError(error); this.panelNotice = { tone: 'error', title: appError.message }; this.handleSessionError(appError);
@@ -4262,10 +4263,10 @@ export class App {
     try {
       const result = await this.serializeDevice(context.did,()=>this.transport.setProperty(context, property.siid, property.piid, value));
       if (epoch !== this.panelEpoch || !sameContext(context, this.context)) return;
-      if (result.panel.did !== context.did) throw new Error('控制返回的设备不匹配，请重新读取状态。');
+      if (result.panel.did !== context.did) throw new Error('The control returned a different device. Please read the status again.');
       this.acceptPanel(result.panel,this.propertyOps.version);
       this.panelDrafts.delete(`property-${property.siid}-${property.piid}`);
-      this.panelNotice = result.verified?undefined:{tone:'warning',title:'设备状态尚未确认',message:result.message};
+      this.panelNotice = result.verified?undefined:{tone:'warning',title:'Device status not confirmed yet',message:result.message};
     } catch (error) {
       if (epoch !== this.panelEpoch || !sameContext(context, this.context)) return;
       const appError = normalizeError(error); this.panelNotice = { tone: 'error', title: appError.message }; this.handleSessionError(appError);

@@ -85,7 +85,7 @@ describe('cloud video decoder configuration boundaries',()=>{
   const v=new Video(),s=new CloudVideoSequence(v as unknown as HTMLVideoElement,vi.fn());
   v.reject='NotAllowedError';await s.load(clip(3),true);expect(v.paused).toBe(true);
   v.reject=undefined;v.error={code:2};await expect(s.play()).resolves.toBeUndefined();
-  v.error={code:2};v.reject='NotSupportedError';await expect(s.play()).rejects.toThrow('视频连接中断');
+  v.error={code:2};v.reject='NotSupportedError';await expect(s.play()).rejects.toThrow('The video connection dropped');
   expect(open).not.toHaveBeenCalled();s.dispose();
  });
  it('cancels a waiting software part when another cloud event replaces it',async()=>{

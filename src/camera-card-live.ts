@@ -17,7 +17,7 @@ function desktopFrames(surface:HTMLElement,video:HTMLVideoElement){
  const canvas=document.createElement('canvas');
  canvas.className='camera-card-frame';
  canvas.setAttribute('role','img');
- canvas.setAttribute('aria-label',video.getAttribute('aria-label')??'摄像机实时画面');
+ canvas.setAttribute('aria-label',video.getAttribute('aria-label')??'Camera live view');
  const context=canvas.getContext('2d');
  let width=0,height=0,radius=0,nextPaint=0;
  const measure=()=>{
@@ -124,7 +124,7 @@ class CameraPreviewSession {
    view.signal.throwIfAborted();
    if(this.retired)throw new DOMException('Preview closed','AbortError');
    const lensId=view.lensId??result.lensIds[0];
-   if(lensId===undefined||!result.lensIds.includes(lensId))throw Error('此设备暂时没有该镜头的画面。');
+   if(lensId===undefined||!result.lensIds.includes(lensId))throw Error('This device has no picture from this lens right now.');
    const shared=result.lensIds.length>1;
    const recovery=this.lenses.get(lensId)??new CameraLensRecovery();
    this.lenses.set(lensId,recovery);
@@ -138,7 +138,7 @@ class CameraPreviewSession {
     const qualityChanged=this.qualityReadings.observe(lensId,{width:size.videoWidth,height:size.videoHeight},String(player.streamRevision),player.liveQuality);
     view.frame(result.listen,qualityChanged);
     if(!this.qualityTask&&this.qualityReadings.takeLowQualityRetry(lensId,result.qualities??[])){
-     this.finishViews({kind:'videoQualityRestore',message:'未收到所选画质的画面。',retryable:true});
+     this.finishViews({kind:'videoQualityRestore',message:'No video arrived in the selected quality.',retryable:true});
     }
    },issue=>{
     if(shared&&recovery.canRecover){
@@ -163,7 +163,7 @@ class CameraPreviewSession {
    view.surface.append(player.viewport);
    viewer.deadline=setTimeout(()=>{
     viewer.deadline=undefined;
-    const issue={kind:'videoInputTimeout',message:'等待摄像机首帧超时。',retryable:true};
+    const issue={kind:'videoInputTimeout',message:'Timed out waiting for the camera\'s first frame.',retryable:true};
     if(shared)player.unavailable(issue.message,issue);
     else view.fail(issue);
    },shared?26000:18000);
@@ -200,9 +200,9 @@ class CameraPreviewSession {
      if(!player||player.lensId!==lensId||(event.streamRevision??0)<player.streamRevision)continue;
      if(event.state==='lens-unavailable'||event.state==='error'&&event.lensId!==undefined){
       clearTimeout(viewer.deadline);viewer.deadline=undefined;
-      const issue=event.error??{kind:'videoFrameTimeout',message:'此镜头暂时没有画面。',retryable:true};
-      player.unavailable(cameraViewMessage(issue,'此镜头暂时没有画面。'),issue);
-     }else if(event.error||event.state==='stopped')view.fail(event.error??{kind:'videoDisconnected',message:'此镜头已停止。',retryable:true});
+      const issue=event.error??{kind:'videoFrameTimeout',message:'This lens has no picture right now.',retryable:true};
+      player.unavailable(cameraViewMessage(issue,'This lens has no picture right now.'),issue);
+     }else if(event.error||event.state==='stopped')view.fail(event.error??{kind:'videoDisconnected',message:'This lens has stopped.',retryable:true});
      else if(event.state==='media'||event.state==='waiting-frame'){
       const firstInput=!player.hasMediaInput;
       player.feed(event);

@@ -8,12 +8,12 @@ export function deviceUnavailableContent(device:Device,artwork=()=>deviceArtwork
   const product=element('div','category-product',artwork(),element('h1','',device.name));
   const image=product.querySelector('img');
   if(image)image.loading='eager';
-  const card=element('p','native-card device-control-unit device-unavailable-card','暂无可用的功能');
+  const card=element('p','native-card device-control-unit device-unavailable-card','No features available');
   return element('div','device-controls-region device-unavailable-content',product,
     element('div','device-card-stack',card));
 }
 
-export function deviceUnavailablePage(device:Device,back:()=>void,backLabel='返回家庭'):HTMLElement{
+export function deviceUnavailablePage(device:Device,back:()=>void,backLabel='Back to home'):HTMLElement{
   const backButton=button('','page-icon-button',back,'back');
   backButton.setAttribute('aria-label',backLabel);
   const header=element('header','device-page-header',backButton,

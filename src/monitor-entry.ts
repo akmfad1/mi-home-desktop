@@ -40,7 +40,7 @@ function updateWall():void{
 function showStatus(message:string,retry=false):void{
  document.body.classList.add('monitor-mode');
  status.replaceChildren(element('span','',message));
- if(retry)status.append(button('重试','monitor-retry',()=>{void load(true);}));
+ if(retry)status.append(button('Retry','monitor-retry',()=>{void load(true);}));
  root.replaceChildren(status);
 }
 
@@ -72,7 +72,7 @@ async function load(force=false,homeId=selectedHome):Promise<void>{
   lastRead=Date.now();
   if(view.incomplete&&!selectedMonitorMembers(view,selectedHome??undefined,undefined,splitLenses).length){
    wall.close();
-   showStatus('摄像头列表读取失败',true);
+   showStatus('Could not read the camera list',true);
    return;
   }
   if(!root.contains(wall.root))root.replaceChildren(wall.root);
@@ -110,7 +110,7 @@ function subscribe(registration:Promise<()=>void>):void{
  }).catch(()=>{});
 }
 
-setupDesktopFrame('米家监控');
+setupDesktopFrame('Mi Home Monitor');
 window.addEventListener('monitor-exit',exit,{signal});
 window.addEventListener('desktop-window-state',event=>{
  minimized=!!(event as CustomEvent<{minimized:boolean}>).detail.minimized;
@@ -140,9 +140,9 @@ if(isTauri()){
   ++splitSettingsRevision;splitLenses=payload===true;wall.setSplitLenses(splitLenses);
  },{target:label}));
  void invoke<ResourceState>('desktop_resource_snapshot').then(acceptResources).catch(()=>{});
- showStatus('正在读取摄像头…');
+ showStatus('Reading cameras…');
  void load();
-}else showStatus('请在桌面客户端中打开监控');
+}else showStatus('Open the monitor from the desktop app');
 
 const refresh=setInterval(syncVisibility,REFRESH_MS);
 window.addEventListener('pagehide',()=>{lifetime.abort();clearInterval(refresh);wall.close();},{once:true});

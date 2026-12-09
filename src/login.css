@@ -14,6 +14,8 @@
 .account-cancel{margin-top:18px;padding:0;background:none;border:0;color:var(--account-orange);font-weight:400;font-size:14px;line-height:1.6}
 .account-cancel:hover{text-decoration:underline;text-underline-offset:3px}
 .account-login button:focus-visible{outline:2px solid var(--account-orange);outline-offset:3px}
+.account-region{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--text-secondary,#666)}
+.account-region-select{min-height:32px;padding:4px 8px;border:1px solid var(--border-subtle,#ddd);border-radius:4px;background:var(--surface-card,#fff);color:inherit;font:inherit}
 .account-scan-status{font-size:14px;color:var(--text-secondary,#666);margin:0 0 12px}
 .account-error{margin-top:20px;color:var(--status-error,#f04645);line-height:1.7;font-size:13px;overflow-wrap:anywhere}
 @media(max-width:900px){.login-screen.account-login{grid-template-columns:minmax(0,1fr)}.account-art{display:none}}

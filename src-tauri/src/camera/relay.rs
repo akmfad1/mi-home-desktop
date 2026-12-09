@@ -56,7 +56,7 @@ pub(super) fn connect(
         .map_err(|_| AppError::protocol())?;
     let local = route.local_addr().map_err(|_| AppError::protocol())?.ip();
     let socket =
-        UdpSocket::bind((local, 0)).map_err(|_| err("videoNetwork", "无法建立远程视频连接。"))?;
+        UdpSocket::bind((local, 0)).map_err(|_| err("videoNetwork", "Cannot establish a remote video connection."))?;
     let servers: Vec<_> = servers
         .iter()
         .map(|ip| SocketAddr::new((*ip).into(), 32100))
@@ -165,13 +165,13 @@ fn handshake(
     if candidates.is_empty() {
         return Err(err(
             "videoRelayTimeout",
-            "远程视频服务器未返回摄像机连接信息。",
+            "The remote video server returned no camera connection details.",
         ));
     }
-    Err(err("videoPunchTimeout", "摄像机未完成远程视频握手。"))
+    Err(err("videoPunchTimeout", "The camera did not complete the remote video handshake."))
 }
 pub(super) fn rejection() -> AppError {
-    err("videoRelayRejected", "远程视频服务器拒绝了此摄像机的连接请求。")
+    err("videoRelayRejected", "The remote video server rejected the connection to this camera.")
 }
 #[cfg(test)]
 mod tests {

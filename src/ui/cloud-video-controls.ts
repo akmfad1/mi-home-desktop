@@ -11,14 +11,14 @@ export class CloudVideoControls {
  private speedLabel=element('span','','1×');
  get blocksSuspension():boolean{return this.saving;}
  constructor(private video:HTMLVideoElement,private viewport:HTMLElement,private error:(message:string)=>void,save?:()=>Promise<unknown>,private timeline?:CloudVideoSequence,private playError=error){
-  this.pause.classList.add('cloud-video-pause');this.seek.type='range';this.seek.min='0';this.seek.step='.05';this.seek.value='0';this.seek.setAttribute('aria-label','录像播放进度');this.seek.addEventListener('input',()=>{if(this.timeline?.active)this.timeline.seek(Number(this.seek.value));else if(Number.isFinite(mediaView(video).duration))mediaView(video).currentTime=Number(this.seek.value);});
-  const full=button('','cloud-video-button',()=>{void(viewport.matches(':fullscreen')?document.exitFullscreen():viewport.requestFullscreen()).catch(()=>{});});const fullGlyph=officialIcon('camera:fullscreen');fullGlyph.setAttribute('viewBox','39 39 72 72');full.append(fullGlyph);full.setAttribute('aria-label','全屏');this.speed.setAttribute('aria-label','云录像播放速度');
+  this.pause.classList.add('cloud-video-pause');this.seek.type='range';this.seek.min='0';this.seek.step='.05';this.seek.value='0';this.seek.setAttribute('aria-label','Recording progress');this.seek.addEventListener('input',()=>{if(this.timeline?.active)this.timeline.seek(Number(this.seek.value));else if(Number.isFinite(mediaView(video).duration))mediaView(video).currentTime=Number(this.seek.value);});
+  const full=button('','cloud-video-button',()=>{void(viewport.matches(':fullscreen')?document.exitFullscreen():viewport.requestFullscreen()).catch(()=>{});});const fullGlyph=officialIcon('camera:fullscreen');fullGlyph.setAttribute('viewBox','39 39 72 72');full.append(fullGlyph);full.setAttribute('aria-label','Fullscreen');this.speed.setAttribute('aria-label','Cloud recording speed');
   this.speed.replaceChildren(this.speedLabel);
   this.root.append(this.pause,this.current,this.seek,this.duration,this.sound,this.speed,full);
-  if(save){const download=this.download=button('','cloud-video-button',()=>{if(this.saving)return;this.saving=true;this.update();void save().catch(e=>this.error(e?.message??'录像保存失败，请重试。')).finally(()=>{this.saving=false;this.update();});});download.setAttribute('aria-label','保存云录像');download.append(downloadIcon());this.top.append(download);}
+  if(save){const download=this.download=button('','cloud-video-button',()=>{if(this.saving)return;this.saving=true;this.update();void save().catch(e=>this.error(e?.message??'Saving the recording failed. Please try again.')).finally(()=>{this.saving=false;this.update();});});download.setAttribute('aria-label','Save cloud recording');download.append(downloadIcon());this.top.append(download);}
   for(const event of['loadedmetadata','loadeddata','timeupdate','play','pause','ended','volumechange','ratechange','emptied','error'])video.addEventListener(event,()=>this.update());this.update();
  }
- async toggle():Promise<void>{try{if(mediaView(this.video).paused){if(this.timeline?.active)await this.timeline.play();else await mediaView(this.video).play();}else if(this.timeline?.active)this.timeline.pause();else mediaView(this.video).pause();this.update();}catch(error){if((error as {name?:string}|null)?.name!=='AbortError')this.playError('当前录像暂时无法播放，请重试。');}}
+ async toggle():Promise<void>{try{if(mediaView(this.video).paused){if(this.timeline?.active)await this.timeline.play();else await mediaView(this.video).play();}else if(this.timeline?.active)this.timeline.pause();else mediaView(this.video).pause();this.update();}catch(error){if((error as {name?:string}|null)?.name!=='AbortError')this.playError('This recording cannot play right now. Please try again.');}}
  update():void{
   const view=mediaView(this.video),ready=view.readyState>=2&&!view.error,rate=view.playbackRate;
   this.pause.disabled=this.seek.disabled=this.speed.disabled=!ready;this.sound.disabled=!ready||rate!==1;
@@ -27,12 +27,12 @@ export class CloudVideoControls {
   const playbackKind=view.paused?'play':'pause';
   if(this.pause.dataset.playbackIcon!==playbackKind){
    this.pause.dataset.playbackIcon=playbackKind;this.pause.replaceChildren(icon(view.paused?'speaker:play':'speaker:pause'));
-   this.pause.setAttribute('aria-label',view.paused?'播放录像':'暂停录像');this.viewport.dataset.cloudPaused=String(view.paused);
+   this.pause.setAttribute('aria-label',view.paused?'Play recording':'Pause recording');this.viewport.dataset.cloudPaused=String(view.paused);
   }
   const soundKind=view.muted?'muted':'sound';
   if(this.sound.dataset.soundIcon!==soundKind){
    this.sound.dataset.soundIcon=soundKind;this.sound.replaceChildren(cameraSoundIcon(!view.muted));
-   this.sound.setAttribute('aria-label',view.muted?'打开声音':'关闭声音');
+   this.sound.setAttribute('aria-label',view.muted?'Turn sound on':'Turn sound off');
   }
   const current=this.timeline?.active?this.timeline.currentTime:view.currentTime;
   const duration=this.timeline?.active?this.timeline.duration:view.duration;

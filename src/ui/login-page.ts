@@ -6,6 +6,14 @@ export interface LoginPageProps {
   qrState:string;qr?:QrView;error?:AppError;
   startQr:()=>void;cancelQr:()=>void;
   openDevices?:()=>void;
+  region:string;regions:[string,string][];selectRegion:(region:string)=>void;
+}
+function regionPicker(p:LoginPageProps):HTMLElement {
+  const select=element('select','account-region-select');select.setAttribute('aria-label','Region');
+  for(const[value,label]of p.regions){const option=element('option','',label);option.value=value;select.append(option);}
+  select.value=p.region;select.disabled=p.qrState==='loading'||p.qrState==='ready';
+  select.addEventListener('change',()=>p.selectRegion(select.value));
+  return element('label','account-region',element('span','','Region'),select);
 }
 function qrIcon():SVGSVGElement {
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 32 32');svg.setAttribute('aria-hidden','true');
@@ -22,7 +30,7 @@ export function loginPage(p:LoginPageProps):HTMLElement {
   if(p.qrState==='ready'&&p.qr){
     imageBox.append(qrImage(p.qr.qrDataUrl));
   }else imageBox.append(qrIcon(),element('span','',p.qrState==='loading'?'正在获取二维码…':p.qrState==='expired'?'二维码已失效':'获取登录二维码'));
-  qr.append(imageBox);
+  qr.append(regionPicker(p),imageBox);
   if(p.qrState==='ready')qr.append(element('p','account-scan-status','等待扫码确认'),button('刷新二维码','account-primary login-action',p.startQr));
   else{
     const start=button(p.qrState==='expired'||p.qrState==='error'?'重新获取二维码':'获取登录二维码','account-primary login-action',p.startQr);

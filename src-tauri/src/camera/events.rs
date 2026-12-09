@@ -92,7 +92,7 @@ pub(crate) async fn record(
         || id.len() != 64
         || !id.bytes().all(|b| b.is_ascii_hexdigit())
     {
-        return Err(AppError::invalid("云录像事件无效。"));
+        return Err(AppError::invalid("Invalid cloud recording event."));
     }
     let cached = cloud
         .camera_event_cache
@@ -120,7 +120,7 @@ pub(crate) async fn record(
         .get(id)
         .filter(|(did, day, _, _)| did == device.control_did() && day == date)
         .map(|(_, _, _, r)| r.clone())
-        .ok_or_else(|| AppError::invalid("此云录像事件已失效，请刷新列表。"))
+        .ok_or_else(|| AppError::invalid("This cloud recording event has expired. Please refresh the list."))
 }
 pub async fn read_report(
     cloud: &crate::cloud::Cloud,
@@ -128,7 +128,7 @@ pub async fn read_report(
     date: &str,
 ) -> Result<CareReport> {
     if !crate::camera::profiles::care(&device.model) {
-        return Err(AppError::invalid("此型号的看家助手协议尚未核实。"));
+        return Err(AppError::invalid("The Home Guard protocol for this model is not verified yet."));
     }
     let (start, end) = range(date)?;
     let mut cursor = end * 1000;
@@ -169,7 +169,7 @@ pub async fn read_report(
     cache_records(cloud, device, date, records).await;
     Ok(CareReport {
         events: all,
-        reason: (!complete).then(|| "事件较多，请选择其他日期继续查看。".into()),
+        reason: (!complete).then(|| "There are many events. Choose another date to see more.".into()),
     })
 }
 fn next_cursor(data: &Value, start: u64, cursor: u64) -> Result<Option<u64>> {
@@ -222,34 +222,34 @@ pub(crate) async fn cache_records(
 pub fn range(date: &str) -> Result<(u64, u64)> {
     use chrono::{FixedOffset, NaiveDate, TimeZone};
     let day =
-        NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|_| AppError::invalid("日期无效。"))?;
+        NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|_| AppError::invalid("Invalid date."))?;
     let start = FixedOffset::east_opt(8 * 3600)
         .unwrap()
         .from_local_datetime(&day.and_hms_opt(0, 0, 0).unwrap())
         .single()
-        .ok_or_else(|| AppError::invalid("日期无效。"))?
+        .ok_or_else(|| AppError::invalid("Invalid date."))?
         .timestamp();
     let now = models::epoch_secs();
     if start < 0 || start as u64 > now || now.saturating_sub(start as u64) > 31 * 86400 {
-        return Err(AppError::invalid("请选择最近31天内的日期。"));
+        return Err(AppError::invalid("Choose a date within the last 31 days."));
     }
     Ok((start as u64, (start as u64 + 86400).min(now)))
 }
 fn label(kind: &str) -> &'static str {
     if kind.contains("BabyCry") {
-        "宝宝哭声"
+        "Baby crying"
     } else if kind.contains("People") || kind.contains("Person") {
-        "有人移动"
+        "Person moving"
     } else if kind.contains("Face") {
-        "识别到人脸"
+        "Face recognized"
     } else if kind.contains("Pet") {
-        "宠物移动"
+        "Pet moving"
     } else if kind.contains("Sound") {
-        "较大声响"
+        "Loud sound"
     } else if kind.contains("Motion") {
-        "画面变动"
+        "Motion in view"
     } else {
-        "设备事件"
+        "Device event"
     }
 }
 pub fn parse(value: &Value, start: u64, end: u64) -> Result<CareReport> {
@@ -300,7 +300,7 @@ mod tests {
     fn filters_ranges_and_preserves_real_events() {
         let r=parse(&json!({"thirdPartPlayUnits":[{"createTime":1000000000000_u64,"eventType":"Motion","duration":9},{"createTime":1000000000000_u64,"eventType":"Motion"},{"createTime":9999,"eventType":"PeopleMotion"}]}),999999999,1000000001).unwrap();
         assert_eq!(r.events.len(), 1);
-        assert_eq!(r.events[0].kind, "画面变动");
+        assert_eq!(r.events[0].kind, "Motion in view");
         assert_eq!(r.events[0].duration, 9);
     }
     #[test]

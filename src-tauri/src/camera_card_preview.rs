@@ -73,7 +73,7 @@ pub(crate) struct DetailOpening(String);
 
 pub(crate) fn begin_detail(did: &str) -> Result<DetailOpening> {
     if !registry().lock().unwrap().opening_details.insert(did.into()) {
-        return Err(AppError::new("cameraConnecting", "摄像机正在连接。", true));
+        return Err(AppError::new("cameraConnecting", "The camera is connecting.", true));
     }
     Ok(DetailOpening(did.into()))
 }
@@ -85,7 +85,7 @@ impl Drop for DetailOpening {
 }
 
 fn preview_released() -> AppError {
-    AppError::new("cameraPreviewReleased", "实时预览已结束。", false)
+    AppError::new("cameraPreviewReleased", "The live preview has ended.", false)
 }
 
 fn find(owner: &str, id: &str) -> Result<Arc<Preview>> {
@@ -248,7 +248,7 @@ pub(crate) async fn camera_card_preview_open(
         return Err(AppError::stale());
     }
     if !device.online {
-        return Err(AppError::new("cameraOffline", "设备离线", true));
+        return Err(AppError::new("cameraOffline", "Device offline", true));
     }
     let alive = Arc::new(AtomicBool::new(true));
     let state = parent
@@ -282,14 +282,14 @@ pub(crate) async fn camera_card_preview_open(
         if previews.values().any(|p| p.target.did == target.did) {
             return Err(AppError::new(
                 "cameraInUse",
-                "摄像机正在其他卡片中播放。",
+                "The camera is playing in another card.",
                 true,
             ));
         }
         if previews.len() >= LIMIT {
             return Err(AppError::new(
                 "cameraPreviewCapacity",
-                "最多同时预览 4 台摄像机。",
+                "Up to 4 cameras can be previewed at once.",
                 true,
             ));
         }
@@ -338,7 +338,7 @@ pub(crate) async fn camera_card_preview_open(
         biased;
         _ = preview.cancel.notified() => Err(preview_released()),
         result = tokio::time::timeout(OPEN_TIMEOUT, opening) => {
-            result.unwrap_or_else(|_| Err(AppError::new("cameraTimeout", "摄像机连接超时。", true)))
+            result.unwrap_or_else(|_| Err(AppError::new("cameraTimeout", "The camera connection timed out.", true)))
         }
     };
     let (features, quality) = match outcome {

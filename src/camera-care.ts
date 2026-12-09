@@ -11,31 +11,31 @@ export interface CareEvent {id:string;time:number;kind:string;duration:number;th
 export interface CareReport {events:CareEvent[];reason?:string}
 export function careDateLabel(date:string,now=Date.now()):string {
  const [year,month,day]=date.split('-').map(Number),today=cameraDate(now/1000),yesterday=cameraDate(now/1000-86400);
- return `${month}月${day}日${date===today?' | 今天':date===yesterday?' | 昨天':year!==Number(today.slice(0,4))?` | ${year}年`:''}`;
+ return `${new Date(Date.UTC(year,month-1,day)).toLocaleDateString('en',{month:'short',day:'numeric',timeZone:'UTC'})}${date===today?' | Today':date===yesterday?' | Yesterday':year!==Number(today.slice(0,4))?`, ${year}`:''}`;
 }
 /** The event browser owns bounded thumbnail work, never cloud credentials. */
 export class CameraCare {
  readonly root=element('section','camera-care-browser');
  private list=element('div','camera-care-list');private toolbar=element('div','camera-care-toolbar');private week=element('div','camera-care-week');
- private context?:DeviceContext;private date='';private events:CareEvent[]=[];private epoch=0;private filter='全部事件';private active='';private playing=false;
+ private context?:DeviceContext;private date='';private events:CareEvent[]=[];private epoch=0;private filter='All events';private active='';private playing=false;
  private closeFilter?: (focus:boolean)=>void;
  private images=new Map<string,string>();private requested=new Set<string>();private observer?:IntersectionObserver;private queue:{event:CareEvent;image:HTMLImageElement}[]=[];private workers=0;
  constructor(private read:(date:string)=>void,private play:(event:CareEvent)=>void,private thumbnail:(context:DeviceContext,date:string,eventId:string)=>Promise<string>){this.root.append(this.toolbar,this.week,this.list);}
- clear():void{this.dismissFilter(false);++this.epoch;this.context=undefined;this.events=[];this.queue=[];this.images.clear();this.requested.clear();this.observer?.disconnect();this.active='';this.playing=false;this.filter='全部事件';this.list.replaceChildren();}
+ clear():void{this.dismissFilter(false);++this.epoch;this.context=undefined;this.events=[];this.queue=[];this.images.clear();this.requested.clear();this.observer?.disconnect();this.active='';this.playing=false;this.filter='All events';this.list.replaceChildren();}
  dismissFilter(focus=true):boolean{const close=this.closeFilter;close?.(focus);return !!close;}
- loading(context:DeviceContext,date:string):void {this.clear();this.context={...context};this.date=date;this.renderToolbar();this.list.replaceChildren(deviceLoading('事件记录',true));}
- failure(message:string):void{this.list.replaceChildren(element('p','camera-browser-notice',message),button('重试','camera-care-retry',()=>this.read(this.date)));}
+ loading(context:DeviceContext,date:string):void {this.clear();this.context={...context};this.date=date;this.renderToolbar();this.list.replaceChildren(deviceLoading('Event log',true));}
+ failure(message:string):void{this.list.replaceChildren(element('p','camera-browser-notice',message),button('Retry','camera-care-retry',()=>this.read(this.date)));}
  update(report:CareReport):void{this.events=report.events;this.renderToolbar();this.renderList();if(report.reason)this.list.append(element('p','camera-browser-notice',report.reason));}
  select(id:string,playing:boolean):void {if(this.active===id&&this.playing===playing)return;this.active=id;this.playing=playing;this.renderSelection();}
- private renderSelection():void{for(const row of this.list.querySelectorAll<HTMLElement>('[data-care-event]')){const selected=row.dataset.careEvent===this.active;row.classList.toggle('selected',selected);row.setAttribute('aria-pressed',String(selected));const badge=row.querySelector<HTMLElement>('.camera-care-playing');if(badge){badge.hidden=!selected;badge.textContent=this.playing?'播放中':'已暂停';}}}
+ private renderSelection():void{for(const row of this.list.querySelectorAll<HTMLElement>('[data-care-event]')){const selected=row.dataset.careEvent===this.active;row.classList.toggle('selected',selected);row.setAttribute('aria-pressed',String(selected));const badge=row.querySelector<HTMLElement>('.camera-care-playing');if(badge){badge.hidden=!selected;badge.textContent=this.playing?'Playing':'Paused';}}}
  private renderToolbar():void {
   this.dismissFilter(false);
   const date=button('','camera-care-date-button',()=>{cameraDatePicker(date,this.date,value=>this.read(value));});date.append(element('span','',careDateLabel(this.date)),icon('chevron'));
   const filters=element('div','camera-care-filters');
   const open=()=>{
    if(this.dismissFilter())return;
-   const options=dropdownMenu({label:'筛选事件类型',selection:true,className:'camera-care-filter-options',
-    items:['全部事件',...new Set(this.events.map(e=>e.kind))].map(name=>({value:name,label:name,selected:name===this.filter})),
+   const options=dropdownMenu({label:'Filter event type',selection:true,className:'camera-care-filter-options',
+    items:['All events',...new Set(this.events.map(e=>e.kind))].map(name=>({value:name,label:name,selected:name===this.filter})),
     choose:name=>{this.dismissFilter();this.filter=name;this.renderList();},
     dismiss:()=>{this.dismissFilter();}});
    filters.append(options);menu.setAttribute('aria-controls',options.id);menu.setAttribute('aria-expanded','true');
@@ -43,7 +43,7 @@ export class CameraCare {
    this.closeFilter=focus=>{this.closeFilter=undefined;cleanup();options.remove();menu.removeAttribute('aria-controls');menu.setAttribute('aria-expanded','false');if(focus&&menu.isConnected)menu.focus({preventScroll:true});};
    (options.querySelector<HTMLButtonElement>('[aria-checked=true]')??options.querySelector('button'))?.focus({preventScroll:true});
   };
-  const menu=button('','camera-care-filter-menu',open);menu.append(careFilterIcon());menu.setAttribute('aria-label','筛选事件类型');menu.setAttribute('aria-haspopup','menu');menu.setAttribute('aria-expanded','false');
+  const menu=button('','camera-care-filter-menu',open);menu.append(careFilterIcon());menu.setAttribute('aria-label','Filter event type');menu.setAttribute('aria-haspopup','menu');menu.setAttribute('aria-expanded','false');
   menu.addEventListener('keydown',event=>{if(event.key==='Escape'&&this.dismissFilter()){event.preventDefault();event.stopPropagation();}else if(['ArrowUp','ArrowDown'].includes(event.key)&&!this.closeFilter){event.preventDefault();open();}});
   filters.append(menu);this.toolbar.replaceChildren(element('div','camera-care-date',date),filters);
   renderCameraWeek(this.week,this.date,key=>this.read(key),{oldest:cameraDate(Date.now()/1000-30*86400)});
@@ -51,18 +51,18 @@ export class CameraCare {
  private renderList():void {
   this.observer?.disconnect();for(const job of this.queue)this.requested.delete(job.event.id);this.queue=[];this.list.replaceChildren();
   this.observer=typeof IntersectionObserver==='undefined'?undefined:new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){const image=entry.target as HTMLImageElement,event=this.events.find(e=>e.id===image.dataset.eventId);if(event)this.enqueue(event,image);this.observer?.unobserve(image);}}},{root:this.root,rootMargin:'160px'});
-  const filtered=this.events.filter(e=>this.filter==='全部事件'||e.kind===this.filter);
+  const filtered=this.events.filter(e=>this.filter==='All events'||e.kind===this.filter);
   for(const event of filtered){
-   const glyph=event.kind==='画面变动'?'camera:care-object':/声/.test(event.kind)?'camera:care-sound':'camera:care-motion',mark=element('span','camera-care-event-mark',officialIcon(glyph));
+   const glyph=event.kind==='Motion in view'?'camera:care-object':/sound|crying/i.test(event.kind)?'camera:care-sound':'camera:care-motion',mark=element('span','camera-care-event-mark',officialIcon(glyph));
    const image=element('img');image.alt='';image.dataset.eventId=event.id;image.decoding='async';
-   const badge=element('span','camera-care-playing','播放中');badge.hidden=true;
+   const badge=element('span','camera-care-playing','Playing');badge.hidden=true;
    const thumbnail=element('span','camera-care-thumbnail',image,badge);
    if(event.thumbnailAvailable){if(this.images.has(event.id)){image.src=this.images.get(event.id)!;}else if(this.observer)this.observer.observe(image);else this.enqueue(event,image);}
    const time=new Date(event.time*1000).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false});
    const row=button('','camera-care-event',()=>{if(event.playbackAvailable)this.play(event);});row.dataset.careEvent=event.id;row.setAttribute('aria-label',`${event.kind} ${time}`);row.disabled=!event.playbackAvailable;
    row.append(mark,element('span','camera-care-event-text',element('strong','',event.kind),element('span','',time)),thumbnail);this.list.append(row);
   }
-  if(!filtered.length){const empty=element('div','camera-care-empty',officialIcon('doorbell:empty'),element('p','',this.events.length?'没有对应事件记录':'这一天很安静，没有事件'));empty.setAttribute('role','status');this.list.append(empty);}
+  if(!filtered.length){const empty=element('div','camera-care-empty',officialIcon('doorbell:empty'),element('p','',this.events.length?'No matching events':'A quiet day with no events'));empty.setAttribute('role','status');this.list.append(empty);}
   this.renderSelection();
  }
  private enqueue(event:CareEvent,image:HTMLImageElement):void{if(this.requested.has(event.id))return;this.requested.add(event.id);this.queue.push({event,image});this.pump();}

@@ -57,13 +57,13 @@ pub fn quality_value_for(model: &str, firmware: Option<&str>, quality: &str) -> 
             .iter()
             .find(|q| q.id == quality)
             .map(|q| q.value)
-            .ok_or_else(|| AppError::invalid("此型号不支持所选画质。"));
+            .ok_or_else(|| AppError::invalid("This model does not support the selected quality."));
     }
     match quality {
         "auto" => Ok(0),
         "sd" => Ok(1),
         "hd" => Ok(2),
-        _ => Err(AppError::invalid("此型号不支持所选画质。")),
+        _ => Err(AppError::invalid("This model does not support the selected quality.")),
     }
 }
 #[cfg(test)]
@@ -103,17 +103,17 @@ fn features_for(model: &str, firmware: Option<&str>) -> Features {
                 vec![
                     Quality {
                         id: "auto",
-                        label: "自动",
+                        label: "Auto",
                         wire_value: 0,
                     },
                     Quality {
                         id: "sd",
-                        label: "流畅",
+                        label: "Smooth",
                         wire_value: 1,
                     },
                     Quality {
                         id: "hd",
-                        label: "高清",
+                        label: "HD",
                         wire_value: 2,
                     },
                 ]
@@ -124,7 +124,7 @@ fn features_for(model: &str, firmware: Option<&str>) -> Features {
         playback: card_playback,
         care: super::profiles::care(model),
         reason: if profile.is_none() {
-            Some("此型号的私有控制协议尚未核实。")
+            Some("This model's private control protocol is not verified yet.")
         } else {
             None
         },
@@ -221,7 +221,7 @@ fn validate_playback_speed(speed: u32) -> Result<u32> {
     if [1, 4].contains(&speed) {
         Ok(speed)
     } else {
-        Err(AppError::invalid("回看仅支持1倍或4倍。"))
+        Err(AppError::invalid("Playback supports only 1x or 4x."))
     }
 }
 #[derive(Serialize, Default)]
@@ -349,7 +349,7 @@ impl Control {
         if self.pending.is_some() || self.monitor_protected() { return Ok(()); }
         if self.quality_uncertain {
             return if !background && self.monitor_switch_uncertain {
-                Err(err("videoQualityRestore", "画质恢复超时，请重新连接。"))
+                Err(err("videoQualityRestore", "Restoring quality timed out. Please reconnect."))
             } else { Ok(()) };
         }
         let Some(preferred) = &self.preferred_quality else { return Ok(()); };
@@ -507,10 +507,10 @@ impl Control {
                     let error = if p.expected == 0x10a {
                         err(
                             "cameraQualityUncertain",
-                            "画质确认超时，需要重新连接此摄像头。",
+                            "Quality confirmation timed out; this camera needs to reconnect.",
                         )
                     } else {
-                        err("cameraOperationTimeout", "摄像机未确认此项操作。")
+                        err("cameraOperationTimeout", "The camera did not confirm this action.")
                     };
                     let _ = p.reply.send(Err(error));
                 }
@@ -528,7 +528,7 @@ impl Control {
         }) {
             self.listen = false;
             if let Some(p) = self.pending_listen.take() {
-                let _ = p.reply.send(Err(err("cameraAudioUnavailable", "此摄像机暂未返回音频。")));
+                let _ = p.reply.send(Err(err("cameraAudioUnavailable", "This camera has not sent audio yet.")));
             }
         }
         for _ in 0..8 {
@@ -545,7 +545,7 @@ impl Control {
                     if let Some(p) = self.pending.take() {
                         let _ = p
                             .reply
-                            .send(Err(err("cameraTalkCancelled", "通话已取消。")));
+                            .send(Err(err("cameraTalkCancelled", "The call was cancelled.")));
                     }
                 }
                 c.control_command(&encoded(0x108, "{\"speakerStop\":1}", key)?)?;
@@ -561,11 +561,11 @@ impl Control {
                 if !enabled {
                     self.listen = false;
                     if let Some(p) = self.pending_listen.take() {
-                        let _ = p.reply.send(Err(err("cameraListenCancelled", "声音已关闭。")));
+                        let _ = p.reply.send(Err(err("cameraListenCancelled", "Sound is off.")));
                     }
                     let _ = request.reply.send(Ok(Reply { state: "muted", ..Reply::default() }));
                 } else if self.pending_listen.is_some() {
-                    let _ = request.reply.send(Err(err("cameraBusy", "正在等待音频。")));
+                    let _ = request.reply.send(Err(err("cameraBusy", "Waiting for audio.")));
                 } else {
                     let now = Instant::now();
                     let recent = self.last_audio_seen.is_some_and(|time| {
@@ -584,7 +584,7 @@ impl Control {
             {
                 let _ = request
                     .reply
-                    .send(Err(err("cameraBusy", "正在等待上一项操作确认。")));
+                    .send(Err(err("cameraBusy", "Waiting for the previous action to be confirmed.")));
                 continue;
             }
             let caps = features_for(&self.model, self.firmware.as_deref());
@@ -593,10 +593,10 @@ impl Control {
                     if self.quality_uncertain {
                         Err(err(
                             "cameraQualityUncertain",
-                            "画质确认超时，需要重新连接此摄像头。",
+                            "Quality confirmation timed out; this camera needs to reconnect.",
                         ))
                     } else if self.recording.is_some() {
-                        Err(AppError::invalid("请先结束录像。"))
+                        Err(AppError::invalid("Stop recording first."))
                     } else {
                         let n = match quality_value_for(&self.model, self.firmware.as_deref(), &quality) {
                             Ok(value) => value,
@@ -625,12 +625,12 @@ impl Control {
                     }
                     if enabled {
                         if self.recording.is_some() {
-                            Err(AppError::invalid("正在录像。"))
+                            Err(AppError::invalid("Recording."))
                         } else {
                             (|| -> Result<Reply> {
                                 let lens = lens_id.unwrap_or(0);
                                 if !self.can_record_lens(lens) {
-                                    return Err(AppError::invalid("无效的录像镜头。"));
+                                    return Err(AppError::invalid("Invalid recording lens."));
                                 }
                                 let settings = request.recording.ok_or_else(AppError::stale)?;
                                 let mut recorder = mp4::Recorder::new(
@@ -675,7 +675,7 @@ impl Control {
                         "up" => 3,
                         "down" => 4,
                         _ => {
-                            let _ = request.reply.send(Err(AppError::invalid("无效方向。")));
+                            let _ = request.reply.send(Err(AppError::invalid("Invalid direction.")));
                             continue;
                         }
                     };
@@ -730,7 +730,7 @@ impl Control {
                     if self.recording.is_some() {
                         let _ = request
                             .reply
-                            .send(Err(AppError::invalid("请先结束回看录像。")));
+                            .send(Err(AppError::invalid("Stop the playback recording first.")));
                         continue;
                     }
                     if let Err(error) = validate_playback_speed(speed) {
@@ -741,7 +741,7 @@ impl Control {
                         clip.start == start && clip.channel == channel && offset < clip.duration
                     }) else {
                         let _ = request.reply.send(Err(AppError::invalid(
-                            "录像未在本次存储卡索引中，或播放位置无效。",
+                            "The recording is not in this SD card index, or the playback position is invalid.",
                         )));
                         continue;
                     };
@@ -764,7 +764,7 @@ impl Control {
                 }
                 Operation::PlaybackSpeed { speed } if caps.playback => {
                     if !self.playback_active || self.recording.is_some() {
-                        Err(AppError::invalid("请先播放存储卡录像并结束录制。"))
+                        Err(AppError::invalid("Play an SD card recording and stop recording first."))
                     } else {
                         let speed = match validate_playback_speed(speed) {
                             Ok(speed) => speed,
@@ -800,7 +800,7 @@ impl Control {
                 }
                 _ => Err(err(
                     "cameraFeatureUnsupported",
-                    "此型号尚未接入这项视频能力。",
+                    "This video feature is not supported for this model yet.",
                 )),
             };
             let _ = request.reply.send(result);
@@ -893,7 +893,7 @@ impl Control {
                     ..Reply::default()
                 })
             } else {
-                Err(err("cameraOperationRejected", "摄像机未接受此项操作。"))
+                Err(err("cameraOperationRejected", "The camera did not accept this action."))
             });
         }
         Ok(())
@@ -953,10 +953,10 @@ impl Control {
         packet: &[u8],
     ) -> Result<Reply> {
         if !self.talking {
-            return Err(err("cameraTalkInactive", "通话尚未建立，音频未发送。"));
+            return Err(err("cameraTalkInactive", "The call is not started, so audio was not sent."));
         }
         if packet.is_empty() || packet.len() > 1275 {
-            return Err(AppError::invalid("麦克风音频包无效。"));
+            return Err(AppError::invalid("Invalid microphone audio packet."));
         }
         if self.mic_window.elapsed() >= Duration::from_secs(1) {
             self.mic_window = Instant::now();
@@ -964,7 +964,7 @@ impl Control {
         }
         self.mic_packets += 1;
         if self.mic_packets > 100 {
-            return Err(AppError::invalid("麦克风音频发送过快。"));
+            return Err(AppError::invalid("Microphone audio is being sent too fast."));
         }
         use rand::RngCore;
         let mut nonce = [0u8; 8];
@@ -974,7 +974,7 @@ impl Control {
         header[..4].copy_from_slice(&((encrypted.len() + 8) as u32).to_le_bytes());
         let format = features_for(&self.model, self.firmware.as_deref())
             .talk_format
-            .ok_or_else(|| AppError::invalid("对讲格式尚未核实。"))?;
+            .ok_or_else(|| AppError::invalid("The talk format is not verified yet."))?;
         let codec: u32 = if format.codec == "opus" { 1032 } else { 1027 };
         header[4..8].copy_from_slice(&codec.to_le_bytes());
         // Original MIStream.avChannelSendAudio passes mChan << 21,
@@ -1245,7 +1245,7 @@ mod tests {
                 ("uhd", "4K"),
                 ("hd", "1080P"),
                 ("sd", "480P"),
-                ("auto", "自动")
+                ("auto", "Auto")
             ]
         );
         assert_eq!(

@@ -75,19 +75,19 @@ pub(crate) fn at_stage(mut error: AppError, stage: CameraStage) -> AppError {
         return error;
     }
     let summary = match stage {
-        CameraStage::Spec => "摄像机描述读取失败",
-        CameraStage::Power => "摄像机休眠状态读取失败",
-        CameraStage::HomeInventory => "家庭摄像机目录读取失败",
-        CameraStage::SharedInventory => "共享摄像机目录读取失败",
-        CameraStage::Negotiation => "小米视频协商失败",
-        CameraStage::Transport => "摄像机视频传输连接失败",
-        CameraStage::MediaPacket => "摄像机视频包格式无效",
+        CameraStage::Spec => "Could not read the camera description",
+        CameraStage::Power => "Could not read the camera sleep state",
+        CameraStage::HomeInventory => "Could not read the home camera list",
+        CameraStage::SharedInventory => "Could not read the shared camera list",
+        CameraStage::Negotiation => "Xiaomi video negotiation failed",
+        CameraStage::Transport => "Camera video transport connection failed",
+        CameraStage::MediaPacket => "Invalid camera video packet format",
     };
     let business_code = error.cloud_business_code.filter(|code| (-9_007_199_254_740_991..=9_007_199_254_740_991).contains(code));
     error.message = if let Some(code) = business_code {
-        format!("{summary}（代码 {code}）。")
+        format!("{summary} (code {code}).")
     } else {
-        format!("{summary}。")
+        format!("{summary}.")
     };
     if matches!(error.kind.as_str(), "protocol" | "videoProtocol" | "videoMediaPacketInvalid") {
         error.retryable = false;
@@ -97,7 +97,7 @@ pub(crate) fn at_stage(mut error: AppError, stage: CameraStage) -> AppError {
 }
 
 fn invalid_negotiation() -> AppError {
-    at_stage(err("videoNegotiationInvalid", "小米服务返回的视频连接信息无效。"), CameraStage::Negotiation)
+    at_stage(err("videoNegotiationInvalid", "The Xiaomi service returned invalid video connection details."), CameraStage::Negotiation)
 }
 
 fn media_packet_error(mut error: AppError) -> AppError {
@@ -112,7 +112,7 @@ fn require_cs2(response: &serde_json::Value) -> Result<()> {
     match response.pointer("/vendor/vendor").and_then(|value| value.as_u64()) {
         Some(4) => Ok(()),
         Some(protocol @ 1..=255) => {
-            let mut error = err("videoProtocolUnsupported", "此设备协商的视频传输协议尚未接入。");
+            let mut error = err("videoProtocolUnsupported", "The video transport protocol negotiated by this device is not supported yet.");
             error.camera_diagnostic = Some(CameraDiagnostic {
                 stage: CameraStage::Negotiation,
                 business_code: None,
@@ -142,7 +142,7 @@ fn unrecognized_video_codec(codec: u32) -> bool {
 }
 
 fn video_codec_unsupported() -> AppError {
-    err("videoCodecUnsupported", "此镜头的视频编码暂不支持。")
+    err("videoCodecUnsupported", "This lens's video codec is not supported yet.")
 }
 pub struct Config {
     model: String,
@@ -191,10 +191,10 @@ impl Config {
 }
 pub async fn negotiate(cloud: &Cloud, home: &Home, device: &Device) -> Result<Config> {
     if !category_supported(device) {
-        return Err(err("videoUnsupported", "此设备没有已接入的实时视频协议。"));
+        return Err(err("videoUnsupported", "This device has no supported live video protocol."));
     }
     if !device.online {
-        return Err(err("offline", "摄像机离线。"));
+        return Err(err("offline", "The camera is offline."));
     }
     let shared = device.is_individually_shared() || home.is_shared_devices();
     let host = if shared {
@@ -270,10 +270,10 @@ pub(crate) async fn negotiate_with_host(
     host: Option<Ipv4Addr>,
 ) -> Result<Config> {
     if !category_supported(device) {
-        return Err(err("videoUnsupported", "此设备没有已接入的实时视频协议。"));
+        return Err(err("videoUnsupported", "This device has no supported live video protocol."));
     }
     if !device.online {
-        return Err(err("offline", "摄像机离线。"));
+        return Err(err("offline", "The camera is offline."));
     }
     let private =
         agreement::EphemeralPrivateKey::generate(&agreement::X25519, &SystemRandom::new())
@@ -323,7 +323,7 @@ pub(crate) async fn negotiate_with_host(
     if host.is_none() && uid.is_none() {
         return Err(err(
             "videoTransportUnavailable",
-            "小米云未返回可用的视频连接信息。",
+            "Xiaomi Cloud returned no usable video connection details.",
         ));
     }
     let servers = response["vendor"]["vendor_params"]["init_string"]
@@ -360,7 +360,7 @@ fn authenticate(
             return Err(AppError::stale());
         }
         if Instant::now() > deadline {
-            return Err(err("videoAuthTimeout", "摄像机未完成视频鉴权。"));
+            return Err(err("videoAuthTimeout", "The camera did not complete video authentication."));
         }
         if let Some((0, data)) = connection.next()? {
             if data.len() >= 4
@@ -370,7 +370,7 @@ fn authenticate(
             {
                 break;
             }
-            return Err(err("videoAuthRejected", "摄像机拒绝了本次视频会话。"));
+            return Err(err("videoAuthRejected", "The camera rejected this video session."));
         }
     }
     Ok(())
@@ -511,7 +511,7 @@ impl Connections {
     ) -> Result<ConnectionClaim> {
         let mut active = self.0.lock().map_err(|_| AppError::stale())?;
         if active.contains_key(did) {
-            return Err(AppError::new("cameraInUse", "摄像机正在另一个窗口播放。", false));
+            return Err(AppError::new("cameraInUse", "The camera is playing in another window.", false));
         }
         active.insert(did.to_owned(), owner.to_owned());
         Ok(ConnectionClaim { connections: self.clone(), did: did.into(), cloud })
@@ -556,7 +556,7 @@ fn check_viewer_poll(elapsed_ms: u64, last_poll_ms: u64) -> Result<()> {
     if elapsed_ms.saturating_sub(last_poll_ms) > 10000 {
         return Err(err(
             "videoReadTimeout",
-            "视频画面读取暂时中断，请重新连接。",
+            "Video reading was interrupted. Please reconnect.",
         ));
     }
     Ok(())
@@ -648,11 +648,11 @@ impl Sessions {
                 recording,
                 reply,
             })
-            .map_err(|_| err("cameraBusy", "摄像机会话正在处理其他请求。"))?;
+            .map_err(|_| err("cameraBusy", "The camera session is busy with another request."))?;
         tokio::time::timeout(Duration::from_secs(30), result)
             .await
-            .map_err(|_| err("cameraOperationTimeout", "摄像机操作等待超时。"))?
-            .map_err(|_| err("cameraSessionClosed", "摄像机会话已关闭。"))?
+            .map_err(|_| err("cameraOperationTimeout", "The camera operation timed out."))?
+            .map_err(|_| err("cameraSessionClosed", "The camera session is closed."))?
     }
     pub fn owns(&self, home: &str, generation: u64, did: &str, id: &str) -> Result<()> {
         self.0
@@ -757,7 +757,7 @@ impl Sessions {
             let result = (|| -> Result<()> {
                 let remote = || -> Result<transport::Connection> {
                     let uid = config.uid.as_deref().map(|s| s.as_str()).ok_or_else(|| {
-                            err("videoTransportUnavailable", "云端未提供远程视频标识。")
+                            err("videoTransportUnavailable", "The cloud did not provide a remote video ID.")
                     })?;
                     // UDP relay first (fails fast when 32100 is unanswered), then Mi Home's
                     // TCP 443 fallback, then the slow UDP punch.
@@ -774,7 +774,7 @@ impl Sessions {
                 let local = || -> Result<transport::Connection> {
                     transport::Connection::connect(
                         config.host.ok_or_else(|| {
-                            err("videoTransportUnavailable", "云端未提供局域网地址。")
+                            err("videoTransportUnavailable", "The cloud did not provide a LAN address.")
                         })?,
                         &worker_stop,
                     )
@@ -927,17 +927,17 @@ impl Sessions {
                                     event.media_generation = controls.stream_revision();
                                     event.stream_revision = stream.revision;
                                     event.error =
-                                        Some(err("videoFrameTimeout", "此镜头暂时没有画面。"));
+                                        Some(err("videoFrameTimeout", "This lens has no picture right now."));
                                     let _ = tx.try_send(event);
                                 }
                             }
                             if !available {
                                 if reported_unmapped_lens && !seen_mapped_lens {
-                                    return Err(err("videoLensChannelUnsupported", "此镜头的视频通道尚未接入。"));
+                                    return Err(err("videoLensChannelUnsupported", "This lens's video channel is not supported yet."));
                                 }
                                 return Err(err(
                                     "videoFrameTimeout",
-                                    "已连接摄像机，但未收到可播放的视频帧。",
+                                    "Connected to the camera, but no playable video frames were received.",
                                 ));
                             }
                         }

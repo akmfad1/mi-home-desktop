@@ -32,10 +32,10 @@ describe('camera output',()=>{
   const {resume,close}=outputFixture(),startup=deferred<void>();
   resume.mockReturnValue(startup.promise);
   const audio=new CameraAudio();
-  const timedOut=expect(audio.listen(true)).rejects.toThrow('本机声音输出未启动');
+  const timedOut=expect(audio.listen(true)).rejects.toThrow('Sound output did not start');
   await vi.advanceTimersByTimeAsync(3000);
   await timedOut;
-  const cancelled=expect(audio.listen(true)).rejects.toThrow('声音已关闭');
+  const cancelled=expect(audio.listen(true)).rejects.toThrow('Sound is off');
   audio.dispose();
   await cancelled;
   startup.resolve();
@@ -52,7 +52,7 @@ describe('camera output',()=>{
   audio.receive({...pcm,data:'invalid*base64'},played);
   audio.receive({...pcm,codec:'unsupported'},played);
   expect(played).not.toHaveBeenCalled();
-  const failure=expect(output).rejects.toThrow('尚未支持');
+  const failure=expect(output).rejects.toThrow('unsupported');
   await vi.advanceTimersByTimeAsync(2000);
   await failure;
   const retry=audio.waitForOutput();
@@ -189,7 +189,7 @@ describe('camera microphone cancellation without real capture',()=>{
   try{
    await vi.advanceTimersByTimeAsync(0);expect(audio.microphoneActive).toBe(true);
    await vi.advanceTimersByTimeAsync(3000);
-   expect(failure).toContain('本机麦克风音频未启动');
+   expect(failure).toContain('Microphone audio did not start');
    expect(audio.microphoneActive).toBe(false);
    expect(stop).toHaveBeenCalledOnce();expect(close).toHaveBeenCalledOnce();expect(send).not.toHaveBeenCalled();
   }finally{audio.dispose();resume.resolve();await pending;}

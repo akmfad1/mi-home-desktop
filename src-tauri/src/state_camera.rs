@@ -6,7 +6,7 @@ impl AppState {
         let scoped=self.monitor_camera_context(home,generation,did).await?;
         let owner=scoped.as_ref().unwrap_or(self);
         let (cloud,device)=owner.device(home,generation,did).await?;
-        if !crate::camera::category_supported(&device){return Err(AppError::invalid("此设备不是摄像机。"));}
+        if !crate::camera::category_supported(&device){return Err(AppError::invalid("This device is not a camera."));}
         Ok(Arc::as_ptr(&cloud) as usize)
     }
     pub async fn camera_auxiliary(
@@ -17,7 +17,7 @@ impl AppState {
     ) -> Result<crate::camera::auxiliary::Snapshot> {
         let (cloud, device) = self.device(&home_id, generation, &did).await?;
         if !crate::camera::category_supported(&device) {
-            return Err(AppError::invalid("此设备不是摄像机。"));
+            return Err(AppError::invalid("This device is not a camera."));
         }
         let schema = self.specs.panel(&device).await?;
         let result = self
@@ -48,7 +48,7 @@ impl AppState {
         let _guard = self.camera_power_write.lock().await;
         let (cloud, device) = self.device(&home_id, generation, &did).await?;
         if !crate::camera::category_supported(&device) {
-            return Err(AppError::invalid("此设备不是摄像机。"));
+            return Err(AppError::invalid("This device is not a camera."));
         }
         let schema = self.specs.panel(&device).await?;
         let state = self
@@ -61,7 +61,7 @@ impl AppState {
         if !control.writable || control.active.is_none() {
             return Err(AppError::new(
                 "unavailable",
-                control.reason.as_deref().unwrap_or("尚未确认实际状态。"),
+                control.reason.as_deref().unwrap_or("The actual state is not confirmed yet."),
                 true,
             ));
         }
@@ -74,7 +74,7 @@ impl AppState {
         if control.active != Some(expected_active) {
             return Err(AppError::new(
                 "stateChanged",
-                "摄像机功能状态已改变，请重新选择。",
+                "The camera feature state has changed. Please choose again.",
                 true,
             ));
         }
@@ -143,7 +143,7 @@ impl AppState {
     ) -> Result<crate::camera::power::Snapshot> {
         let (cloud, device) = self.device(&home_id, generation, &did).await?;
         if !crate::camera::category_supported(&device) {
-            return Err(AppError::invalid("此设备不是摄像机。"));
+            return Err(AppError::invalid("This device is not a camera."));
         }
         let schema = self.specs.panel(&device).await?;
         let result = if let Some(p) =
@@ -162,7 +162,7 @@ impl AppState {
             if state.awake.is_none() {
                 return Err(AppError::new(
                     "cameraStateUnknown",
-                    "暂时无法读取摄像机休眠状态。",
+                    "Cannot read the camera sleep state right now.",
                     true,
                 ));
             }
@@ -190,7 +190,7 @@ impl AppState {
                 "permissionDenied",
                 state
                     .reason
-                    .unwrap_or_else(|| "此设备不可控制休眠。".into()),
+                    .unwrap_or_else(|| "Sleep cannot be controlled on this device.".into()),
                 false,
             ));
         }
@@ -205,14 +205,14 @@ impl AppState {
         if state.awake != Some(expected_awake) && !ui_control::dispatch_only() {
             return Err(AppError::new(
                 "stateChanged",
-                "摄像机状态已经改变，请重新选择。",
+                "The camera state has changed. Please choose again.",
                 true,
             ));
         }
         let (_, device) = self.device(&home_id, generation, &did).await?;
         let schema = self.specs.panel(&device).await?;
         let p = crate::camera::power::binding(&schema)
-            .ok_or_else(|| AppError::invalid("未找到摄像机休眠属性。"))?;
+            .ok_or_else(|| AppError::invalid("The camera sleep property was not found."))?;
         let result = self
             .set_property(
                 home_id.clone(),
@@ -381,7 +381,7 @@ impl AppState {
     ) -> Result<crate::camera::events::CareReport> {
         let (cloud, device) = self.device(&home_id, generation, &did).await?;
         if !crate::camera::profiles::care(&device.model) {
-            return Err(AppError::invalid("此型号的看家助手云端协议尚未核实。"));
+            return Err(AppError::invalid("The Home Guard cloud protocol for this model is not verified yet."));
         }
         let report = self
             .handle(
@@ -417,7 +417,7 @@ impl AppState {
         {
             return Err(AppError::new(
                 "videoStopping",
-                "视频连接尚未完成关闭，请稍后重试。",
+                "The video connection is still closing. Please try again shortly.",
                 true,
             ));
         }
@@ -431,7 +431,7 @@ impl AppState {
     ) -> Result<crate::camera::media_control::Features> {
         let (cloud, device) = self.device(&home_id, generation, &did).await?;
         if !crate::camera::category_supported(&device) {
-            return Err(AppError::invalid("此设备没有视频能力。"));
+            return Err(AppError::invalid("This device has no video capability."));
         }
         let mut features = crate::camera::media_control::device_features(&device);
         let scope = PreferenceStore::scope(&cloud.credentials.user_id, &cloud.credentials.region);
@@ -474,7 +474,7 @@ impl AppState {
                     | crate::camera::media_control::Operation::Ptz { .. }
             )
         {
-            return Err(AppError::invalid("此共享设备仅有读取权限。"));
+            return Err(AppError::invalid("This shared device is read-only."));
         }
         let recording = destination.map(|path| crate::camera::media_control::RecordSettings {
             path,
@@ -517,14 +517,14 @@ impl AppState {
         let (_, device) = self.device(&home_id, generation, &did).await?;
         self.cameras.owns(&home_id, generation, &did, &session_id)?;
         if !crate::camera::media_control::device_features(&device).talk {
-            return Err(AppError::invalid("此设备没有可用的对讲发送权限或协议。"));
+            return Err(AppError::invalid("This device has no talk permission or protocol available."));
         }
         if packet.len() > 1700 {
-            return Err(AppError::invalid("麦克风音频包过大。"));
+            return Err(AppError::invalid("The microphone audio packet is too large."));
         }
         let packet = base64::engine::general_purpose::STANDARD
             .decode(packet)
-            .map_err(|_| AppError::invalid("麦克风音频包无效。"))?;
+            .map_err(|_| AppError::invalid("Invalid microphone audio packet."))?;
         self.cameras
             .command(
                 &home_id,
@@ -550,11 +550,11 @@ impl AppState {
         self.device(&home_id, generation, &did).await?;
         self.cameras.owns(&home_id, generation, &did, &session_id)?;
         if png.len() > 44 * 1024 * 1024 {
-            return Err(AppError::invalid("截图数据过大。"));
+            return Err(AppError::invalid("The snapshot data is too large."));
         }
         let bytes = base64::engine::general_purpose::STANDARD
             .decode(png)
-            .map_err(|_| AppError::invalid("截图数据无效。"))?;
+            .map_err(|_| AppError::invalid("Invalid snapshot data."))?;
         self.camera_exports
             .screenshot(&home_id, generation, &did, &destination, &bytes)
     }
@@ -648,7 +648,7 @@ impl AppState {
                 .awake
                 == Some(false)
         {
-            return Err(AppError::new("cameraOff", "摄像机休眠中", false));
+            return Err(AppError::new("cameraOff", "Camera is sleeping", false));
         }
         let ticket = self.cameras.begin();
         let home = self
@@ -731,7 +731,7 @@ impl AppState {
             }
             return Err(AppError::new(
                 "videoStopping",
-                "视频连接尚未完成关闭，请返回后重试。",
+                "The video connection is still closing. Please go back and try again.",
                 true,
             ));
         }

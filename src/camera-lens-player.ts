@@ -20,9 +20,9 @@ export class CameraLensPlayer {
  readonly video=document.createElement('video');
  private dots=cameraConnectDots();
  private message=element('p','camera-state');
- private retry=button('重新播放','camera-retry',()=>{
+ private retry=button('Play again','camera-retry',()=>{
   this.recovery.retry();this.warned=false;
-  this.show('waiting-frame','等待画面…');
+  this.show('waiting-frame','Waiting for video…');
   this.armMissing(this.epoch);
  });
  private status=element('div','camera-secondary-state',this.dots,this.message,this.retry);
@@ -47,7 +47,7 @@ export class CameraLensPlayer {
   this.viewport.dataset.lensId=String(lensId);
   this.viewport.style.cssText='background:#000;aspect-ratio:16/9;overflow:hidden';
   mediaView(this.video).muted=true;this.video.autoplay=true;this.video.playsInline=true;
-  this.video.setAttribute('aria-label',`摄像机镜头 ${lensId} 实时画面`);
+  this.video.setAttribute('aria-label',`Camera lens ${lensId} live view`);
   this.video.style.cssText='position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;object-position:center;background:#000';
   this.message.setAttribute('role','status');
   this.viewport.append(this.video,this.status);
@@ -83,14 +83,14 @@ export class CameraLensPlayer {
   const revision=event.streamRevision??0;
   if(revision<this.revision)return;
   if(event.error){this.fail(event.error);return;}
-  if(event.state==='stopped'){this.reset('此镜头已停止');return;}
-  if(event.state==='waiting-frame'&&!this.hasFrame&&!this.waitingForDecoder&&this.viewport.dataset.videoState!=='error')this.show('waiting-frame','等待画面…');
+  if(event.state==='stopped'){this.reset('This lens has stopped');return;}
+  if(event.state==='waiting-frame'&&!this.hasFrame&&!this.waitingForDecoder&&this.viewport.dataset.videoState!=='error')this.show('waiting-frame','Waiting for video…');
   if(event.state!=='media'||!event.data)return;
   if(revision>this.revision||!this.player){
    if(event.keyframe===false)return;
    if(!this.recovery.accept(event.keyframe))return;
    this.clearDecoder();this.revision=revision;
-   this.hasFrame=false;this.warned=false;this.show('waiting-frame','等待画面…');
+   this.hasFrame=false;this.warned=false;this.show('waiting-frame','Waiting for video…');
    this.attach();
   }
   if(!this.player)return;
@@ -111,7 +111,7 @@ export class CameraLensPlayer {
   this.stats={count:0,width:0,height:0};
   this.viewport.dataset.decodedFrames='0';delete this.viewport.dataset.videoWidth;delete this.viewport.dataset.videoHeight;
   if(stoppedMessage)this.show('stopped',stoppedMessage);
-  else this.show('waiting-frame','等待画面…');
+  else this.show('waiting-frame','Waiting for video…');
  }
 
  unavailable(message:string,issue?:AppError):void {
@@ -145,7 +145,7 @@ export class CameraLensPlayer {
  }
  private fail(issue:AppError,allowRecovery=issue.retryable):void {
   this.clearDecoder();this.recovery.interrupted(allowRecovery);this.hasFrame=false;
-  this.show('error',cameraViewMessage(issue,'此镜头暂时没有画面。'),issue.retryable);
+  this.show('error',cameraViewMessage(issue,'This lens has no picture right now.'),issue.retryable);
   if(!this.warned){this.warned=true;this.onError(issue);}
  }
  private attach():void {
@@ -155,7 +155,7 @@ export class CameraLensPlayer {
    const player=nativeVideoPlayer(this.video,kind=>{if(epoch===this.epoch&&!this.disposed)this.fail(playbackIssue(kind));},true,waiting=>{
     if(epoch!==this.epoch||this.disposed)return;
     if(waiting)this.hasFrame=false;
-    this.show(waiting?'decoder-wait':'waiting-frame',waiting?DECODER_WAITING:'等待画面…');
+    this.show(waiting?'decoder-wait':'waiting-frame',waiting?DECODER_WAITING:'Waiting for video…');
     this.armMissing(epoch);
    },this.preview,this.recovery.preference);
    if(epoch!==this.epoch||this.disposed){player.destroy();return;}
@@ -189,7 +189,7 @@ export class CameraLensPlayer {
   this.timeout=setTimeout(()=>{
    this.timeout=undefined;
    if(epoch===this.epoch&&!this.disposed&&!this.player?.awaitingFirstFrame){
-    this.fail({kind:'videoFrameTimeout',message:'暂未收到可播放的视频帧。',retryable:true},!manualWait);
+    this.fail({kind:'videoFrameTimeout',message:'No playable video frames received yet.',retryable:true},!manualWait);
    }
   },FRAME_TIMEOUT);
  }
@@ -210,10 +210,10 @@ interface VideoLayout {video:HTMLVideoElement;rect:DOMRect;clip:{left:number;top
 
 /** One decoded lens only, independent of page/fullscreen geometry and tools. */
 export function captureCameraLens(video:HTMLVideoElement):string{
- if(mediaView(video).readyState<2||mediaView(video).videoWidth<=0||mediaView(video).videoHeight<=0)throw Error('等待该镜头的实际画面后可截图。');
+ if(mediaView(video).readyState<2||mediaView(video).videoWidth<=0||mediaView(video).videoHeight<=0)throw Error('A snapshot is available once this lens shows video.');
  const scale=Math.min(1,4096/mediaView(video).videoWidth,4096/mediaView(video).videoHeight,Math.sqrt(16*1024*1024/(mediaView(video).videoWidth*mediaView(video).videoHeight)));
  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(mediaView(video).videoWidth*scale));canvas.height=Math.max(1,Math.round(mediaView(video).videoHeight*scale));
- const ctx=canvas.getContext('2d');if(!ctx)throw Error('当前环境无法生成截图。');ctx.drawImage(mediaSource(video),0,0,canvas.width,canvas.height);return canvas.toDataURL('image/png').split(',')[1];
+ const ctx=canvas.getContext('2d');if(!ctx)throw Error('Snapshots cannot be made here.');ctx.drawImage(mediaSource(video),0,0,canvas.width,canvas.height);return canvas.toDataURL('image/png').split(',')[1];
 }
 
 function visibleLayout(container:HTMLElement,video:HTMLVideoElement):VideoLayout|undefined {
@@ -242,14 +242,14 @@ function visibleLayout(container:HTMLElement,video:HTMLVideoElement):VideoLayout
 /** Capture video pixels only, following the current stacked or picture-in-picture layout. */
 export function captureCameraLayout(container:HTMLElement,videos:readonly HTMLVideoElement[]):string {
  const layouts=videos.map(video=>visibleLayout(container,video)).filter((layout):layout is VideoLayout=>!!layout);
- if(!layouts.some(({video})=>mediaView(video).readyState>=2&&mediaView(video).videoWidth>0&&mediaView(video).videoHeight>0))throw new Error('等待视频画面后可截图。');
+ if(!layouts.some(({video})=>mediaView(video).readyState>=2&&mediaView(video).videoWidth>0&&mediaView(video).videoHeight>0))throw new Error('A snapshot is available once video appears.');
  const left=Math.min(...layouts.map(({clip})=>clip.left)),top=Math.min(...layouts.map(({clip})=>clip.top));
  const right=Math.max(...layouts.map(({clip})=>clip.right)),bottom=Math.max(...layouts.map(({clip})=>clip.bottom));
  const width=right-left,height=bottom-top;
  const main=layouts.find(layout=>layout.primary)??layouts[0];
  const scale=Math.min(Math.min(mediaView(main.video).videoWidth||main.rect.width,4096)/main.rect.width,8192/width,8192/height,Math.sqrt(16*1024*1024/(width*height)));
  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
- const context=canvas.getContext('2d');if(!context)throw new Error('当前环境无法生成截图。');
+ const context=canvas.getContext('2d');if(!context)throw new Error('Snapshots cannot be made here.');
  context.fillStyle='#000';context.fillRect(0,0,canvas.width,canvas.height);
  // Draw the large image first, then the inset. Otherwise preserve the caller's DOM paint order.
  layouts.sort((a,b)=>Number(b.primary)-Number(a.primary));
@@ -264,6 +264,6 @@ export function captureCameraLayout(container:HTMLElement,videos:readonly HTMLVi
   catch{/* A lens can lose its decoded image while the other lens remains usable. */}
   finally{context.restore();}
  }
- if(!painted)throw new Error('等待视频画面后可截图。');
+ if(!painted)throw new Error('A snapshot is available once video appears.');
  return canvas.toDataURL('image/png').split(',')[1];
 }

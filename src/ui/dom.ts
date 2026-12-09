@@ -14,7 +14,7 @@ export function button(label: string, className: string, onClick: () => void, ic
   const node = element('button', className, iconName ? icon(iconName) : null, label ? element('span', '', label) : null);
   node.type = 'button';
   node.addEventListener('click', onClick);
-  if (!label && iconName) node.setAttribute('aria-label', ({ close: '关闭', refresh: '刷新', logout: '退出登录' } as Partial<Record<IconName, string>>)[iconName] ?? iconName);
+  if (!label && iconName) node.setAttribute('aria-label', ({ close: 'Off', refresh: 'Refresh', logout: 'Sign out' } as Partial<Record<IconName, string>>)[iconName] ?? iconName);
   return node;
 }
 

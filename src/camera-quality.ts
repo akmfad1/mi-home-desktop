@@ -2,7 +2,7 @@ import type {DeviceContext} from './types';
 import type {CameraFeatures} from './camera-types';
 
 type Qualities=CameraFeatures['qualities'];
-const manualQualityNames=Object.entries({sd:'流畅',hd:'高清',uhd:'超清'});
+const manualQualityNames=Object.entries({sd:'Smooth',hd:'HD',uhd:'Ultra HD'});
 export interface CameraDecodedSize{width:number;height:number}
 export type CameraQualitySizes=Readonly<Record<string,CameraDecodedSize|undefined>>;
 function sameStream(a:Qualities[number],b:Qualities[number],sizes:CameraQualitySizes):boolean{
@@ -25,7 +25,7 @@ function tiers(qualities:Qualities,sizes:CameraQualitySizes={}){
   }
   manual.reverse();
   const auto=qualities.find(q=>q.id==='auto');
-  return auto?[...manual,{mode:'auto',label:'自动',profile:auto,aliases:[]}]:manual;
+  return auto?[...manual,{mode:'auto',label:'Auto',profile:auto,aliases:[]}]:manual;
 }
 function pixels(frame?:CameraDecodedSize):string|undefined{return frame&&Number.isInteger(frame.width)&&Number.isInteger(frame.height)&&frame.width>0&&frame.height>0?`${frame.width}×${frame.height}`:undefined;}
 /** Use model tiers; stable dimensions are only used internally to identify aliases. */
@@ -33,7 +33,7 @@ export function cameraQualityOptions(qualities:Qualities=[],sizes:CameraQualityS
   return tiers(qualities,sizes).map(q=>({mode:q.mode,label:q.label,id:q.profile.id,aliases:q.aliases,available:true}));
 }
 export function cameraQualityButtonLabel(qualities:Qualities=[],id:string,sizes:CameraQualitySizes={}):string{
-  return id==='auto'?'自动':tiers(qualities,sizes).find(q=>q.profile.id===id||q.aliases.includes(id))?.label??'画质';
+  return id==='auto'?'Auto':tiers(qualities,sizes).find(q=>q.profile.id===id||q.aliases.includes(id))?.label??'Quality';
 }
 
 const profiles = new Set(['auto', 'sd', 'hd', 'uhd']);

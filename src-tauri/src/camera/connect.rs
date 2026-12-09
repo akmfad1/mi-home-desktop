@@ -98,7 +98,7 @@ fn race_candidates<T: Send>(
     connect: impl Fn(Route, &AtomicBool) -> Result<T> + Sync,
 ) -> Result<(T, Route)> {
     if routes.is_empty() {
-        return Err(err("videoTransportUnavailable", "没有可用的视频连接路径。"));
+        return Err(err("videoTransportUnavailable", "No video connection route is available."));
     }
     let cancels = routes
         .iter()
@@ -132,7 +132,7 @@ fn race_candidates<T: Send>(
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => break Err(last.take().map(transport_failure).unwrap_or_else(|| {
-                    at_stage(err("videoTransportUnavailable", "视频连接路径未返回结果。"), CameraStage::Transport)
+                    at_stage(err("videoTransportUnavailable", "The video connection route returned no result."), CameraStage::Transport)
                 })),
             }
         };

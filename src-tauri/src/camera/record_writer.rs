@@ -67,7 +67,7 @@ impl Writer {
                 // An abandoned writer must not publish an unfinished file.
                 Err(AppError::stale())
             })
-            .map_err(|_| err("mediaSaveFailed", "无法启动录像写入线程。"))?;
+            .map_err(|_| err("mediaSaveFailed", "Cannot start the recording writer thread."))?;
         Ok(Self {
             sender: Some(sender),
             errors,
@@ -102,7 +102,7 @@ impl Writer {
             return Err(match error {
                 mpsc::TrySendError::Full(_) => backpressure(),
                 mpsc::TrySendError::Disconnected(_) => {
-                    err("mediaSaveFailed", "录像写入线程意外结束。")
+                    err("mediaSaveFailed", "The recording writer thread stopped unexpectedly.")
                 }
             });
         }
@@ -119,13 +119,13 @@ impl Writer {
             .take()
             .ok_or_else(AppError::stale)?
             .join()
-            .map_err(|_| err("mediaSaveFailed", "录像写入线程意外结束。"))?
+            .map_err(|_| err("mediaSaveFailed", "The recording writer thread stopped unexpectedly."))?
     }
 }
 fn backpressure() -> AppError {
     err(
         "recordingBackpressure",
-        "磁盘暂时无法跟上录像写入，已结束并保存收到的完整片段。",
+        "The disk could not keep up; recording stopped and the complete part was saved.",
     )
 }
 impl Drop for Writer {

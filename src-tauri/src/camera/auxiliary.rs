@@ -204,17 +204,17 @@ fn control(panel: &DevicePanel, kind: Kind, read_only: bool, online: bool) -> Co
         online && !read_only && property.is_some_and(|p| p.access.iter().any(|a| a == "write"));
     let reason = if binding.is_none() {
         Some(match kind {
-            Kind::Alarm => "此型号未提供可核实的即时警报控制。",
-            Kind::Light => "此型号未提供可核实的补光灯控制。",
+            Kind::Alarm => "This model has no verified alarm control.",
+            Kind::Light => "This model has no verified fill light control.",
         })
     } else if !online {
-        Some("摄像机离线。")
+        Some("The camera is offline.")
     } else if read_only {
-        Some("此共享设备只有读取权限。")
+        Some("This shared device is read-only.")
     } else if !writable {
-        Some("此功能仅支持读取。")
+        Some("This feature is read-only.")
     } else if active.is_none() {
-        Some("尚未读到设备的实际状态。")
+        Some("The device's actual state has not been read yet.")
     } else {
         None
     };
@@ -274,19 +274,19 @@ pub fn prepare(
     if read_only {
         return Err(AppError::new(
             "permissionDenied",
-            "此共享设备只有读取权限。",
+            "This shared device is read-only.",
             false,
         ));
     }
     if !online {
-        return Err(AppError::new("offline", "摄像机离线。", true));
+        return Err(AppError::new("offline", "The camera is offline.", true));
     }
     let b = binding(panel, kind)
-        .ok_or_else(|| AppError::new("unsupported", "此型号没有已核实的此项控制。", false))?;
+        .ok_or_else(|| AppError::new("unsupported", "This model has no verified control for this.", false))?;
     if !b.property.access.iter().any(|a| a == "write") {
         return Err(AppError::new(
             "permissionDenied",
-            "此功能仅支持读取。",
+            "This feature is read-only.",
             false,
         ));
     }

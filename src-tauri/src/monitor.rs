@@ -266,7 +266,7 @@ impl Group {
                     if closing.iter().any(|done| !done.load(Ordering::Acquire)) {
                         return Err(AppError::new(
                             "videoStopping",
-                            "视频连接尚未完成关闭。",
+                            "The video connection is still closing.",
                             true,
                         ));
                     }
@@ -298,7 +298,7 @@ impl Group {
                     )
                     .await?;
                     if power.awake == Some(false) {
-                        return Err(AppError::new("cameraOff", "摄像机休眠中", false));
+                        return Err(AppError::new("cameraOff", "Camera is sleeping", false));
                     }
                 }
                 let host = if shared {
@@ -497,16 +497,16 @@ impl Registry {
         self.create_members(cloud, devices.into_iter().map(|device|(home.clone(),device)).collect(), generation, false, preferred)
     }
     pub fn create_members(&self, cloud:Arc<Cloud>, members:Vec<(Home,Device)>, generation:u64, aggregate:bool, preferred:&crate::preferences::CameraQualities)->Result<String> {
-        let home=members.first().map(|(home,_)|home.clone()).ok_or_else(||AppError::invalid("请至少选择一台摄像头。"))?;
+        let home=members.first().map(|(home,_)|home.clone()).ok_or_else(||AppError::invalid("Choose at least one camera."))?;
         if members.iter().any(|(_,d)| !eligible(d)) {
-            return Err(AppError::invalid("请至少选择一台普通摄像头。"));
+            return Err(AppError::invalid("Choose at least one regular camera."));
         }
         let mut entries = BTreeMap::new();
         let has_shared_members = members.iter().any(|(_, device)| device.is_individually_shared());
         let hosts=members.iter().map(|(home,_)|(home.id.clone(),OnceCell::new())).collect();
         for (source,device) in members {
             if entries.contains_key(&device.did) {
-                return Err(AppError::invalid("摄像头重复。"));
+                return Err(AppError::invalid("Duplicate camera."));
             }
             let lowest_quality = camera::media_control::quality_value_for(&device.model, device.firmware_version.as_deref(), "sd")?;
             let preferred_quality = preferred.get(&(source.id.clone(), device.did.clone(), device.model.clone()))
@@ -667,7 +667,7 @@ impl Registry {
                     } else if event.state == "stopped" {
                         e.state = "error".into();
                         e.error.get_or_insert_with(|| {
-                            AppError::new("videoDisconnected", "连接已断开", true)
+                            AppError::new("videoDisconnected", "Disconnected", true)
                         });
                     } else if event.state == "authenticated" {
                         e.state = "waiting-frame".into();
@@ -739,7 +739,7 @@ impl Registry {
                 e.session = None;
                 e.permit = None;
                 e.state = "closed".into();
-                e.error = Some(AppError::new("cameraOff", "摄像机休眠中", false));
+                e.error = Some(AppError::new("cameraOff", "Camera is sleeping", false));
                 return Ok(());
             }
         }
@@ -971,7 +971,7 @@ mod tests {
         failed.data = None;
         failed.error = Some(AppError::new(
             "recordingLimit",
-            "录像已达到时长限制。",
+            "The recording reached its time limit.",
             false,
         ));
         tx[0].try_send(failed).unwrap();

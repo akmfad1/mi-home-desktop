@@ -24,7 +24,7 @@ impl Kind {
             || !path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case(self.extension()))
             || !path.parent().is_some_and(Path::is_dir)
         {
-            return Err(err("mediaSavePath", "请选择有效的保存位置和对应文件类型。"));
+            return Err(err("mediaSavePath", "Choose a valid save location and file type."));
         }
         Ok(())
     }
@@ -95,7 +95,7 @@ impl Exports {
         bytes: &[u8],
     ) -> Result<SavedMedia> {
         if bytes.len() < 16 || bytes.len() > 48 * 1024 * 1024 || &bytes[4..8] != b"ftyp" {
-            return Err(err("invalidVideo", "云录像格式无效。"));
+            return Err(err("invalidVideo", "Invalid cloud recording format."));
         }
         self.cloud_recording_stream(home, generation, did, destination, |write| write(bytes))
     }
@@ -116,10 +116,10 @@ impl Exports {
             .map_err(|_| {
                 err(
                     "mediaSaveFailed",
-                    "无法保存录像，请检查文件权限和磁盘空间。",
+                    "Cannot save the recording. Check file permissions and disk space.",
                 )
             })?;
-        let failed = || err("mediaSaveFailed", "录像保存失败，请重试。");
+        let failed = || err("mediaSaveFailed", "Saving the recording failed. Please try again.");
         let result = remux(&mut |bytes| file.write_all(bytes).map_err(|_| failed()))
             .and_then(|_| file.sync_all().map_err(|_| failed()));
         drop(file);
@@ -129,7 +129,7 @@ impl Exports {
         }
         if std::fs::rename(&path, destination).is_err() {
             let _ = std::fs::remove_file(path);
-            return Err(err("mediaSaveFailed", "录像保存失败，请重试。"));
+            return Err(err("mediaSaveFailed", "Saving the recording failed. Please try again."));
         }
         self.register(
             home,
@@ -180,7 +180,7 @@ impl Exports {
         bytes: &[u8],
     ) -> Result<SavedMedia> {
         if !valid_png(bytes) {
-            return Err(err("invalidImage", "截图数据无效。"));
+            return Err(err("invalidImage", "Invalid snapshot data."));
         }
         Kind::Screenshot.validate(destination)?;
         let path = staging_path(destination);
@@ -191,7 +191,7 @@ impl Exports {
             .map_err(|_| {
                 err(
                     "mediaSaveFailed",
-                    "无法保存截图，请检查图片目录权限和磁盘空间。",
+                    "Cannot save the snapshot. Check Pictures folder permissions and disk space.",
                 )
             })?;
         let result = file.write_all(bytes).and_then(|_| file.sync_all());
@@ -200,7 +200,7 @@ impl Exports {
             let _ = std::fs::remove_file(&path);
             return Err(err(
                 "mediaSaveFailed",
-                "截图保存失败，请检查磁盘空间和文件权限。",
+                "Saving the snapshot failed. Check disk space and file permissions.",
             ));
         }
         self.register(

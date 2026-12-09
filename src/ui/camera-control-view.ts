@@ -15,7 +15,7 @@ const cameraGlyphs:Partial<Record<IconName,string>>={power:'power',microphone:'m
 export function cameraConnectDots():HTMLElement {
  const dots=element('span','camera-connect-dots',element('i'),element('i'),element('i'));
  dots.setAttribute('role','status');
- dots.setAttribute('aria-label','等待画面…');
+ dots.setAttribute('aria-label','Waiting for video…');
  return dots;
 }
 export function cameraIcon(glyph:IconName):SVGSVGElement {
@@ -55,8 +55,8 @@ export function renderCameraQualityDialog(host:HTMLElement,qualities:CameraFeatu
  const focused=focusedCameraQuality(host),options=cameraQualityOptions(qualities,sizes);
  const group=element('div','camera-quality-options',...qualityButtons(options,selected,select,true));
  group.setAttribute('role','radiogroup');
- const dialog=element('div','camera-quality-dialog',element('h3','','视频画质选择'),group);
- dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label','视频画质选择');
+ const dialog=element('div','camera-quality-dialog',element('h3','','Video quality'),group);
+ dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label','Video quality');
  host.replaceChildren(dialog);
  restoreCameraQualityFocus(host,options,focused);
 }
@@ -121,7 +121,7 @@ export function sizeMonitorGrid(wall:HTMLElement,grid:HTMLElement,preset:Monitor
 export function paintMonitorRecord(control:HTMLButtonElement,recording:boolean,disabled:boolean):void {
  if(control.disabled!==disabled)control.disabled=disabled;
  if(control.dataset.recording===String(recording))return;
- const label=recording?'结束录像':'开始录像';
+ const label=recording?'Stop recording':'Start recording';
  control.replaceChildren(cameraOutlineIcon(recording?'stop':'record'));
  control.dataset.recording=String(recording);
  control.setAttribute('aria-label',label);control.setAttribute('aria-description',label);
@@ -131,10 +131,10 @@ export function paintMonitorRecord(control:HTMLButtonElement,recording:boolean,d
 export function monitorSplitMenu(current:MonitorPreset,max:MonitorPreset,blocked:(preset:MonitorPreset)=>boolean,
  choose:(preset:MonitorPreset)=>void,dismiss:()=>void):HTMLElement {
  const presets=monitorPresets.filter(value=>value<=max);
- const menu=dropdownMenu({label:'分屏',className:'monitor-split-menu',selection:true,
-  items:presets.map(value=>({value:String(value),label:`${value} 路`,selected:value===current,disabled:blocked(value)})),
+ const menu=dropdownMenu({label:'Layout',className:'monitor-split-menu',selection:true,
+  items:presets.map(value=>({value:String(value),label:`${value} views`,selected:value===current,disabled:blocked(value)})),
   choose:value=>{const preset=presets.find(p=>String(p)===value);if(preset!==undefined)choose(preset);},dismiss});
- const heading=element('div','monitor-split-heading','分屏');
+ const heading=element('div','monitor-split-heading','Layout');
  heading.setAttribute('aria-hidden','true');menu.prepend(heading);
  menu.addEventListener('focusin',event=>(event.target as HTMLElement).scrollIntoView({block:'nearest'}));
  return menu;
@@ -148,7 +148,7 @@ export function monitorHomePicker(){
  const label=element('span','monitor-home-label');
  const trigger=button('','desktop-monitor-action monitor-home-trigger',()=>{
   if(dismiss(true)||trigger.disabled||!options.length)return;
-  popup=dropdownMenu({label:'切换家庭',className:'monitor-split-menu monitor-home-menu',selection:true,
+  popup=dropdownMenu({label:'Switch home',className:'monitor-split-menu monitor-home-menu',selection:true,
    items:options,choose:id=>{
     dismiss(true);
     if(!trigger.disabled&&!options.some(option=>option.value===id&&option.selected))choose(id||null);
@@ -160,7 +160,7 @@ export function monitorHomePicker(){
   (popup.querySelector<HTMLButtonElement>('[aria-checked=true]')??popup.querySelector('button'))?.focus({preventScroll:true});
  });
  trigger.append(label,icon('chevron'));
- trigger.setAttribute('aria-label','切换家庭');
+ trigger.setAttribute('aria-label','Switch home');
  trigger.setAttribute('aria-haspopup','menu');
  trigger.setAttribute('aria-expanded','false');
  const root=element('div','monitor-home-picker',trigger);
@@ -180,23 +180,23 @@ export function monitorHomePicker(){
  },update(homes:readonly MonitorHome[],current:string|null,allowAll:boolean,select:(homeId:string|null)=>void){
   choose=select;
   const choices=homes.map(home=>({value:home.id,label:homeChoiceLabel(home),selected:home.id===current}));
-  if(allowAll)choices.unshift({value:'',label:'全部家庭',selected:current===null});
+  if(allowAll)choices.unshift({value:'',label:'All homes',selected:current===null});
   if(choices.length===options.length&&choices.every((option,i)=>
    option.value===options[i].value&&option.label===options[i].label&&option.selected===options[i].selected))return;
   dismiss(!!popup?.contains(document.activeElement));
   options=choices;
   root.hidden=!options.length;
-  label.textContent=options.find(option=>option.selected)?.label??'切换家庭';
+  label.textContent=options.find(option=>option.selected)?.label??'Switch home';
  }};
 }
 
 export function monitorPager(move:(delta:number)=>void) {
- const previous=button('上一页','monitor-page-button',()=>move(-1));
- const next=button('下一页','monitor-page-button',()=>move(1));
+ const previous=button('Previous page','monitor-page-button',()=>move(-1));
+ const next=button('Next page','monitor-page-button',()=>move(1));
  const label=element('span','monitor-page-number');
  label.setAttribute('aria-live','polite');
  const root=element('nav','monitor-pagination',previous,label,next);
- root.setAttribute('aria-label','监控分页');root.hidden=true;
+ root.setAttribute('aria-label','Monitor pages');root.hidden=true;
  return {root,previous,next,update(page:number,count:number,busy=false,fullscreen=false) {
   const hidden=count<2||fullscreen;
   if(root.hidden!==hidden)root.hidden=hidden;
@@ -223,7 +223,7 @@ export function layoutCameraLenses(deck:HTMLElement,primary:HTMLElement,secondar
 
 export function cameraReplaySeek(onChange:(seconds:number)=>void):HTMLInputElement {
  const slider=element('input');
- slider.type='range';slider.min='0';slider.step='1';slider.value='0';slider.setAttribute('aria-label','录像播放位置');
+ slider.type='range';slider.min='0';slider.step='1';slider.value='0';slider.setAttribute('aria-label','Recording position');
  slider.addEventListener('change',()=>onChange(Number(slider.value)));
  return slider;
 }
@@ -232,9 +232,9 @@ export function cameraReplayTimeline(seek:HTMLInputElement,...actions:HTMLButton
 }
 export function paintReplayPause(control:HTMLButtonElement,paused:boolean):void {
  control.replaceChildren(officialIcon(paused?'camera:replay-play':'camera:replay-pause'));
- control.setAttribute('aria-label',paused?'继续播放':'暂停回看');control.setAttribute('aria-pressed',String(paused));
+ control.setAttribute('aria-label',paused?'Resume':'Pause playback');control.setAttribute('aria-pressed',String(paused));
 }
 export function paintReplayRate(control:HTMLButtonElement,rate:number):void {
  control.replaceChildren(element('span','camera-rate-label',`${rate}×`));
- control.setAttribute('aria-description',`回看速度：${rate}倍`);control.setAttribute('aria-label',`回看速度：${rate}倍`);
+ control.setAttribute('aria-description',`Playback speed: ${rate}x`);control.setAttribute('aria-label',`Playback speed: ${rate}x`);
 }

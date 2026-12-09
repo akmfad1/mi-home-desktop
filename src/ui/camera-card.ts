@@ -82,13 +82,13 @@ export class CameraCard {
  private name=element('span','device-room');
  private status=element('span','camera-card-status');
  private spinner=element('span','camera-card-spinner');
- private entry=control('进入设备',icon('chevron','original-right-chevron'),()=>{void this.navigate(false);},'camera-card-entry');
- private qualityButton=control('切换画质',icon('chevron','original-right-chevron'),()=>this.openQuality(),'camera-card-quality');
+ private entry=control('Open device',icon('chevron','original-right-chevron'),()=>{void this.navigate(false);},'camera-card-entry');
+ private qualityButton=control('Change quality',icon('chevron','original-right-chevron'),()=>this.openQuality(),'camera-card-quality');
  private qualityPanel=element('div','camera-quality-modal camera-quality-fullscreen');
- private play=control('播放实时画面',cameraOutlineIcon('play'),()=>{void this.start(true);},'camera-card-play');
- private pause=control('暂停播放',cameraOutlineIcon('pause'),()=>{void this.stop('paused');});
- private sound=control('开启声音',cameraSoundIcon(false),()=>{void this.toggleSound();});
- private fullscreen=control('全屏',cameraOutlineIcon('fullscreen'),()=>{void this.expand();});
+ private play=control('Play live view',cameraOutlineIcon('play'),()=>{void this.start(true);},'camera-card-play');
+ private pause=control('Pause',cameraOutlineIcon('pause'),()=>{void this.stop('paused');});
+ private sound=control('Turn sound on',cameraSoundIcon(false),()=>{void this.toggleSound();});
+ private fullscreen=control('Fullscreen',cameraOutlineIcon('fullscreen'),()=>{void this.expand();});
  private tools=element('div','camera-card-tools',this.sound,this.pause,this.fullscreen);
  private state:State='idle';
  private controller?:AbortController;
@@ -112,7 +112,7 @@ export class CameraCard {
  private lifetime=new AbortController();
 
  constructor(private options:{open:(fullscreen:boolean,prepare:()=>CameraCardHandoff|undefined)=>void|Promise<void>;detached?:boolean;regions?:()=>void;driver:CameraPreviewDriver;observeVisibility?:boolean;lens?:{id:number;label:string}}){
-  this.entry.prepend('进入');this.status.setAttribute('role','status');this.spinner.setAttribute('aria-hidden','true');
+  this.entry.prepend('Open');this.status.setAttribute('role','status');this.spinner.setAttribute('aria-hidden','true');
   this.root.append(this.surface,element('div','camera-card-shade'),element('header','camera-card-header',this.artwork,element('div','camera-card-names',this.room,this.name),this.qualityButton,this.entry),
    element('div','camera-card-center',this.play,this.spinner,this.status),this.tools,this.qualityPanel);
   this.qualityPanel.hidden=true;
@@ -159,9 +159,9 @@ export class CameraCard {
    const next=deviceArtwork(device,'camera-card-artwork',3,true);
    this.artwork.replaceWith(next);this.artwork=next;
   }
-  const location=room||device.roomName||'未分配',lens=this.options.lens;
+  const location=room||device.roomName||'Unassigned',lens=this.options.lens;
   this.room.textContent=lens?`${lens.label} · ${location}`:location;
-  this.name.textContent=device.name;this.root.setAttribute('aria-label',`${device.name}${lens?' '+lens.label:''}实时预览`);
+  this.name.textContent=device.name;this.root.setAttribute('aria-label',`${device.name}${lens?' '+lens.label:''} live preview`);
   this.online=device.online;
   if(!this.online&&(this.controller||this.state!=='idle')){
    const resume=this.state==='loading'||this.state==='playing'||this.resumeInForeground||this.resumeWhenOnline;
@@ -225,7 +225,7 @@ export class CameraCard {
      this.canListen=canListen;this.state='playing';this.status.textContent='';this.update();
     },
     waiting:issue=>{if(current()){
-     this.state='loading';this.status.textContent=issue?cameraViewMessage(issue,'此镜头暂时没有画面。'):'';
+     this.state='loading';this.status.textContent=issue?cameraViewMessage(issue,'This lens has no picture right now.'):'';
      this.closeQuality();this.update();
     }},
     ended:()=>{if(current())void this.stop('paused');},
@@ -274,7 +274,7 @@ export class CameraCard {
  private streamFailed(failure:AppError):void{
   if(isCameraInterruption(failure)&&this.streamRetry.schedule(()=>{void this.start();})){
    this.releasePreview();this.surface.replaceChildren();this.state='loading';this.status.textContent='';this.update();
-  }else void this.stop('idle',cameraViewMessage(failure,'摄像机视频连接失败。'));
+  }else void this.stop('idle',cameraViewMessage(failure,'Camera video connection failed.'));
  }
 
  private updateQuality():void{
@@ -285,7 +285,7 @@ export class CameraCard {
   const {id,profiles,sizes}=quality!;
   const label=cameraQualityButtonLabel(profiles,id,sizes);
   if(this.qualityButton.textContent!==label)this.qualityButton.textContent=label;
-  this.qualityButton.setAttribute('aria-label',`切换画质：${label}`);
+  this.qualityButton.setAttribute('aria-label',`Quality: ${label}`);
   if(!this.qualityPanel.hidden)renderCameraQualityDialog(this.qualityPanel,profiles,id,next=>{void this.changeQuality(next);},sizes);
  }
  private openQuality():void{
@@ -304,7 +304,7 @@ export class CameraCard {
   try{await session.setQuality(quality);}
   catch(error){
    if(this.session===session&&normalizeError(error).kind==='cameraQualityUncertain'){
-    this.streamFailed({kind:'videoDisconnected',message:'画质切换未确认。',retryable:true});
+    this.streamFailed({kind:'videoDisconnected',message:'The quality change was not confirmed.',retryable:true});
    }
   }finally{
    if(this.session===session){this.changingQuality=false;this.updateQuality();}
@@ -375,16 +375,16 @@ export class CameraCard {
   this.spinner.hidden=!loading;
   this.root.setAttribute('aria-busy',String(loading));
   this.root.inert=this.suspended;
-  if(this.state==='idle')this.status.textContent=this.online?'':'设备离线';
+  if(this.state==='idle')this.status.textContent=this.online?'':'Device offline';
   this.status.hidden=!this.status.textContent;
   this.tools.hidden=!playing;
   this.sound.disabled=!this.canListen||!this.session||this.changingSound;
-  this.sound.setAttribute('aria-label',this.audible?'静音':'开启声音');
+  this.sound.setAttribute('aria-label',this.audible?'Mute':'Turn sound on');
   this.sound.setAttribute('aria-pressed',String(this.audible));
   if(this.sound.dataset.audible!==String(this.audible)){
    this.sound.replaceChildren(cameraSoundIcon(this.audible));this.sound.dataset.audible=String(this.audible);
   }
-  this.fullscreen.setAttribute('aria-label',document.fullscreenElement===this.root?'退出全屏':'全屏');
+  this.fullscreen.setAttribute('aria-label',document.fullscreenElement===this.root?'Exit fullscreen':'Fullscreen');
   this.updateQuality();
   if(focused instanceof HTMLElement&&focused.matches(':focus-visible')&&this.root.contains(focused)&&focused.closest('[hidden]')){
    (playing?this.pause:loading?this.entry:this.play).focus({preventScroll:true});

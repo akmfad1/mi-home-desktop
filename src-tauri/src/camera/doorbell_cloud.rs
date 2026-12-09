@@ -55,7 +55,7 @@ pub(crate) struct Records {
 
 pub fn validate_device(device: &Device) -> Result<()> {
     if super::profiles::doorbell(&device.model).is_none() || device.split_route.is_some() {
-        return Err(AppError::invalid("此型号没有已核实的门铃云录像绑定。"));
+        return Err(AppError::invalid("This model has no verified doorbell cloud recording binding."));
     }
     Ok(())
 }
@@ -76,18 +76,18 @@ pub fn retention_days(model: &str, value: &Value) -> Option<u16> {
 fn label(event_type: &str) -> &'static str {
     let types: Vec<_> = event_type.split(':').collect();
     for (code, label) in [
-        ("Demolition", "设备被拆动"),
-        ("Bell", "有人按门铃"),
-        ("Stay", "有人逗留"),
-        ("Pass", "有人经过"),
-        ("BellVideo", "视频留言"),
-        ("Face", "识别到人脸"),
+        ("Demolition", "Device tampered"),
+        ("Bell", "Doorbell pressed"),
+        ("Stay", "Person lingering"),
+        ("Pass", "Person passing"),
+        ("BellVideo", "Video message"),
+        ("Face", "Face recognized"),
     ] {
         if types.contains(&code) {
             return label;
         }
     }
-    "门铃事件"
+    "Doorbell event"
 }
 
 fn store_id(value: &Value) -> Option<String> {
@@ -177,7 +177,7 @@ pub(crate) async fn read_records(cloud: &Cloud, device: &Device, date: &str) -> 
     let now = crate::models::epoch_secs();
     let available_from = retention.map(|days| now.saturating_sub(u64::from(days) * 86400));
     if available_from.is_some_and(|from| end < from) {
-        return Err(AppError::invalid("此日期已超出门铃当前云存储的保留范围。"));
+        return Err(AppError::invalid("This date is outside the doorbell's current cloud storage period."));
     }
     let account_key = hmac::Key::new(hmac::HMAC_SHA256, cloud.credentials.security.as_bytes());
     let seed = hmac::sign(&account_key, cloud.credentials.user_id.as_bytes());
@@ -264,7 +264,7 @@ mod tests {
         assert!(!more);
         assert_eq!(records.len(), 2);
         assert_ne!(records[0].event.id, records[1].event.id);
-        assert_eq!(records[0].event.kind, "有人按门铃");
+        assert_eq!(records[0].event.kind, "Doorbell pressed");
         assert!(records[0].event.playback_available);
         assert!(records[0].event.thumbnail_available);
         assert_eq!(records[0].file.as_deref(), Some("private-video"));
@@ -352,7 +352,7 @@ mod tests {
                 assert!(rows[0].event.thumbnail_available && !rows[0].event.playback_available);
                 assert!(rows[1].event.playback_available);
                 assert!(!rows[2].event.thumbnail_available && !rows[2].event.playback_available);
-                assert_eq!(rows[2].event.kind, "设备被拆动");
+                assert_eq!(rows[2].event.kind, "Device tampered");
                 d.split_route = Some(crate::models::SplitRoute {
                     parent_did: "parent".into(),
                     service_iid: 2,

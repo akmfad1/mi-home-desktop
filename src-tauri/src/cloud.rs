@@ -2039,7 +2039,7 @@ mod tests {
             classify_cloud_http_error(426, br#"{"code":0,"message":"SERVICETOKEN_EXPIRED"}"#);
         assert_eq!(error.kind, "authExpired");
         assert!(!error.retryable);
-        assert!(error.message.contains("重新扫码登录"));
+        assert!(error.message.contains("scan the QR code"));
     }
 
     #[test]

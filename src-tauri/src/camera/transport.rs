@@ -34,11 +34,11 @@ impl Channel {
             }
             if delta > 0 {
                 if self.early.len() >= 250 {
-                    return Err(err("videoPacketLoss", "视频分包缺失，已停止会话。"));
+                    return Err(err("videoPacketLoss", "Video fragments are missing; the session was stopped."));
                 }
                 if !self.early.contains_key(&sequence) {
                     if self.early_bytes + data.len() > 2 * 1024 * 1024 {
-                        return Err(err("videoPacketLoss", "视频乱序缓冲超过限制。"));
+                        return Err(err("videoPacketLoss", "The video reorder buffer exceeded its limit."));
                     }
                     self.early_bytes += data.len();
                     self.early.insert(sequence, data.to_vec());
@@ -67,7 +67,7 @@ impl Channel {
                 8 * 1024 * 1024
             }
         {
-            return Err(err("videoProtocol", "视频消息超过安全长度。"));
+            return Err(err("videoProtocol", "The video message exceeds the safe length."));
         }
         self.drain(output, channel)
     }
@@ -83,7 +83,7 @@ impl Channel {
         while self.bytes.len() >= 4 && output.is_empty() {
             let len = u32::from_be_bytes(self.bytes[..4].try_into().unwrap()) as usize;
             if len > limit {
-                return Err(err("videoProtocol", "视频消息长度无效。"));
+                return Err(err("videoProtocol", "Invalid video message length."));
             }
             if self.bytes.len() < len + 4 {
                 break;
@@ -162,7 +162,7 @@ impl Connection {
     }
     pub fn connect(host: Ipv4Addr, stop: &AtomicBool) -> Result<Self> {
         let udp = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))
-            .map_err(|_| err("videoNetwork", "无法创建视频连接。"))?;
+            .map_err(|_| err("videoNetwork", "Cannot create the video connection."))?;
         udp.set_read_timeout(Some(Duration::from_millis(200)))
             .map_err(|_| super::AppError::protocol())?;
         udp.set_broadcast(true)
@@ -180,12 +180,12 @@ impl Connection {
             if Instant::now() > deadline {
                 return Err(err(
                     "videoConnectTimeout",
-                    "摄像机局域网连接超时。请确认电脑与摄像机处于同一网络。",
+                    "The camera LAN connection timed out. Make sure the PC and camera are on the same network.",
                 ));
             }
             if sent.elapsed() >= Duration::from_secs(1) {
                 udp.send_to(&request, peer)
-                    .map_err(|_| err("videoNetwork", "视频握手发送失败。"))?;
+                    .map_err(|_| err("videoNetwork", "Sending the video handshake failed."))?;
                 if !punched {
                     let _ = udp.send_to(&request, (Ipv4Addr::BROADCAST, 32108));
                 }
@@ -209,12 +209,12 @@ impl Connection {
                 }
                 Ok(_) => {}
                 Err(error) if retryable(&error) => {}
-                Err(_) => return Err(err("videoNetwork", "视频握手读取失败。")),
+                Err(_) => return Err(err("videoNetwork", "Reading the video handshake failed.")),
             }
         };
         let socket = if tcp {
             let stream = TcpStream::connect_timeout(&peer, Duration::from_secs(3))
-                .map_err(|_| err("videoNetwork", "无法连接摄像机视频端口。"))?;
+                .map_err(|_| err("videoNetwork", "Cannot connect to the camera video port."))?;
             Self::tcp(stream, false)?
         } else {
             Socket::Udp(udp, peer)
@@ -226,12 +226,12 @@ impl Connection {
             Socket::Udp(socket, peer) => {
                 socket
                     .send_to(data, *peer)
-                    .map_err(|_| err("videoNetwork", "视频连接已中断。"))?;
+                    .map_err(|_| err("videoNetwork", "The video connection dropped."))?;
             }
             Socket::Tcp(socket, _, secure) => {
                 socket
                     .write_all(&super::relay_tcp::frame(data, *secure)?)
-                    .map_err(|_| err("videoNetwork", "视频连接已中断。"))?;
+                    .map_err(|_| err("videoNetwork", "The video connection dropped."))?;
             }
         }
         Ok(())
@@ -287,7 +287,7 @@ impl Connection {
                     }
                     Ok(_) => Ok(None),
                     Err(error) if retryable(&error) => Ok(None),
-                    Err(_) => Err(err("videoNetwork", "视频连接已中断。")),
+                    Err(_) => Err(err("videoNetwork", "The video connection dropped.")),
                 }
             }
             Socket::Tcp(socket, buffer, secure) => {
@@ -296,13 +296,13 @@ impl Connection {
                 }
                 let mut data = [0u8; 65535];
                 match socket.read(&mut data) {
-                    Ok(0) => return Err(err("videoNetwork", "摄像机已关闭视频连接。")),
+                    Ok(0) => return Err(err("videoNetwork", "The camera closed the video connection.")),
                     Ok(len) => {
                         self.received_bytes = self.received_bytes.saturating_add(len as u64);
                         buffer.extend_from_slice(&data[..len]);
                     }
                     Err(error) if retryable(&error) => return Ok(None),
-                    Err(_) => return Err(err("videoNetwork", "视频连接已中断。")),
+                    Err(_) => return Err(err("videoNetwork", "The video connection dropped.")),
                 }
                 super::relay_tcp::unframe(buffer, *secure)
             }
@@ -323,7 +323,7 @@ impl Connection {
             if time.elapsed() >= Duration::from_secs(1) {
                 if *count >= 5 {
                     if self.retry_fatal {
-                        return Err(err("videoCommandTimeout", "摄像机未确认视频请求。"));
+                        return Err(err("videoCommandTimeout", "The camera did not confirm the video request."));
                     }
                     self.retry = None;
                     return Ok(None);
