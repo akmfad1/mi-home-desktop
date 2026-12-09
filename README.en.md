@@ -1,8 +1,8 @@
-<h1 align="center">Mijia Desktop · Xiaomi Home desktop client for Windows</h1>
+<h1 align="center">Mi Home Desktop · Xiaomi Home desktop client for Windows</h1>
 
 <p align="center">Control smart home devices by room, pin desktop widgets and watch multiple Xiaomi cameras on one screen.</p>
 
-<p align="center"><a href="README.md" lang="zh-CN">简体中文</a> · <strong>English</strong></p>
+<p align="center"><a href="README.md" lang="fa">فارسی</a> · <strong>English</strong></p>
 
 <p align="center">
   <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/ALittlePandaMan/mijia-desktop?style=for-the-badge&amp;label=release&amp;color=2563eb"></a>
@@ -17,13 +17,23 @@
   <a href="https://github.com/ALittlePandaMan/mijia-desktop/issues">Issues</a>
 </p>
 
-Mijia Desktop (米家桌面版) is an independent, open-source client for Xiaomi Home, also known as Mi Home. Scan the sign-in QR code with the mobile app to access the homes and devices on your Xiaomi account. The built-in Model Context Protocol (MCP) server also connects compatible AI assistants to your smart home.
+Mi Home Desktop (米家桌面版) is an independent, open-source client for Xiaomi Home, also known as Mi Home. Scan the sign-in QR code with the mobile app to access the homes and devices on your Xiaomi account. The built-in Model Context Protocol (MCP) server also connects compatible AI assistants to your smart home.
 
-![Mijia Desktop home screen with a room selector and device control cards](docs/screenshots/home.webp)
+![Mi Home Desktop home screen with a room selector and device control cards](docs/screenshots/home.webp)
+
+## About this branch
+
+This repository ([akmfad1/mi-home-desktop](https://github.com/akmfad1/mi-home-desktop)) is a personal fork of [mijia-desktop](https://github.com/ALittlePandaMan/mijia-desktop). The `cloud-punch-route` branch adds the following to the upstream code:
+
+- **TCP 443 camera route.** When a camera is not reachable on the local network and the rendezvous servers do not answer on UDP 32100, the app falls back to TCP 443, as the Mi Home app does, and streams live video through a TCP relay. On the live-view path this route is tried after the UDP relay and before UDP hole punching. The implementation is in [`src-tauri/src/camera/relay_tcp.rs`](src-tauri/src/camera/relay_tcp.rs) and has been tested with a real camera.
+- **Reworked UDP punch route** that handshakes with every rendezvous server the Xiaomi cloud provides for the camera.
+- **English interface.** The UI, tray menu, settings, camera section and general error messages are translated to English, and the app and installer are named "Mi Home Desktop". Device-specific pages are still in Chinese.
+
+The download links point to upstream release builds, which do not include these changes. To use them, [run the app from source](#run-from-source).
 
 ## Download and get started
 
-Mijia Desktop supports **Windows 10 and 11 (x64)** and requires Microsoft Edge WebView2 Runtime. Get the installer or portable ZIP from GitHub. [Download for Windows](https://github.com/ALittlePandaMan/mijia-desktop/releases/latest)
+Mi Home Desktop supports **Windows 10 and 11 (x64)** and requires Microsoft Edge WebView2 Runtime. Get the installer or portable ZIP from GitHub. [Download for Windows](https://github.com/ALittlePandaMan/mijia-desktop/releases/latest)
 
 - **Installer (`.exe`).** Run setup and confirm the administrator prompt once. On systems with .NET Framework 4.7.2 or newer, setup registers the read-only telemetry service and fetches the PawnIO driver when needed. The app still installs on systems with an older framework and uses Windows user-mode APIs or AIDA64 shared memory when enabled. Setup can install WebView2 when needed.
 - **Portable (`.zip`).** Extract the entire archive and run `mijia-desktop.exe`. The app can use an installed telemetry service, or fall back to Windows user-mode APIs and AIDA64 shared memory when enabled.
@@ -40,18 +50,18 @@ After launching the app, scan the QR code with the Xiaomi Home mobile app, confi
 
 ### Multi-camera view
 
-![Mijia Desktop monitor mode displaying four cameras in a two-by-two grid](docs/screenshots/monitor.webp)
+![Mi Home Desktop monitor mode displaying four cameras in a two-by-two grid](docs/screenshots/monitor.webp)
 
 The screenshots use simulated devices and synthetic camera footage.
 
 ## Plugins
 
-1. Open **Settings → Plugins → Store** (**设置 → 插件 → 商店**), then search for a plugin and install it. To install from a GitHub repository or release link, paste it into the search box and click **View plugin** (**查看插件**). To install a release ZIP, click **Local upload** (**本地上传**) and select `mijia-plugin.zip`.
-2. For a version outside the store catalog, review the requested permissions and enter the repository name or plugin ID shown. Enable the plugin under **Installed** (**已安装**). Click the gear button to configure it or manage versions.
+1. Open **Settings → Plugins → Store**, then search for a plugin and install it. To install from a GitHub repository or release link, paste it into the search box and click **View plugin**. To install a release ZIP, click **Upload local file** and select `mijia-plugin.zip`.
+2. For a version outside the store catalog, review the requested permissions and enter the repository name or plugin ID shown. Enable the plugin under **Installed**. Click the gear button to configure it or manage versions.
 
 Starting with v0.1.5, the client uses API v2 plugins. If an installed plugin reports that it uses the older API, uninstall it and install its API v2 version from the store or a local ZIP.
 
-For example, search for **MCHOSE HUB** to manage compatible MCHOSE mice and keyboards over wired USB or a 2.4 GHz receiver. Mijia Desktop introduced plugin API v2 in v0.1.4. The current source uses API v2. MCHOSE HUB v0.1.1 uses API v2. The store offers v0.1.0 to older clients. [MCHOSE HUB v0.1.1](https://github.com/ALittlePandaMan/mijia-desktop-plugin-MCHOSE-HUB/releases/tag/v0.1.1) · [Plugin registry](https://github.com/ALittlePandaMan/mijia-desktop-plugin-registry)
+For example, search for **MCHOSE HUB** to manage compatible MCHOSE mice and keyboards over wired USB or a 2.4 GHz receiver. MCHOSE HUB v0.1.1 uses API v2. The store offers v0.1.0 to older clients. [MCHOSE HUB v0.1.1](https://github.com/ALittlePandaMan/mijia-desktop-plugin-MCHOSE-HUB/releases/tag/v0.1.1) · [Plugin registry](https://github.com/ALittlePandaMan/mijia-desktop-plugin-registry)
 
 Use the SDK and examples to build, package, and publish a plugin independently. Once the registry lists it, users can find it by name in the store. [Plugin development (Chinese)](docs/PLUGIN_DEVELOPMENT.md) · [Publishing and store listings (Chinese)](docs/PLUGIN_PUBLISHING.md)
 
@@ -59,11 +69,11 @@ Use the SDK and examples to build, package, and publish a plugin independently. 
 
 [![Build status](https://github.com/ALittlePandaMan/mijia-desktop/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ALittlePandaMan/mijia-desktop/actions/workflows/ci.yml)
 
-The client is built with Tauri 2, Rust and TypeScript. Install Git, Node.js, Rust and the [Tauri system prerequisites](https://v2.tauri.app/start/prerequisites/), then run the following commands.
+The client is built with Tauri 2, Rust and TypeScript. Install Git, Node.js, Rust and the [Tauri system prerequisites](https://v2.tauri.app/start/prerequisites/), then run the following commands. The default branch of this repository is `cloud-punch-route`.
 
 ```bash
-git clone https://github.com/ALittlePandaMan/mijia-desktop.git
-cd mijia-desktop
+git clone https://github.com/akmfad1/mi-home-desktop.git
+cd mi-home-desktop
 npm ci
 npm run tauri -- dev
 ```
@@ -72,6 +82,6 @@ To build the Windows installer, use .NET SDK 10.0.404 and run `pwsh -File script
 
 ## Feedback and license
 
-Read the [changelog](CHANGELOG.md) or report an issue with the app version, Windows version and steps to reproduce. Remove personal information before posting. [GitHub Issues](https://github.com/ALittlePandaMan/mijia-desktop/issues)
+Read the [changelog](CHANGELOG.md) or report an issue with the app version, Windows version and steps to reproduce. Remove personal information before posting. [GitHub Issues](https://github.com/ALittlePandaMan/mijia-desktop/issues) Issues that only concern this branch's changes do not belong upstream.
 
-Mijia Desktop is a third-party project unaffiliated with Xiaomi. The original code is distributed under the [MIT license](LICENSE). Assets, fonts and dependencies retain their respective licenses. [Third-party notices](docs/THIRD_PARTY_NOTICES.md)
+Mi Home Desktop is a third-party project unaffiliated with Xiaomi. The original code is distributed under the [MIT license](LICENSE). Assets, fonts and dependencies retain their respective licenses. [Third-party notices](docs/THIRD_PARTY_NOTICES.md)

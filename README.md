@@ -1,79 +1,87 @@
-<h1 align="center">米家桌面版 · Mijia Desktop for Windows</h1>
+<h1 align="center">Mi Home Desktop · کلاینت دسکتاپ Xiaomi Home برای ویندوز</h1>
 
-<p align="center">在 Windows 上按房间控制智能家居设备、固定桌面小组件，或同屏查看多路米家摄像头。</p>
+<p align="center">دستگاه‌های خانهٔ هوشمند را اتاق به اتاق کنترل کنید، کارت دستگاه‌ها را روی دسکتاپ بچسبانید و چند دوربین Xiaomi را هم‌زمان در یک صفحه ببینید.</p>
 
-<p align="center"><strong>简体中文</strong> · <a href="README.en.md" lang="en">English</a></p>
+<p align="center"><strong>فارسی</strong> · <a href="README.en.md" lang="en">English</a></p>
 
 <p align="center">
-  <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/ALittlePandaMan/mijia-desktop?style=for-the-badge&amp;label=release&amp;color=2563eb"></a>
-  <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases"><img alt="累计下载量" src="https://img.shields.io/github/downloads/ALittlePandaMan/mijia-desktop/total?style=for-the-badge&amp;label=downloads&amp;color=0e7490"></a>
+  <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases/latest"><img alt="آخرین نسخه" src="https://img.shields.io/github/v/release/ALittlePandaMan/mijia-desktop?style=for-the-badge&amp;label=release&amp;color=2563eb"></a>
+  <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases"><img alt="شمار دانلودها" src="https://img.shields.io/github/downloads/ALittlePandaMan/mijia-desktop/total?style=for-the-badge&amp;label=downloads&amp;color=0e7490"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases/latest"><strong>下载 Windows 版</strong></a> ·
-  <a href="https://mijia.panda626.site/">官网</a> ·
-  <a href="https://mijia.panda626.site/demo/">在线演示</a> ·
-  <a href="docs/MCP.md">MCP 指南</a> ·
-  <a href="https://github.com/ALittlePandaMan/mijia-desktop/issues">反馈</a>
+  <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases/latest"><strong>دانلود نسخهٔ ویندوز</strong></a> ·
+  <a href="https://mijia.panda626.site/">وب‌سایت</a> ·
+  <a href="https://mijia.panda626.site/demo/">نمایش آنلاین</a> ·
+  <a href="docs/MCP.md">راهنمای MCP</a> ·
+  <a href="https://github.com/ALittlePandaMan/mijia-desktop/issues">گزارش مشکل</a>
 </p>
 
-米家 Desktop 是为 Xiaomi Home（Mi Home）用户开发的第三方开源米家客户端。用手机米家 App 扫码，就能在电脑上管理同一账号的家庭和设备，也可以通过内置的 MCP 服务连接 AI 助手。
+Mi Home Desktop (米家桌面版) یک کلاینت مستقل و متن‌باز برای Xiaomi Home (Mi Home) است. کد QR ورود را با اپ موبایل Mi Home اسکن کنید تا خانه‌ها و دستگاه‌های همان حساب Xiaomi روی رایانه در دسترس باشند. سرور داخلی Model Context Protocol (MCP) هم دستیارهای هوش مصنوعی سازگار را به خانهٔ هوشمند شما وصل می‌کند.
 
-![米家 Desktop 首页，上方切换家庭与房间，下方查看和控制设备卡片](docs/screenshots/home.webp)
+![صفحهٔ اصلی Mi Home Desktop؛ بالا انتخاب خانه و اتاق، پایین کارت‌های کنترل دستگاه‌ها](docs/screenshots/home.webp)
 
-## 下载与使用
+## دربارهٔ این شاخه
 
-正式版支持 **Windows 10 和 11（x64）**，需要 Microsoft Edge WebView2 Runtime。请从 GitHub 下载对应的安装包。 [下载 Windows 版](https://github.com/ALittlePandaMan/mijia-desktop/releases/latest)
+این مخزن ([akmfad1/mi-home-desktop](https://github.com/akmfad1/mi-home-desktop)) یک fork شخصی از [mijia-desktop](https://github.com/ALittlePandaMan/mijia-desktop) است و شاخهٔ `cloud-punch-route` این تغییرها را نسبت به نسخهٔ اصلی دارد:
 
-- **安装版**（`.exe`）运行安装程序，确认一次管理员授权。系统具备 .NET Framework 4.7.2 或更高版本时，安装程序注册只读遥测服务，并按需获取 PawnIO 驱动。系统运行时不足时，应用仍可安装，遥测使用 Windows 用户态接口或已开启的 AIDA64 共享内存。缺少 WebView2 时，安装程序会引导安装。
-- **便携版**（`.zip`）完整解压后运行 `mijia-desktop.exe`。可复用已安装的遥测服务，否则使用 Windows 用户态接口及已开启的 AIDA64 共享内存。
+- **مسیر اتصال TCP 443 به دوربین.** وقتی دوربین در شبکهٔ محلی در دسترس نیست و سرورهای rendezvous روی UDP 32100 پاسخی نمی‌دهند، برنامه مثل اپ Mi Home از راه TCP 443 به سرور relay وصل می‌شود و تصویر زنده را از همان‌جا می‌گیرد. در نمایش زنده، این مسیر پس از relay روی UDP و پیش از UDP punch امتحان می‌شود. پیاده‌سازی در [`src-tauri/src/camera/relay_tcp.rs`](src-tauri/src/camera/relay_tcp.rs) است و روی یک دوربین واقعی آزموده شده است.
+- **مسیر UDP punch بازنویسی شده** تا با همهٔ سرورهای rendezvous که ابر Xiaomi برای هر دوربین می‌دهد دست بدهد.
+- **رابط انگلیسی.** رابط کاربری، منوی سینی سیستم، تنظیمات، بخش دوربین و پیام‌های خطای عمومی به انگلیسی ترجمه شده‌اند و نام برنامه و نصب‌کننده «Mi Home Desktop» است. صفحه‌های اختصاصی دستگاه‌ها هنوز چینی‌اند.
 
-打开客户端后，用手机上的米家 App 扫码，确认登录并选择家庭。可用功能取决于设备型号、固件和账号权限。 [平台支持与数据说明](docs/PLATFORMS.md) · [应用内更新](docs/APP_UPDATES.md)
+بسته‌های پیوند «دانلود» از مخزن اصلی ساخته می‌شوند و این تغییرها را ندارند. برای داشتن آن‌ها برنامه را [از سورس اجرا کنید](#اجرا-از-سورس).
 
-[设备适配](docs/DEVICE_COVERAGE.md)
+## دانلود و شروع
 
-## 核心功能
+برنامه روی **ویندوز ۱۰ و ۱۱ (x64)** اجرا می‌شود و به Microsoft Edge WebView2 Runtime نیاز دارد. نصب‌کننده یا نسخهٔ ZIP قابل‌حمل را از GitHub بگیرید. [دانلود نسخهٔ ویندوز](https://github.com/ALittlePandaMan/mijia-desktop/releases/latest)
 
-- **设备管理**可按家庭和房间查看设备、读数和详情，也可直接通过卡片控制设备。可拖动卡片调整顺序。支持额外快捷项或读数的型号可设为大卡片。
-- **米家桌面小组件**可以把常用设备卡片固定在 Windows 桌面。每台显示器都能独立设置栅格、留白和布局。[桌面卡片指南](docs/DESKTOP_WIDGETS.md)
-- **米家监控**可全屏查看当前家庭或多个家庭的摄像头。支持的型号还可回看、对讲、截图和录像。[视频播放与兼容性](docs/VIDEO_PLAYBACK.md)
-- **米家 MCP 集成**通过 Model Context Protocol 让兼容的 AI 助手控制设备、查询读数或启动场景。设备匹配和操作由米家云端处理。[MCP 接入说明](docs/MCP.md)
-- **插件商店**可搜索、安装和管理独立插件。
+- **نصب‌کننده (`.exe`).** برنامهٔ نصب را اجرا کنید و یک بار دسترسی مدیر را تأیید کنید. اگر .NET Framework 4.7.2 یا جدیدتر نصب باشد، نصب‌کننده سرویس فقط‌خواندنی تله‌متری را ثبت می‌کند و در صورت نیاز درایور PawnIO را می‌گیرد. با نسخهٔ قدیمی‌تر هم برنامه نصب می‌شود و برای تله‌متری از رابط‌های حالت کاربر ویندوز یا حافظهٔ مشترک AIDA64 (اگر فعال باشد) استفاده می‌کند. اگر WebView2 نصب نباشد، نصب‌کننده آن را نصب می‌کند.
+- **قابل‌حمل (`.zip`).** کل بسته را از حالت فشرده خارج کنید و `mijia-desktop.exe` را اجرا کنید. برنامه از سرویس تله‌متری نصب‌شده استفاده می‌کند و اگر نباشد، به رابط‌های حالت کاربر ویندوز و حافظهٔ مشترک AIDA64 (اگر فعال باشد) برمی‌گردد.
 
-### 多路摄像机监控
+پس از باز کردن برنامه، کد QR را با اپ موبایل Mi Home اسکن کنید، ورود را تأیید کنید و خانه را انتخاب کنید. امکانات در دسترس به مدل دستگاه، فِرم‌ور و دسترسی‌های حساب بستگی دارد. [پشتیبانی سکوها و داده‌ها](docs/PLATFORMS.md) · [به‌روزرسانی درون برنامه](docs/APP_UPDATES.md) · [دستگاه‌های پشتیبانی‌شده](docs/DEVICE_COVERAGE.md)
 
-![米家 Desktop 监控模式，四路摄像机画面按两行两列排列](docs/screenshots/monitor.webp)
+## قابلیت‌ها
 
-截图使用模拟设备与合成监控画面。
+- **کنترل دستگاه‌ها.** خانه‌ها و اتاق‌ها را مرور کنید، خوانش‌ها و جزئیات را ببینید و دستگاه‌ها را مستقیم از کارتشان کنترل کنید. ترتیب کارت‌ها با کشیدن عوض می‌شود. مدل‌هایی که میان‌بر یا خوانش بیشتری دارند می‌توانند کارت بزرگ داشته باشند.
+- **ابزارک‌های دسکتاپ.** کارت دستگاه‌های پرکاربرد را روی دسکتاپ ویندوز بچسبانید. شبکه، فاصله و چیدمان برای هر نمایشگر جداگانه تنظیم می‌شود. [راهنمای ابزارک‌های دسکتاپ](docs/DESKTOP_WIDGETS.md)
+- **پایش چنددوربینی.** دوربین‌های یک یا چند خانه را با هم و تمام‌صفحه ببینید. مدل‌های پشتیبانی‌شده بازپخش، مکالمهٔ دوطرفه، عکس فوری و ضبط هم دارند. [پخش ویدیو و سازگاری](docs/VIDEO_PLAYBACK.md)
+- **یکپارچگی MCP.** از یک دستیار هوش مصنوعی سازگار بخواهید دستگاه‌ها را کنترل کند، حسگرها را بخواند یا سناریوها را اجرا کند. تطبیق دستگاه‌ها و اجرای فرمان‌ها را سرویس ابری Xiaomi Home انجام می‌دهد. [راه‌اندازی MCP](docs/MCP.md)
+- **فروشگاه افزونه.** افزونه‌های مستقل را پیدا، نصب و مدیریت کنید.
 
-## 插件
+### نمایش چنددوربینی
 
-1. 打开 **设置 → 插件 → 商店**，按名称搜索插件并安装。也可以粘贴 GitHub 仓库或 Release 链接后点击 **查看插件**，或点击 **本地上传**，选择发行附件中的 `mijia-plugin.zip`。
-2. 未收录的版本会先展示所需权限，并提示输入仓库名或插件 ID。完成安装后，在 **已安装** 启用插件，点击齿轮配置插件或管理版本。
+![حالت پایش Mi Home Desktop؛ چهار دوربین در شبکهٔ دو در دو](docs/screenshots/monitor.webp)
 
-从 v0.1.5 起，客户端使用 API v2 插件。如果已安装的插件提示使用旧版接口，请先卸载，再从商店或本地 ZIP 安装 API v2 版本。
+تصویرها با دستگاه‌های شبیه‌سازی‌شده و تصویر دوربین ساختگی گرفته شده‌اند.
 
-例如，在商店搜索 **MCHOSE HUB**，可管理通过 USB 有线或 2.4G 接收器连接的兼容迈从鼠标和键盘。米家 Desktop 从 v0.1.4 起支持插件 API v2，当前源码使用 API v2。MCHOSE HUB v0.1.1 使用 API v2，旧客户端的商店仍提供 v0.1.0。 [MCHOSE HUB v0.1.1](https://github.com/ALittlePandaMan/mijia-desktop-plugin-MCHOSE-HUB/releases/tag/v0.1.1) · [插件商店收录目录](https://github.com/ALittlePandaMan/mijia-desktop-plugin-registry)
+## افزونه‌ها
 
-开发者可以从 SDK 和示例开始，编写、打包并独立发布插件。插件通过目录审核收录后，用户可在商店按名称搜索。 [插件开发](docs/PLUGIN_DEVELOPMENT.md) · [发布与商店收录](docs/PLUGIN_PUBLISHING.md)
+1. به **Settings → Plugins → Store** بروید، افزونه را با نامش جست‌وجو و نصب کنید. برای نصب از مخزن یا Release در GitHub، پیوند آن را در کادر جست‌وجو بچسبانید و **View plugin** را بزنید. برای نصب از فایل، **Upload local file** را بزنید و `mijia-plugin.zip` پیوست Release را انتخاب کنید.
+2. برای نسخه‌ای که در فهرست فروشگاه نیست، اول دسترسی‌های درخواستی نمایش داده می‌شود و باید نام مخزن یا شناسهٔ افزونه را وارد کنید. پس از نصب، افزونه را در **Installed** فعال کنید. با دکمهٔ چرخ‌دنده آن را تنظیم کنید یا نسخه‌اش را عوض کنید.
 
-## 从源码运行
+برنامه از نسخهٔ v0.1.5 افزونه‌های API v2 را به کار می‌برد. اگر افزونهٔ نصب‌شده‌ای می‌گوید از API قدیمی استفاده می‌کند، آن را حذف کنید و نسخهٔ API v2 آن را از فروشگاه یا فایل ZIP نصب کنید.
 
-[![构建状态](https://github.com/ALittlePandaMan/mijia-desktop/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ALittlePandaMan/mijia-desktop/actions/workflows/ci.yml)
+برای نمونه، با جست‌وجوی **MCHOSE HUB** می‌توانید ماوس و کیبوردهای سازگار MCHOSE را که با USB یا گیرندهٔ 2.4 گیگاهرتز وصل‌اند مدیریت کنید. MCHOSE HUB v0.1.1 از API v2 استفاده می‌کند و فروشگاه برای کلاینت‌های قدیمی‌تر نسخهٔ v0.1.0 را می‌دهد. [MCHOSE HUB v0.1.1](https://github.com/ALittlePandaMan/mijia-desktop-plugin-MCHOSE-HUB/releases/tag/v0.1.1) · [فهرست افزونه‌های فروشگاه](https://github.com/ALittlePandaMan/mijia-desktop-plugin-registry)
 
-米家 Windows 客户端基于 Tauri 2、Rust 和 TypeScript。安装 Git、Node.js、Rust 及 [Tauri 系统依赖](https://v2.tauri.app/start/prerequisites/)后，运行以下命令启动开发客户端。
+توسعه‌دهنده‌ها می‌توانند با SDK و نمونه‌ها افزونه بنویسند، بسته‌بندی کنند و جداگانه منتشر کنند. وقتی افزونه پس از بازبینی در فهرست قرار گرفت، کاربران آن را با نامش در فروشگاه پیدا می‌کنند. [توسعهٔ افزونه (چینی)](docs/PLUGIN_DEVELOPMENT.md) · [انتشار و ثبت در فروشگاه (چینی)](docs/PLUGIN_PUBLISHING.md)
+
+## اجرا از سورس
+
+[![وضعیت ساخت](https://github.com/ALittlePandaMan/mijia-desktop/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ALittlePandaMan/mijia-desktop/actions/workflows/ci.yml)
+
+برنامه با Tauri 2، Rust و TypeScript ساخته شده است. Git، Node.js، Rust و [پیش‌نیازهای سیستمی Tauri](https://v2.tauri.app/start/prerequisites/) را نصب کنید و سپس این دستورها را اجرا کنید. شاخهٔ پیش‌فرض این مخزن `cloud-punch-route` است.
 
 ```bash
-git clone https://github.com/ALittlePandaMan/mijia-desktop.git
-cd mijia-desktop
+git clone https://github.com/akmfad1/mi-home-desktop.git
+cd mi-home-desktop
 npm ci
 npm run tauri -- dev
 ```
 
-构建 Windows 安装包时，先用 .NET SDK 10.0.404 运行 `pwsh -File scripts/stage-windows-telemetry.ps1` 准备遥测服务，再运行 Tauri 打包。
+برای ساخت نصب‌کنندهٔ ویندوز، اول با .NET SDK 10.0.404 دستور `pwsh -File scripts/stage-windows-telemetry.ps1` را اجرا کنید تا سرویس تله‌متری آماده شود، سپس بسته‌بندی Tauri را اجرا کنید.
 
-## 反馈与许可
+## بازخورد و مجوز
 
-查看 [更新日志](CHANGELOG.md)，或在 [GitHub Issues](https://github.com/ALittlePandaMan/mijia-desktop/issues) 提交版本号、系统版本和脱敏后的复现步骤。
+[فهرست تغییرات](CHANGELOG.md) را ببینید، یا در [GitHub Issues](https://github.com/ALittlePandaMan/mijia-desktop/issues) مشکل را با نسخهٔ برنامه، نسخهٔ ویندوز و مراحل بازتولید گزارش کنید. پیش از ارسال، اطلاعات شخصی را حذف کنید. مشکل‌هایی را که فقط به تغییرهای این شاخه مربوط‌اند به مخزن اصلی گزارش نکنید.
 
-米家 Desktop 是独立第三方客户端，与小米或米家无隶属关系。原创代码采用 [MIT 许可](LICENSE)。第三方素材、字体及依赖遵循各自许可，详见 [第三方声明](docs/THIRD_PARTY_NOTICES.md)。
+Mi Home Desktop یک پروژهٔ مستقل است و وابستگی‌ای به Xiaomi یا Mi Home ندارد. کد اصلی با [مجوز MIT](LICENSE) منتشر شده است. منابع گرافیکی، فونت‌ها و وابستگی‌ها مجوز خودشان را دارند. [اطلاعیه‌های شخص ثالث](docs/THIRD_PARTY_NOTICES.md)
