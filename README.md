@@ -5,16 +5,16 @@
 <p align="center"><strong>فارسی</strong> · <a href="README.en.md" lang="en">English</a></p>
 
 <p align="center">
-  <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases/latest"><img alt="آخرین نسخه" src="https://img.shields.io/github/v/release/ALittlePandaMan/mijia-desktop?style=for-the-badge&amp;label=release&amp;color=2563eb"></a>
-  <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases"><img alt="شمار دانلودها" src="https://img.shields.io/github/downloads/ALittlePandaMan/mijia-desktop/total?style=for-the-badge&amp;label=downloads&amp;color=0e7490"></a>
+  <a href="https://github.com/akmfad1/mi-home-desktop/releases/latest"><img alt="آخرین نسخه" src="https://img.shields.io/github/v/release/akmfad1/mi-home-desktop?style=for-the-badge&amp;label=release&amp;color=2563eb"></a>
+  <a href="https://github.com/akmfad1/mi-home-desktop/releases"><img alt="شمار دانلودها" src="https://img.shields.io/github/downloads/akmfad1/mi-home-desktop/total?style=for-the-badge&amp;label=downloads&amp;color=0e7490"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases/latest"><strong>دانلود نسخهٔ ویندوز</strong></a> ·
+  <a href="https://github.com/akmfad1/mi-home-desktop/releases/latest"><strong>دانلود نسخهٔ ویندوز</strong></a> ·
   <a href="https://mijia.panda626.site/">وب‌سایت</a> ·
   <a href="https://mijia.panda626.site/demo/">نمایش آنلاین</a> ·
   <a href="docs/MCP.md">راهنمای MCP</a> ·
-  <a href="https://github.com/ALittlePandaMan/mijia-desktop/issues">گزارش مشکل</a>
+  <a href="https://github.com/akmfad1/mi-home-desktop/issues">گزارش مشکل</a>
 </p>
 
 Mi Home Desktop (米家桌面版) یک کلاینت مستقل و متن‌باز برای Xiaomi Home (Mi Home) است. کد QR ورود را با اپ موبایل Mi Home اسکن کنید تا خانه‌ها و دستگاه‌های همان حساب Xiaomi روی رایانه در دسترس باشند. سرور داخلی Model Context Protocol (MCP) هم دستیارهای هوش مصنوعی سازگار را به خانهٔ هوشمند شما وصل می‌کند.
@@ -29,14 +29,15 @@ Mi Home Desktop (米家桌面版) یک کلاینت مستقل و متن‌با�
 - **مسیر UDP punch بازنویسی شده** تا با همهٔ سرورهای rendezvous که ابر Xiaomi برای هر دوربین می‌دهد دست بدهد.
 - **رابط انگلیسی.** رابط کاربری، منوی سینی سیستم، تنظیمات، بخش دوربین و پیام‌های خطای عمومی به انگلیسی ترجمه شده‌اند و نام برنامه و نصب‌کننده «Mi Home Desktop» است. صفحه‌های اختصاصی دستگاه‌ها هنوز چینی‌اند.
 
-بسته‌های پیوند «دانلود» از مخزن اصلی ساخته می‌شوند و این تغییرها را ندارند. برای داشتن آن‌ها برنامه را [از سورس اجرا کنید](#اجرا-از-سورس).
+بستهٔ دانلود این مخزن از همین شاخه ساخته شده و همهٔ این تغییرها را دارد. نسخه‌های [مخزن اصلی](https://github.com/ALittlePandaMan/mijia-desktop/releases) این تغییرها را ندارند.
 
 ## دانلود و شروع
 
-برنامه روی **ویندوز ۱۰ و ۱۱ (x64)** اجرا می‌شود و به Microsoft Edge WebView2 Runtime نیاز دارد. نصب‌کننده یا نسخهٔ ZIP قابل‌حمل را از GitHub بگیرید. [دانلود نسخهٔ ویندوز](https://github.com/ALittlePandaMan/mijia-desktop/releases/latest)
+برنامه روی **ویندوز ۱۰ و ۱۱ (x64)** اجرا می‌شود و به Microsoft Edge WebView2 Runtime نیاز دارد. نسخهٔ ZIP قابل‌حمل را از [Releaseهای این مخزن](https://github.com/akmfad1/mi-home-desktop/releases/latest) بگیرید.
 
-- **نصب‌کننده (`.exe`).** برنامهٔ نصب را اجرا کنید و یک بار دسترسی مدیر را تأیید کنید. اگر .NET Framework 4.7.2 یا جدیدتر نصب باشد، نصب‌کننده سرویس فقط‌خواندنی تله‌متری را ثبت می‌کند و در صورت نیاز درایور PawnIO را می‌گیرد. با نسخهٔ قدیمی‌تر هم برنامه نصب می‌شود و برای تله‌متری از رابط‌های حالت کاربر ویندوز یا حافظهٔ مشترک AIDA64 (اگر فعال باشد) استفاده می‌کند. اگر WebView2 نصب نباشد، نصب‌کننده آن را نصب می‌کند.
-- **قابل‌حمل (`.zip`).** کل بسته را از حالت فشرده خارج کنید و `mijia-desktop.exe` را اجرا کنید. برنامه از سرویس تله‌متری نصب‌شده استفاده می‌کند و اگر نباشد، به رابط‌های حالت کاربر ویندوز و حافظهٔ مشترک AIDA64 (اگر فعال باشد) برمی‌گردد.
+- **قابل‌حمل (`mi-home-desktop-v…-windows-x64-portable.zip`).** کل بسته را در یک پوشه از حالت فشرده خارج کنید و `mijia-desktop.exe` را اجرا کنید. نصب لازم نیست. برنامه برای تله‌متری سخت‌افزار از سرویس تله‌متری نصب‌شده استفاده می‌کند و اگر نباشد، به رابط‌های حالت کاربر ویندوز و حافظهٔ مشترک AIDA64 (اگر فعال باشد) برمی‌گردد.
+- **نصب‌کننده.** این مخزن فعلاً نصب‌کننده منتشر نمی‌کند، چون ساختن سرویس تله‌متری آن به .NET SDK 10.0.404 نیاز دارد. می‌توانید آن را [از سورس بسازید](#اجرا-از-سورس).
+- **به‌روزرسانی درون برنامه** هنوز به مخزن اصلی وصل است. اگر در «درباره» به‌روزرسانی را بزنید، نسخهٔ مخزن اصلی بدون تغییرهای این شاخه جایگزین می‌شود. برای نسخهٔ تازهٔ این شاخه، Releaseهای همین مخزن را ببینید.
 
 پس از باز کردن برنامه، کد QR را با اپ موبایل Mi Home اسکن کنید، ورود را تأیید کنید و خانه را انتخاب کنید. امکانات در دسترس به مدل دستگاه، فِرم‌ور و دسترسی‌های حساب بستگی دارد. [پشتیبانی سکوها و داده‌ها](docs/PLATFORMS.md) · [به‌روزرسانی درون برنامه](docs/APP_UPDATES.md) · [دستگاه‌های پشتیبانی‌شده](docs/DEVICE_COVERAGE.md)
 
@@ -82,6 +83,6 @@ npm run tauri -- dev
 
 ## بازخورد و مجوز
 
-[فهرست تغییرات](CHANGELOG.md) را ببینید، یا در [GitHub Issues](https://github.com/ALittlePandaMan/mijia-desktop/issues) مشکل را با نسخهٔ برنامه، نسخهٔ ویندوز و مراحل بازتولید گزارش کنید. پیش از ارسال، اطلاعات شخصی را حذف کنید. مشکل‌هایی را که فقط به تغییرهای این شاخه مربوط‌اند به مخزن اصلی گزارش نکنید.
+[فهرست تغییرات](CHANGELOG.md) را ببینید، یا در [GitHub Issues](https://github.com/akmfad1/mi-home-desktop/issues) مشکل را با نسخهٔ برنامه، نسخهٔ ویندوز و مراحل بازتولید گزارش کنید. پیش از ارسال، اطلاعات شخصی را حذف کنید. مشکل‌های خود برنامه را که به تغییرهای این شاخه مربوط نیستند می‌توانید در [مخزن اصلی](https://github.com/ALittlePandaMan/mijia-desktop/issues) هم گزارش کنید.
 
 Mi Home Desktop یک پروژهٔ مستقل است و وابستگی‌ای به Xiaomi یا Mi Home ندارد. کد اصلی با [مجوز MIT](LICENSE) منتشر شده است. منابع گرافیکی، فونت‌ها و وابستگی‌ها مجوز خودشان را دارند. [اطلاعیه‌های شخص ثالث](docs/THIRD_PARTY_NOTICES.md)

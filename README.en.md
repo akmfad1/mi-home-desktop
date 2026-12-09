@@ -5,16 +5,16 @@
 <p align="center"><a href="README.md" lang="fa">فارسی</a> · <strong>English</strong></p>
 
 <p align="center">
-  <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/ALittlePandaMan/mijia-desktop?style=for-the-badge&amp;label=release&amp;color=2563eb"></a>
-  <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/ALittlePandaMan/mijia-desktop/total?style=for-the-badge&amp;label=downloads&amp;color=0e7490"></a>
+  <a href="https://github.com/akmfad1/mi-home-desktop/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/akmfad1/mi-home-desktop?style=for-the-badge&amp;label=release&amp;color=2563eb"></a>
+  <a href="https://github.com/akmfad1/mi-home-desktop/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/akmfad1/mi-home-desktop/total?style=for-the-badge&amp;label=downloads&amp;color=0e7490"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases/latest"><strong>Download for Windows</strong></a> ·
+  <a href="https://github.com/akmfad1/mi-home-desktop/releases/latest"><strong>Download for Windows</strong></a> ·
   <a href="https://mijia.panda626.site/">Website</a> ·
   <a href="https://mijia.panda626.site/demo/">Live demo</a> ·
   <a href="docs/MCP.md">MCP guide</a> ·
-  <a href="https://github.com/ALittlePandaMan/mijia-desktop/issues">Issues</a>
+  <a href="https://github.com/akmfad1/mi-home-desktop/issues">Issues</a>
 </p>
 
 Mi Home Desktop (米家桌面版) is an independent, open-source client for Xiaomi Home, also known as Mi Home. Scan the sign-in QR code with the mobile app to access the homes and devices on your Xiaomi account. The built-in Model Context Protocol (MCP) server also connects compatible AI assistants to your smart home.
@@ -29,14 +29,15 @@ This repository ([akmfad1/mi-home-desktop](https://github.com/akmfad1/mi-home-de
 - **Reworked UDP punch route** that handshakes with every rendezvous server the Xiaomi cloud provides for the camera.
 - **English interface.** The UI, tray menu, settings, camera section and general error messages are translated to English, and the app and installer are named "Mi Home Desktop". Device-specific pages are still in Chinese.
 
-The download links point to upstream release builds, which do not include these changes. To use them, [run the app from source](#run-from-source).
+The download on this repository is built from this branch and includes all of these changes. [Upstream releases](https://github.com/ALittlePandaMan/mijia-desktop/releases) do not.
 
 ## Download and get started
 
-Mi Home Desktop supports **Windows 10 and 11 (x64)** and requires Microsoft Edge WebView2 Runtime. Get the installer or portable ZIP from GitHub. [Download for Windows](https://github.com/ALittlePandaMan/mijia-desktop/releases/latest)
+Mi Home Desktop supports **Windows 10 and 11 (x64)** and requires Microsoft Edge WebView2 Runtime. Get the portable ZIP from [this repository's releases](https://github.com/akmfad1/mi-home-desktop/releases/latest).
 
-- **Installer (`.exe`).** Run setup and confirm the administrator prompt once. On systems with .NET Framework 4.7.2 or newer, setup registers the read-only telemetry service and fetches the PawnIO driver when needed. The app still installs on systems with an older framework and uses Windows user-mode APIs or AIDA64 shared memory when enabled. Setup can install WebView2 when needed.
-- **Portable (`.zip`).** Extract the entire archive and run `mijia-desktop.exe`. The app can use an installed telemetry service, or fall back to Windows user-mode APIs and AIDA64 shared memory when enabled.
+- **Portable (`mi-home-desktop-v…-windows-x64-portable.zip`).** Extract the entire archive into one folder and run `mijia-desktop.exe`. No installation is needed. For hardware telemetry the app uses an installed telemetry service, or falls back to Windows user-mode APIs and AIDA64 shared memory when enabled.
+- **Installer.** This repository does not publish an installer yet, because building its telemetry service needs .NET SDK 10.0.404. You can [build it from source](#run-from-source).
+- **In-app updates** still point to the upstream repository. Updating from **About** replaces this build with the upstream release, without this branch's changes. Check this repository's releases for new builds of this branch.
 
 After launching the app, scan the QR code with the Xiaomi Home mobile app, confirm sign-in, and choose a home. Available controls depend on the device model, firmware, and account permissions. [Platform support and data](docs/PLATFORMS.md) · [In-app updates](docs/APP_UPDATES.md) · [Device coverage](docs/DEVICE_COVERAGE.md)
 
@@ -82,6 +83,6 @@ To build the Windows installer, use .NET SDK 10.0.404 and run `pwsh -File script
 
 ## Feedback and license
 
-Read the [changelog](CHANGELOG.md) or report an issue with the app version, Windows version and steps to reproduce. Remove personal information before posting. [GitHub Issues](https://github.com/ALittlePandaMan/mijia-desktop/issues) Issues that only concern this branch's changes do not belong upstream.
+Read the [changelog](CHANGELOG.md) or report an issue with the app version, Windows version and steps to reproduce. Remove personal information before posting. [GitHub Issues](https://github.com/akmfad1/mi-home-desktop/issues) App issues unrelated to this branch's changes can also go to the [upstream tracker](https://github.com/ALittlePandaMan/mijia-desktop/issues).
 
 Mi Home Desktop is a third-party project unaffiliated with Xiaomi. The original code is distributed under the [MIT license](LICENSE). Assets, fonts and dependencies retain their respective licenses. [Third-party notices](docs/THIRD_PARTY_NOTICES.md)
