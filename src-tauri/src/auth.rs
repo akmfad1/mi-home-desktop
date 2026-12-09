@@ -75,7 +75,7 @@ pub fn validate_region(region: &str) -> Result<()> {
     if ["cn", "de", "us", "ru", "tw", "sg", "in", "i2"].contains(&region) {
         Ok(())
     } else {
-        Err(AppError::invalid("不支持的云服务地区。"))
+        Err(AppError::invalid("Unsupported cloud service region."))
     }
 }
 
@@ -94,7 +94,7 @@ impl CredentialStore {
     fn open(service: &str) -> Result<Self> {
         Ok(Self {
             entry: keyring::Entry::new(service, CREDENTIAL_ACCOUNT)
-                .map_err(|_| AppError::new("credentialStore", "无法打开 系统凭据存储。", false))?,
+                .map_err(|_| AppError::new("credentialStore", "Could not open the system credential store.", false))?,
         })
     }
     pub fn load(&self) -> Result<Option<Credentials>> {
@@ -105,7 +105,7 @@ impl CredentialStore {
                 let credentials = parsed.map_err(|_| {
                     AppError::new(
                         "credentialStore",
-                        "保存的会话损坏，请退出登录后重新扫码。",
+                        "The saved session is damaged. Please sign out and scan again.",
                         false,
                     )
                 })?;
@@ -115,7 +115,7 @@ impl CredentialStore {
             Err(keyring::Error::NoEntry) => Ok(None),
             Err(_) => Err(AppError::new(
                 "credentialStore",
-                "读取 系统凭据存储失败。",
+                "Reading the system credential store failed.",
                 false,
             )),
         }
@@ -126,14 +126,14 @@ impl CredentialStore {
             Zeroizing::new(serde_json::to_string(credentials).map_err(|_| AppError::protocol())?);
         self.entry
             .set_password(&raw)
-            .map_err(|_| AppError::new("credentialStore", "保存会话到 系统凭据存储失败。", false))
+            .map_err(|_| AppError::new("credentialStore", "Saving the session to the system credential store failed.", false))
     }
     pub fn delete(&self) -> Result<()> {
         match self.entry.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(_) => Err(AppError::new(
                 "credentialStore",
-                "删除 Windows 保存的会话失败，请重试退出登录。",
+                "Deleting the session saved by Windows failed. Please try signing out again.",
                 true,
             )),
         }
@@ -229,7 +229,7 @@ fn successful_code(data: &Value) -> Result<()> {
         Some(0) => Ok(()),
         Some(_) => Err(AppError::new(
             "loginVerification",
-            "请在手机上完成小米账号确认或验证，然后刷新二维码重试。",
+            "Please finish the Xiaomi account confirmation or verification on your phone, then refresh the QR code and try again.",
             true,
         )),
         None => Err(AppError::protocol()),
@@ -245,7 +245,7 @@ fn login_security_status(data: &Value) -> Result<()> {
     if status != 0 {
         return Err(AppError::new(
             "loginVerification",
-            "小米账号要求额外验证，请在手机上完成后重新扫码。",
+            "The Xiaomi account needs extra verification. Please finish it on your phone and scan again.",
             false,
         ));
     }
@@ -260,10 +260,10 @@ fn sso_login_ready(data: &Value) -> Result<()> {
     login_security_status(data)?;
     // Unknown business refusals do not prove the account credential expired.
     if data["code"].as_i64()!=Some(0) {
-        return Err(AppError::new("assistantAuthorizationRequired","助手连接暂未被小米服务接受，请重试。",true));
+        return Err(AppError::new("assistantAuthorizationRequired","Xiaomi did not accept the assistant connection yet. Please try again.",true));
     }
     if data["location"].as_str().is_none_or(|s|s.is_empty()) {
-        return Err(AppError::new("assistantSsoVerificationRequired","请重新验证当前小米账号。",false));
+        return Err(AppError::new("assistantSsoVerificationRequired","Please verify the current Xiaomi account again.",false));
     }
     Ok(())
 }
@@ -299,7 +299,7 @@ impl Drop for OAuthCredentials {
     fn drop(&mut self) { self.service_token.zeroize(); }
 }
 pub enum OAuthPollResult { Pending, Expired, Success(OAuthCredentials) }
-fn match_oauth_user(expected:&str,received:&str)->Result<()> {if expected.is_empty()||expected!=received{Err(AppError::new("assistantAccountMismatch","请使用与当前米家登录相同的小米账号扫码。",false))}else{Ok(())}}
+fn match_oauth_user(expected:&str,received:&str)->Result<()> {if expected.is_empty()||expected!=received{Err(AppError::new("assistantAccountMismatch","Please scan with the same Xiaomi account used to sign in to Mi Home.",false))}else{Ok(())}}
 
 fn login_pass_token(data:&Value,supported:bool)->Option<Zeroizing<String>>{
     supported.then(||data["passToken"].as_str()).flatten().filter(|v|!v.is_empty()&&v.len()<=32768&&cookie_value(v)).map(|v|Zeroizing::new(v.to_owned()))
@@ -356,7 +356,7 @@ impl LoginAttempt {
         if !response.status().is_success() {
             return Err(AppError::new(
                 "login",
-                "无法获取扫码登录入口，请稍后重试。",
+                "Could not get the QR sign-in entry. Please try again later.",
                 true,
             ));
         }
@@ -366,7 +366,7 @@ impl LoginAttempt {
         let polling_url = auth_url(data["lp"].as_str().ok_or_else(AppError::protocol)?)?;
         let image = client.get(qr_url).send().await.map_err(AppError::network)?;
         if !image.status().is_success() {
-            return Err(AppError::new("login", "二维码加载失败。", true));
+            return Err(AppError::new("login", "The QR code failed to load.", true));
         }
         let mime = image
             .headers()
@@ -383,7 +383,7 @@ impl LoginAttempt {
         let bytes = bounded_bytes(image, QR_IMAGE_LIMIT).await?;
         let expires_at = issued_at.saturating_add(data["timeout"].as_u64().unwrap_or(180).min(600));
         if epoch_secs() >= expires_at {
-            return Err(AppError::new("login", "二维码已过期，请重新获取。", true));
+            return Err(AppError::new("login", "The QR code expired. Please get a new one.", true));
         }
         let attempt = Self {
             id: uuid::Uuid::new_v4().to_string(),
@@ -428,7 +428,7 @@ impl LoginAttempt {
         if !response.status().is_success() {
             return Err(AppError::new(
                 "login",
-                "扫码确认请求失败，请刷新二维码。",
+                "The scan confirmation request failed. Please refresh the QR code.",
                 true,
             ));
         }
@@ -457,9 +457,9 @@ impl LoginAttempt {
         let response=match self.client.get(self.polling_url.clone()).timeout(timeout).send().await {
             Ok(response)=>response,
             Err(e) if e.is_timeout()=>return Ok(if epoch_secs()>=self.expires_at {OAuthPollResult::Expired}else{OAuthPollResult::Pending}),
-            Err(_)=>return Err(AppError::new("assistantAuthorizationNetwork","助手扫码暂不可用。",true)),
+            Err(_)=>return Err(AppError::new("assistantAuthorizationNetwork","Assistant QR sign-in is unavailable right now.",true)),
         };
-        if !response.status().is_success(){return Err(AppError::new("assistantAuthorizationNetwork","助手扫码暂不可用。",true));}
+        if !response.status().is_success(){return Err(AppError::new("assistantAuthorizationNetwork","Assistant QR sign-in is unavailable right now.",true));}
         let data=login_response(response).await?;
         if epoch_secs()>=self.expires_at{return Ok(OAuthPollResult::Expired)}
         if !login_ready(&data)?{return Ok(OAuthPollResult::Pending)}
@@ -485,8 +485,8 @@ impl LoginAttempt {
         for cookie in [Zeroizing::new(format!("userId={}; Path=/; Secure",c.user_id)),Zeroizing::new(format!("passToken={}; Path=/; Secure",pass.as_str())),Zeroizing::new(format!("deviceId={}; Path=/; Secure",c.device_id))]{jar.add_cookie_str(&cookie,&base);}
         let client=Client::builder().user_agent(crate::cloud_assistant::protocol::USER_AGENT).cookie_provider(jar.clone()).timeout(Duration::from_secs(30)).redirect(reqwest::redirect::Policy::none()).build().map_err(AppError::network)?;
         let response=client.get("https://account.xiaomi.com/pass/serviceLogin").query(&[("sid",sid),("_json","true"),("_locale","zh_CN")]).send().await.map_err(AppError::network)?;
-        if response.status().as_u16()==401{return Err(AppError::new("assistantSsoVerificationRequired","请重新验证当前小米账号。",false));}
-        if !response.status().is_success(){return Err(AppError::new("assistantAuthorizationNetwork","助手连接暂不可用，请稍后重试。",true));}
+        if response.status().as_u16()==401{return Err(AppError::new("assistantSsoVerificationRequired","Please verify the current Xiaomi account again.",false));}
+        if !response.status().is_success(){return Err(AppError::new("assistantAuthorizationNetwork","The assistant connection is unavailable right now. Please try again later.",true));}
         let data=login_response(response).await?;sso_login_ready(&data)?;
         match_oauth_user(&c.user_id,&id(&data["userId"]))?;
         drop(client);drop(jar);drop(pass);
@@ -534,7 +534,7 @@ impl LoginAttempt {
         if response.status().as_u16() != 200 && response.status().as_u16() != 302 {
             return Err(AppError::new(
                 "login",
-                "账号确认后获取米家会话失败，请重新扫码。",
+                "Getting the Mi Home session failed after account confirmation. Please scan again.",
                 true,
             ));
         }

@@ -391,7 +391,7 @@ pub fn desktop_resource_snapshot(
     {
         return Err(AppError::new(
             "permissionDenied",
-            "窗口不可访问资源策略。",
+            "This window cannot access the resource policy.",
             false,
         ));
     }

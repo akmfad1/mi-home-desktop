@@ -384,7 +384,7 @@ impl PreferenceStore {
         &self, scope: &str, home_id: Option<&str>, device_ids: Vec<String>, base_revision: u64,
     ) -> Result<(Vec<String>, u64, bool)> {
         if !valid_ids(&device_ids) || home_id.is_some_and(|id| !valid_id(id)) {
-            return Err(AppError::invalid("监控设备顺序无效。"));
+            return Err(AppError::invalid("The monitor device order is invalid."));
         }
         let mut document = self.load(scope)?;
         let (saved, revision) = if let Some(id) = home_id {
@@ -431,7 +431,7 @@ impl PreferenceStore {
     }
     pub(crate) fn save_camera_quality(&self, scope: &str, home_id: &str, device: &Device, quality: String) -> Result<()> {
         if !valid_id(home_id) || !valid_id(&device.did) || !valid_id(&device.model) || !valid_camera_quality(&quality) {
-            return Err(AppError::invalid("摄像机画质无效。"));
+            return Err(AppError::invalid("The camera quality is invalid."));
         }
         crate::camera::media_control::quality_value_for(&device.model, device.firmware_version.as_deref(), &quality)?;
         let mut document = self.load(scope)?;
@@ -521,7 +521,7 @@ impl PreferenceStore {
                 home_monitor_position,
             } => {
                 if document.drag_locked {
-                    return Err(AppError::invalid("设备位置已锁定，请先在设置中解锁。"));
+                    return Err(AppError::invalid("Device positions are locked. Please unlock them in Settings first."));
                 }
                 if !valid_id(&room_id)
                     || !(room_id == "*"
@@ -543,7 +543,7 @@ impl PreferenceStore {
                         !valid_ids(&s.scene_ids) || !valid_ids(&s.hidden_scene_ids)
                     })
                 {
-                    return Err(AppError::invalid("设备列表或房间已变化，请重新调整。"));
+                    return Err(AppError::invalid("The device list or rooms changed. Please arrange them again."));
                 }
                 let home = document.homes.entry(home_id.into()).or_default();
                 if home.room_orders.len() >= 512 && !home.room_orders.contains_key(&room_id) {
@@ -577,7 +577,7 @@ impl PreferenceStore {
                     || !valid_ids(&scene_ids)
                     || !valid_ids(&hidden_scene_ids)
                 {
-                    return Err(AppError::invalid("自动化入口或房间无效，请重新调整。"));
+                    return Err(AppError::invalid("The automation shortcut or room is invalid. Please arrange them again."));
                 }
                 let home = document.homes.entry(home_id.into()).or_default();
                 if home.scene_shortcuts.len() >= 512 && !home.scene_shortcuts.contains_key(&room_id)
@@ -602,7 +602,7 @@ impl PreferenceStore {
                                 .is_some_and(|ls| ls.iter().any(|l| l.id == lens_id))
                     })
                 {
-                    return Err(AppError::invalid("此摄像机没有所选镜头。"));
+                    return Err(AppError::invalid("This camera does not have the selected lens."));
                 }
                 let lenses = &mut document
                     .homes
@@ -627,7 +627,7 @@ impl PreferenceStore {
                         crate::monitor_catalog::camera_selected(device, &monitor.excluded_device_ids, split_lenses)
                     })
                 {
-                    return Err(AppError::invalid("请至少选择一台摄像头。"));
+                    return Err(AppError::invalid("Please choose at least one camera."));
                 }
                 monitor.enabled = value;
             }
@@ -695,7 +695,7 @@ impl PreferenceStore {
                 device_ids,
             } => {
                 if document.drag_locked {
-                    return Err(AppError::invalid("设备位置已锁定，请先在设置中解锁。"));
+                    return Err(AppError::invalid("Device positions are locked. Please unlock them in Settings first."));
                 }
                 if !valid_ids(&device_ids)
                     || !valid_id(&room_id)
@@ -712,7 +712,7 @@ impl PreferenceStore {
                         })
                     })
                 {
-                    return Err(AppError::invalid("设备列表或房间已变化，请重新调整。"));
+                    return Err(AppError::invalid("The device list or rooms changed. Please arrange them again."));
                 }
                 let home = document.homes.entry(home_id.into()).or_default();
                 if home.room_orders.len() >= 512 && !home.room_orders.contains_key(&room_id) {
@@ -780,7 +780,7 @@ pub(crate) fn valid_ids(ids: &[String]) -> bool {
         && ids.iter().collect::<BTreeSet<_>>().len() == ids.len()
 }
 fn storage_error() -> AppError {
-    AppError::new("localPreferences", "本地设置无法读取或保存，请重试。", true)
+    AppError::new("localPreferences", "Local settings could not be read or saved. Please try again.", true)
 }
 
 #[cfg(test)]

@@ -15,7 +15,7 @@ import {deviceUnavailablePage} from './device-unavailable';
 function ceilingFrame(p:{device:Device;back:()=>void}){
  const stage=element('div','device-stage'),page=element('section','device-page page-ceiling-fan');
  const body=element('div','device-page-scroll ceiling-content'),back=button('','page-icon-button',p.back,'back');
- back.setAttribute('aria-label','返回家庭');
+ back.setAttribute('aria-label','Back to home');
  page.append(element('header','device-page-header',back,element('div','device-page-title',element('h2','',p.device.name))),body);
  page.dataset.presentationTemplate='ceiling-fan';
  stage.append(page);

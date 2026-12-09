@@ -58,11 +58,11 @@ function overviewWeightAxis(weights:readonly number[]) {
 export function scaleWeightChart(records:readonly ScaleMeasurement[],metric:ScaleMetric,
   selected:ScaleMeasurement,select:(record:ScaleMeasurement)=>void,view:'history'|'overview'='history'):HTMLElement {
   const plot=element('div','scale-weight-chart');
-  const [label,unit]=metric==='weight'?['体重','kg']:scaleMetrics[metric];
+  const [label,unit]=metric==='weight'?['Weight','kg']:scaleMetrics[metric];
   plot.tabIndex=0;
   plot.dataset.focusKey='scale-trend-'+metric;
   plot.setAttribute('role','group');
-  plot.setAttribute('aria-label',`${label}趋势，使用方向键选择记录`);
+  plot.setAttribute('aria-label',`${label} trend. Use the arrow keys to choose a record`);
   const overview=view==='overview';
   const rows=records.slice().reverse();
   const points=rows.map((record,index)=>[overview?index:record.timeMs,scaleValue(record,metric)!]);
@@ -153,14 +153,14 @@ export function scaleWeightChart(records:readonly ScaleMeasurement[],metric:Scal
     plot.dataset.rendered='true';
   })().catch(()=>{
     for(const chart of charts)if(chart.getDom()===plot)disposeChart(chart);
-    if(plot.isConnected)plot.textContent='趋势图暂时无法显示';
+    if(plot.isConnected)plot.textContent='The trend chart cannot be shown right now';
   });});
   return plot;
 }
 
 export function sensorHistoryEntry(title:string, content:HTMLElement):HTMLElement {
   const heading = element('header','sensor-history-heading',element('h3','',title));
-  heading.setAttribute('aria-description','云端历史');
+  heading.setAttribute('aria-description','Cloud history');
   return element('section','sensor-history-entry',heading,content);
 }
 
@@ -172,7 +172,7 @@ export function historyChart(slots: HistorySlot[], unit: string, precision: numb
   host.dataset.carriedPoints = String(slots.filter(slot=>slot.origin==='carried').length);
   host.dataset.minimum = String(extremes?.min ?? ''); host.dataset.maximum = String(extremes?.max ?? '');
   host.setAttribute('role', 'img');
-  host.setAttribute('aria-label', extremes ? `云端${unit === '%' ? '湿度' : '温度'}历史，${extremes.count}个小时有实测记录，${host.dataset.carriedPoints}个小时延续此前记录，最高${extremes.max.toFixed(precision)}${unit}，最低${extremes.min.toFixed(precision)}${unit}。缺失小时延续此前记录。` : '暂无云端历史记录');
+  host.setAttribute('aria-label', extremes ? `Cloud ${unit === '%' ? 'humidity' : 'temperature'} history: ${extremes.count} hours with measurements, ${host.dataset.carriedPoints} hours carried over from earlier records, high ${extremes.max.toFixed(precision)}${unit}, low ${extremes.min.toFixed(precision)}${unit}. Missing hours carry over the earlier record.` : 'No cloud history yet');
   queueMicrotask(() => { void (async () => {
     if (!host.isConnected || !extremes) return;
     const { initHistoryChart,historyFontReady } = await import('./history-engine');
@@ -200,7 +200,7 @@ export function historyChart(slots: HistorySlot[], unit: string, precision: numb
     host.dataset.rendered = 'true';
   })().catch(() => {
     for (const chart of charts) if (chart.getDom() === host) disposeChart(chart);
-    if (host.isConnected) { host.dataset.rendered = 'error'; host.classList.add('sensor-history-placeholder'); host.textContent = '图表暂时无法显示，请重新打开设备。'; }
+    if (host.isConnected) { host.dataset.rendered = 'error'; host.classList.add('sensor-history-placeholder'); host.textContent = 'The chart cannot be shown right now. Please reopen the device.'; }
   }); });
   return host;
 }

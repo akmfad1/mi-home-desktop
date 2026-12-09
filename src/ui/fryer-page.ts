@@ -97,7 +97,7 @@ interface Props {device:Device;state:FryerState;view:FryerView;changed:()=>void;
 export function fryerPage(p:Props):HTMLElement {
  const r=p.state.report,v=p.view,actual=p.state.actual,m=v.draft?fryerMode(v.draft.mode):undefined,current=!!r&&!!m&&r.mode===m.mode&&fryerActive(r.status),blocked=!p.device.online||!!p.device.sharedReadOnly||!actual||p.state.taskPending||!!r?.fault;
  const stage=element('div','device-stage'),page=element('section','device-page page-fryer'),header=element('header','device-page-header'),back=button('','page-icon-button',()=>{if(v.draft){v.draft=undefined;v.picker=undefined;p.changed();}else p.back();},'back');
- back.setAttribute('aria-label',v.draft?'返回模式':'返回家庭');header.append(back,element('div','device-page-title',element('h2','',m?.label??p.device.name)));page.append(header);stage.append(page);
+ back.setAttribute('aria-label',v.draft?'返回模式':'Back to home');header.append(back,element('div','device-page-title',element('h2','',m?.label??p.device.name)));page.append(header);stage.append(page);
  const body=element('div',`device-page-scroll fryer-content ${m?'fryer-detail':'fryer-home'}`);page.append(body);
  const problem=!p.device.online?'设备离线':p.device.sharedReadOnly?'此共享设备仅有读取权限':p.state.error&&['authExpired','permissionDenied','unsupported','invalidInput','invalidValue','conflict'].includes(p.state.error.kind)?p.state.error.message:r?.fault?'设备存在故障，请检查空气炸锅。':undefined;
  if(problem)body.append(element('p','fryer-error',problem));

@@ -120,7 +120,7 @@ export class CardControlSession {
  dispose(){this.active=false;this.current=undefined;this.resetValues();this.external=[];}
  private async request(key:string,value:Json,confirmOnly:boolean):Promise<PropertyReply>{
   const id=this.actionKeys.get(key)??key;
-  const current=this.current;if(!current)throw {kind:'staleContext',message:'卡片已经变化。'};
+  const current=this.current;if(!current)throw {kind:'staleContext',message:'The card has changed.'};
   const revision=this.operations.get(key)?.revision;
   let request=this.requests.get(key);
   if(!confirmOnly||!request){request={id:`${this.origin}:${++this.serial}`};this.requests.set(key,request);}
@@ -129,7 +129,7 @@ export class CardControlSession {
   let result:CardControlResult;
   if(this.actionKeys.has(key)&&!confirmOnly){const task=this.actionTail.then(send);this.actionTail=task.then(()=>{},()=>{});result=await task;}else result=await send();
   if(result.submitted){const foreign=this.foreign.get(id);if(foreign&&foreign.sequence<=(result.sequence??0)){clearTimeout(foreign.timer);this.foreign.delete(id);}else if(foreign&&this.operations.get(key)?.revision===revision)this.operations.cancel(key,false);}
-  if(this.current?.templateId!==current.templateId)throw {kind:'staleContext',message:'卡片已经变化。'};
+  if(this.current?.templateId!==current.templateId)throw {kind:'staleContext',message:'The card has changed.'};
   if(result.submitted||this.operations.get(key)?.revision===revision){
    this.receive(result);
    if(!result.submitted&&!result.confirmation)this.accept(result.presentation??undefined);

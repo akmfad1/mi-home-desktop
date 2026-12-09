@@ -24,9 +24,9 @@ describe('MIoT 输入校验', () => {
     expect(() => coercePropertyInput(item, '2')).toThrow();
   });
   it('禁用未知格式和无效范围', () => {
-    expect(inputUnsupportedReason(property({ format: 'opaque' }))).toContain('暂不支持');
-    expect(inputUnsupportedReason(property({ valueRange: [1, 0, 1] }))).toContain('范围无效');
-    expect(inputUnsupportedReason(property({ valueRange: [0, 1, 0] }))).toContain('范围无效');
+    expect(inputUnsupportedReason(property({ format: 'opaque' }))).toContain('not supported yet');
+    expect(inputUnsupportedReason(property({ valueRange: [1, 0, 1] }))).toContain('range in the device description is invalid');
+    expect(inputUnsupportedReason(property({ valueRange: [0, 1, 0] }))).toContain('range in the device description is invalid');
   });
   it('优先展示后端不支持的原因，输入转换也拒绝危险属性', () => {
     const item = property({ format: 'opaque', unsupportedReason: '恢复出厂设置不开放通用写入。' });
@@ -36,7 +36,7 @@ describe('MIoT 输入校验', () => {
   });
   it('读取失败的可读属性关闭写入，而动作输入仍可独立收集参数', () => {
     const item = property({ code: -704042011, value: 42 });
-    expect(writeUnsupportedReason(item)).toContain('暂不开放写入');
+    expect(writeUnsupportedReason(item)).toContain('writing is disabled');
     expect(writeUnsupportedReason(item)).toContain('-704042011');
     expect(inputUnsupportedReason(item)).toBeUndefined();
     expect(coercePropertyInput(item, '17')).toBe(17);
@@ -48,7 +48,7 @@ describe('MIoT 输入校验', () => {
     const writeOnly = property({ access: ['write'], code: -1 });
     expect(writeUnsupportedReason(writeOnly)).toBeUndefined();
     expect(coercePropertyInput(writeOnly, '23')).toBe(23);
-    expect(displayValue(writeOnly)).toBe('不可回读');
+    expect(displayValue(writeOnly)).toBe('Cannot be read back');
   });
   it('只接受明确布尔值，保留字符串', () => {
     expect(coercePropertyInput(property({ format: 'bool' }), 'false')).toBe(false);
@@ -72,8 +72,8 @@ describe('设备状态和会话边界', () => {
     expect(sameContext(current, undefined)).toBe(false);
   });
   it('属性错误码优先于旧属性值显示', () => {
-    expect(displayValue(property({ code: -704042011, value: 1 }))).toBe('读取失败（-704042011）');
-    expect(displayValue(property({ format: 'bool', value: false }))).toBe('关闭');
+    expect(displayValue(property({ code: -704042011, value: 1 }))).toBe('Read failed (-704042011)');
+    expect(displayValue(property({ format: 'bool', value: false }))).toBe('Off');
     expect(displayValue(property({ code: null, value: null }))).toBe('—');
   });
   it('解析原生结构化错误，保留重试语义', () => {

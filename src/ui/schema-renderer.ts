@@ -42,7 +42,7 @@ function renderStatus(property: Property, label: string, unit: string | undefine
 }
 
 function renderNode(node: ComponentNode, env: SchemaRendererEnvironment): HTMLElement | undefined {
-  if (node.name === 'Container') {const service=env.panel.services.find(s=>node.key===`service:${s.siid}`),children=node.items.map(item=>renderNode(item,env)).filter((item):item is HTMLElement=>!!item);if(!children.length)return undefined;return element('section', node.items.length&&node.items.every(item=>item.name==='Action')?'service-section daily-actions':'service-section', node.props.label ? element('h3', '', /[\u3400-\u9fff]/.test(node.props.label)?node.props.label:service?deviceServiceLabel(service):'设备功能') : null, ...children);}
+  if (node.name === 'Container') {const service=env.panel.services.find(s=>node.key===`service:${s.siid}`),children=node.items.map(item=>renderNode(item,env)).filter((item):item is HTMLElement=>!!item);if(!children.length)return undefined;return element('section', node.items.length&&node.items.every(item=>item.name==='Action')?'service-section daily-actions':'service-section', node.props.label ? element('h3', '', /[\u3400-\u9fff]/.test(node.props.label)?node.props.label:service?deviceServiceLabel(service):'Device feature') : null, ...children);}
   if (node.name === 'Adapter') return env.adapters?.[node.props.adapter]?.(node);
   if (node.name === 'Action') {
     const matches = env.panel.services.filter(service => service.siid === node.props.siid).flatMap(service => service.actions.filter(action => action.siid === node.props.siid && action.aiid === node.props.aiid).map(action => ({ service, action })));
@@ -59,12 +59,12 @@ function renderNode(node: ComponentNode, env: SchemaRendererEnvironment): HTMLEl
   const property = choiceLabels && current.valueList ? { ...current, valueList: current.valueList.map(choice => ({ ...choice, description: choiceLabels.find(item => JSON.stringify(item.value) === JSON.stringify(choice.value))?.label ?? choice.description })) } : current;
   if (node.name === 'PropertyEditor') {
     const service = env.panel.services.find(service => service.siid === property.siid);
-    return service ? env.propertyEditor?.(property, service, node.props.label) ?? unavailable(node.props.label, '此属性需要显式输入及确认适配。') : undefined;
+    return service ? env.propertyEditor?.(property, service, node.props.label) ?? unavailable(node.props.label, 'This property needs explicit input and a confirmed adapter.') : undefined;
   }
   const label = devicePropertyLabel(property,node.props.label);
   // Layout resources may be cached; values/permissions always resolve anew.
   // If the model shape changed since compilation, downgrade the stale control.
-  if (node.name !== 'Status' && (propertyShapeReason(property) || !property.access.includes('read') || !property.access.includes('write'))) return property.access.includes('read') ? renderStatus(property, label, node.props.unit, env) : unavailable(label, '属性定义或权限已变更，请刷新页面。');
+  if (node.name !== 'Status' && (propertyShapeReason(property) || !property.access.includes('read') || !property.access.includes('write'))) return property.access.includes('read') ? renderStatus(property, label, node.props.unit, env) : unavailable(label, 'The property definition or permission changed. Please refresh the page.');
   const view = node.name === 'Power' ? renderControl({ name: 'Power', props: { property, label } }, env)
     : node.name === 'Slider' ? renderControl({ name: 'Slider', props: { property, label, unit: node.props.unit } }, env)
     : node.name === 'Selector' ? renderControl({ name: 'Selector', props: { property, label } }, env)
@@ -84,7 +84,7 @@ export function renderPanelDocument(document: PanelDocument, env: SchemaRenderer
   const view = element('div', 'schema-panel');
   view.dataset.schemaSource = document.source;
   if (document.did !== env.device.did || document.model !== env.device.model || env.panel.did !== document.did || env.panel.model !== document.model || env.panel.unsupportedReason) {
-    view.setAttribute('aria-description', '页面模型与当前设备不匹配，已停止渲染。'); return view;
+    view.setAttribute('aria-description', 'The page model does not match this device, so rendering stopped.'); return view;
   }
   for (const node of document.items) { const item = renderNode(node, env); if (item) view.append(item); }
   return view;

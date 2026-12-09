@@ -25,7 +25,7 @@ use windows::{
 };
 
 fn error(_: impl std::fmt::Display) -> AppError {
-    AppError::new("desktopWidgetHost", "桌面组件宿主暂不可用。", true)
+    AppError::new("desktopWidgetHost", "The desktop widget host is unavailable right now.", true)
 }
 fn wide(s: &[u16]) -> String {
     String::from_utf16_lossy(&s[..s.iter().position(|c| *c == 0).unwrap_or(s.len())])
@@ -163,12 +163,12 @@ pub fn attach(window: &WebviewWindow) -> Result<()> {
         if !attached {
             return Err(AppError::new(
                 "desktopWidgetAttach",
-                format!("桌面层附着失败：{first}"),
+                format!("Attaching to the desktop layer failed: {first}"),
                 true,
             ));
         }
         attach().map_err(|e| {
-            AppError::new("desktopWidgetAttach", format!("桌面层附着失败：{e}"), true)
+            AppError::new("desktopWidgetAttach", format!("Attaching to the desktop layer failed: {e}"), true)
         })?;
     }
     child_style(window)
@@ -315,7 +315,7 @@ pub struct Gesture {
 }
 pub fn begin(geometry: &Geometry, kind: &str) -> Result<Gesture> {
     if kind != "move" {
-        return Err(AppError::invalid("无效的组件手势。"));
+        return Err(AppError::invalid("Invalid widget gesture."));
     }
     let mut start = POINT::default();
     unsafe {
@@ -366,7 +366,7 @@ fn grid_movement_at(
     if format!("{:?}", screens) != g.topology {
         return Err(AppError::new(
             "desktopTopologyChanged",
-            "显示配置已变化，已取消本次拖动。",
+            "The display configuration changed, so this drag was canceled.",
             false,
         ));
     }
@@ -1483,7 +1483,7 @@ pub fn install(app: tauri::AppHandle) {
                     }
                     Err(_) => {
                         let _ =
-                            app.emit_to("main", "desktop-widget-error", "桌面组件输入暂不可用。");
+                            app.emit_to("main", "desktop-widget-error", "Desktop widget input is unavailable right now.");
                     }
                 }
             }

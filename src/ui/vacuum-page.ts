@@ -132,7 +132,7 @@ export function vacuumPage(o: {device: Device; state: NativeVacuumViewState | Sp
   page.dataset.presentationTemplate = 'vacuum';
   page.setAttribute('aria-busy',String(state.loading || state.pending));
   const back = button('','page-icon-button',o.back,'back');
-  back.setAttribute('aria-label','返回家庭');
+  back.setAttribute('aria-label','Back to home');
   const title = element('div','device-page-title',element('h2','',device.name),
     view?.status ? element('span','vacuum-status',device.online ? view.status : '设备离线') : null);
   const body = element('div','device-page-scroll vacuum-content');

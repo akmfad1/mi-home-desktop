@@ -62,7 +62,7 @@ describe('monitor order persistence',()=>{
   view.homes[0].devices[0]=camera;
   const fixed=monitorLensKey(camera.did,10),primary=monitorLensKey(camera.did,0);
   expect(monitorPanes(camera,true)).toEqual([
-   {id:'1',selection:primary,label:'云台镜头'},{id:fixed,selection:fixed,label:'固定镜头'},
+   {id:'1',selection:primary,label:'PTZ lens'},{id:fixed,selection:fixed,label:'Fixed lens'},
   ]);
   expect(orderMonitorPanes(['1',fixed,'2','3'],['3','1','2'])).toEqual(['3','1',fixed,'2']);
   expect(projectMonitorSelection(['1'],fixed,false,[camera])).toEqual([primary]);

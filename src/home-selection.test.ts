@@ -46,6 +46,6 @@ describe('home selection across openings',()=>{
     expect(preferredHome([sharedFamily,virtualHome],session)).toBe(virtualHome.id);
     expect(preferredHome([sharedFamily],session,virtualHome.id)).toBe(sharedFamily.id);
     expect(homeChoiceLabel(virtualHome)).toBe('共享设备');
-    expect(homeChoiceLabel(sharedFamily)).toBe('父母家 · 共享');
+    expect(homeChoiceLabel(sharedFamily)).toBe('父母家 · Shared');
   });
 });

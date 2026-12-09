@@ -22,7 +22,7 @@ export interface LoginPoll {
 export interface Room { id: string; name: string }
 export const SHARED_DEVICES_HOME_ID = '@shared';
 export const SHARED_DEVICES_ROOM_ID = '@shared-devices';
-export const SHARED_DEVICES_ROOM_NAME = '共享设备';
+export const SHARED_DEVICES_ROOM_NAME = 'Shared devices';
 export type MonitorHome=Pick<Home,'id'|'name'|'shared'|'virtualShared'>;
 export interface MonitorOrderUpdate {
   scope:string;generation:number;homeId:string|null;deviceIds:string[];revision:number;saved:boolean;

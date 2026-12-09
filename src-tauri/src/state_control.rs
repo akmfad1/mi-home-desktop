@@ -12,7 +12,7 @@ impl AppState {
         if !intent::active_current() {
             return Err(AppError::new(
                 "superseded",
-                "此操作已被更新的控制意图替代。",
+                "This action was replaced by a newer control request.",
                 false,
             ));
         }
@@ -39,7 +39,7 @@ impl AppState {
                 if !intent::active_current() {
                     return Err(AppError::new(
                         "superseded",
-                        "此操作已被更新的控制替代。",
+                        "This action was replaced by a newer control.",
                         false,
                     ));
                 }
@@ -47,7 +47,7 @@ impl AppState {
                 if !intent::active_current() {
                     return Err(AppError::new(
                         "superseded",
-                        "操作期间出现更新的控制意图，结果未确认。",
+                        "A newer control request arrived during the action, so the result is unconfirmed.",
                         false,
                     ));
                 }

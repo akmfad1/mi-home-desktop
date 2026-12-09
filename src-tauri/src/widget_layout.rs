@@ -34,7 +34,7 @@ impl MenuRect {
             || self.x + self.width > width + 1.
             || self.y + self.height > height + 1.
         {
-            return Err(AppError::invalid("组件菜单区域无效。"));
+            return Err(AppError::invalid("The widget menu area is invalid."));
         }
         Ok(())
     }
@@ -122,7 +122,7 @@ impl Geometry {
             || self.x.abs() > 100000.
             || self.y.abs() > 100000.
         {
-            return Err(AppError::invalid("组件位置或尺寸无效。"));
+            return Err(AppError::invalid("The widget position or size is invalid."));
         }
         if let Some(p) = &self.grid {
             let (c, r) = p.preset.dimensions();
@@ -132,7 +132,7 @@ impl Geometry {
                 || p.step < self.width
                 || p.step > 16384.
             {
-                return Err(AppError::invalid("组件栅格位置无效。"));
+                return Err(AppError::invalid("The widget grid position is invalid."));
             }
         }
         Ok(())
@@ -214,7 +214,7 @@ impl Padding {
             .iter()
             .any(|v| !v.is_finite() || *v < 0. || v.fract() != 0. || *v > 100000.)
         {
-            return Err(AppError::invalid("留白请输入非负整数。"));
+            return Err(AppError::invalid("Please enter a non-negative whole number for the margin."));
         }
         Ok(())
     }
@@ -257,11 +257,11 @@ impl Layout {
             || self.grids.len() > 128
             || self.displays.len() > 128
         {
-            return Err(AppError::invalid("不支持的桌面组件配置。"));
+            return Err(AppError::invalid("Unsupported desktop widget configuration."));
         }
         for (id, preferences) in &self.displays {
             if id.is_empty() || id.len() > 512 {
-                return Err(AppError::invalid("显示器设置无效。"));
+                return Err(AppError::invalid("The display settings are invalid."));
             }
             preferences.padding.validate()?;
         }
@@ -277,7 +277,7 @@ impl Layout {
                 || pin.fingerprint.len() > 256
                 || pin.name.len() > 1024
             {
-                return Err(AppError::invalid("桌面组件身份无效。"));
+                return Err(AppError::invalid("The desktop widget identity is invalid."));
             }
             pin.geometry.validate()?;
             if pin.layouts.len() > 128
@@ -300,7 +300,7 @@ impl Layout {
                         })
                 })
             {
-                return Err(AppError::invalid("组件布局记录无效。"));
+                return Err(AppError::invalid("The widget layout record is invalid."));
             }
         }
         let mut identities = std::collections::HashSet::new();
@@ -309,7 +309,7 @@ impl Layout {
             .values()
             .any(|p| !identities.insert((&p.scope, &p.home_id, &p.did)))
         {
-            return Err(AppError::invalid("重复的桌面组件。"));
+            return Err(AppError::invalid("Duplicate desktop widget."));
         }
         Ok(())
     }
@@ -374,7 +374,7 @@ impl Store {
         let parent = self
             .path
             .parent()
-            .ok_or_else(|| AppError::invalid("组件配置目录无效。"))?;
+            .ok_or_else(|| AppError::invalid("The widget configuration folder is invalid."))?;
         std::fs::create_dir_all(parent).map_err(crate::app_settings::storage)?;
         if self.layout.version < 3 && self.path.exists() {
             let backup = self

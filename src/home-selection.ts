@@ -12,7 +12,7 @@ export function preferredHome(homes:readonly Pick<MonitorHome,'id'|'virtualShare
 }
 
 export function homeChoiceLabel(home:MonitorHome):string {
-  return home.shared&&!home.virtualShared&&home.id!==SHARED_DEVICES_HOME_ID?home.name+' · 共享':home.name;
+  return home.shared&&!home.virtualShared&&home.id!==SHARED_DEVICES_HOME_ID?home.name+' · Shared':home.name;
 }
 export function rememberHome(session:SessionView,homeId:string):void {
   const key=selectionKey(session);

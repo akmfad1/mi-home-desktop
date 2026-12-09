@@ -166,7 +166,7 @@ where
     for _ in 0..budget.0 {
         let result = tokio::time::timeout_at(budget.1, fetch(cursor))
             .await
-            .unwrap_or_else(|_| Err(AppError::new("network", "读取历史记录超时，请重试。", true)));
+            .unwrap_or_else(|_| Err(AppError::new("network", "Reading history timed out. Please try again.", true)));
         let batch = match result {
             Ok(rows) => rows,
             Err(error) if error.kind == "authExpired" || output.rows.is_empty() => {
@@ -369,7 +369,7 @@ fn channel(
         || rejected > 0
         || common.as_ref().is_ok_and(|p| p.incomplete)
         || gateway.as_ref().is_ok_and(|p| p.incomplete);
-    let error = (points.is_empty() && missing).then(|| "历史记录暂时无法完整读取，请重试。".into());
+    let error = (points.is_empty() && missing).then(|| "The history could not be read completely right now. Please try again.".into());
     let completeness = if !missing {
         "complete"
     } else if points.is_empty() {
@@ -433,7 +433,7 @@ async fn load_with_budget(
     let [temperature_binding, humidity_binding] = bindings(device, panel).ok_or_else(|| {
         AppError::new(
             "unsupported",
-            "此设备没有可读取的标准温湿度历史能力。",
+            "This device has no standard temperature and humidity history to read.",
             false,
         )
     })?;
@@ -474,7 +474,7 @@ async fn load_with_budget(
         .iter()
         .any(|r| r.is_err() || r.as_ref().is_ok_and(|p| p.incomplete))
     {
-        warnings.push("部分云端历史未完整取回，曲线仅显示已取得的记录。".into());
+        warnings.push("Some cloud history was not fully retrieved; the chart shows only the records received.".into());
     }
     let input = ChannelInput {
         device,
@@ -487,7 +487,7 @@ async fn load_with_budget(
         channel(&input, &humidity_binding, false, &common, &humidity),
     ];
     if channels.iter().any(|channel| !channel.complete) && warnings.is_empty() {
-        warnings.push("部分云端历史记录无法显示，缺测处保留空白。".into());
+        warnings.push("Some cloud history records cannot be shown; missing readings are left blank.".into());
     }
     Ok(SensorHistory {
         did: device.did.clone(),

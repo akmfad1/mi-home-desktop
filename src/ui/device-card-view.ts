@@ -14,7 +14,7 @@ export { deviceCardFrame };
 /** Desktop card markup, independent of arrangement, drag, account, and IPC. */
 export function deviceCardView(o:{size?:CardSize;device:Device;shortcut:HomeCardEntry|undefined;pending:boolean;artwork:HTMLElement;caption:string;selected:boolean;open:()=>void;activate:(intent:HomeCardIntent)=>void;presentation?:HomeCardPresentation;status?:HomeCardStatus;activateControl?:(id:string,value:Json)=>void}):HTMLElement {
  const {device,shortcut}=o;
- const label=`${device.name}，${device.online?'在线':'离线'}，查看设备功能`;
+ const label=`${device.name}, ${device.online?'online':'offline'}, view device features`;
  const card=deviceCardFrame({id:device.did,name:device.name,caption:o.caption,artwork:o.artwork,
   entranceLabel:label,open:o.open,size:o.size,shortcut:homeShortcut(device,shortcut,o.pending,o.activate)});
  card.classList.toggle('offline',!device.online);

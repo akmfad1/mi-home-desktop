@@ -34,7 +34,7 @@
     "targets": [
       "nsis"
     ],
-    "shortDescription": "米家跨平台桌面客户端",
+    "shortDescription": "Cross-platform Mi Home desktop client",
     "category": "Utility",
     "resources": {
       "media-decoder/": "media-decoder/",

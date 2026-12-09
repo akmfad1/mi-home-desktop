@@ -93,7 +93,7 @@ export function washerPage(props:Props):HTMLElement {
  const stage=element('div','device-stage'),page=element('section',`device-page page-washer${props.view==='home'?'':' washer-subpage'}${props.view==='program'?' washer-program-page':''}`);
  page.dataset.washerCommandState=props.commands.pending?'sending':props.commands.loading?'loading':props.commands.requestId?'uncertain':props.commands.preview?.canStart?'ready':'unavailable';
  if(dryer)page.dataset.presentationTemplate='dryer';
- const back=button('','page-icon-button',props.view==='home'?props.back:props.home,'back');back.setAttribute('aria-label',props.view==='home'?'返回家庭':dryer?'返回干衣机':'返回洗衣机');
+ const back=button('','page-icon-button',props.view==='home'?props.back:props.home,'back');back.setAttribute('aria-label',props.view==='home'?'Back to home':dryer?'返回干衣机':'返回洗衣机');
  const title=props.view==='program'?selected?.title??(dryer?'烘干程序':'洗涤程序'):props.view==='more'?'更多':props.device.name;
  const zone=props.view!=='home'?props.drums?.find(d=>d.selected)?.label:undefined;
  page.append(element('header','device-page-header',back,element('div','device-page-title',element('h2','',title),zone?element('p','',zone):null)));

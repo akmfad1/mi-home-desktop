@@ -16,7 +16,7 @@ export function purifierPage(p:{device:Device;panel?:DevicePanel;back:()=>void;s
  if(!p.softener&&!tds&&!temperature&&!report&&!filters.length)return deviceUnavailablePage(p.device,p.back);
  const stage=element('div','device-stage'),page=element('section','device-page page-purifier purifier-status-only');
  stage.append(page);page.dataset.purifierView='home';page.dataset.presentationTemplate=p.softener?'water-softener':'purifier';
- const back=button('','page-icon-button',p.back,'back');back.setAttribute('aria-label','返回家庭');page.append(element('header','device-page-header',back,element('div','device-page-title',element('h2','',p.device.name))));
+ const back=button('','page-icon-button',p.back,'back');back.setAttribute('aria-label','Back to home');page.append(element('header','device-page-header',back,element('div','device-page-title',element('h2','',p.device.name))));
  const body=element('div','device-page-scroll');page.append(body);
   const hero=element('section','purifier-hero');
   if(p.softener||tds||report?.tds!=null){

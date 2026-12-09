@@ -68,7 +68,7 @@ pub struct Room {
 // Keep the retired home route for already pinned desktop cards.
 pub const SHARED_DEVICES_HOME_ID: &str = "@shared";
 pub const SHARED_DEVICES_ROOM_ID: &str = "@shared-devices";
-pub const SHARED_DEVICES_ROOM_NAME: &str = "共享设备";
+pub const SHARED_DEVICES_ROOM_NAME: &str = "Shared devices";
 
 #[derive(Clone, Debug, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -91,7 +91,7 @@ impl Home {
     pub(crate) fn shared_devices() -> Self {
         Self {
             id: SHARED_DEVICES_HOME_ID.into(),
-            name: "共享设备".into(),
+            name: "Shared devices".into(),
             owner_id: String::new(),
             rooms: vec![],
             shared: true,

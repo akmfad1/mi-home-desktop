@@ -578,7 +578,7 @@ impl Widgets {
                 tauri::WebviewUrl::App("widget.html".into()),
             )
             .with_environment(webview.environment())
-            .title("米家桌面卡片")
+            .title("Mi Home Desktop cards")
             .inner_size(viewport.width.max(1.), viewport.height.max(1.))
             .transparent(true)
             .background_color(tauri::webview::Color(0, 0, 0, 0))
@@ -601,7 +601,7 @@ impl Widgets {
     async fn create_host_window(&self, _: String, _: Viewport) -> Result<WebviewWindow> {
         Err(AppError::new(
             "unsupported",
-            "当前平台不支持桌面组件。",
+            "Desktop widgets are not supported on this platform.",
             false,
         ))
     }

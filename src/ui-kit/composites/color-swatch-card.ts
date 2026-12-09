@@ -38,9 +38,9 @@ export function colorSwatchCard(control:SwatchSpec,state:SwatchState):Component<
  if(product && palette && palette.minColors<palette.maxColors){
   const countSelect=element('select','plugin-color-count');
   select=countSelect;
-  countSelect.setAttribute('aria-label','颜色数量');countSelect.disabled=state.blocked;
+  countSelect.setAttribute('aria-label','Number of colors');countSelect.disabled=state.blocked;
   for(let count=palette.minColors;count<=palette.maxColors;count++){
-   const option=element('option','',count+' 色');option.value=String(count);countSelect.append(option);
+   const option=element('option','',count+(count===1?' color':' colors'));option.value=String(count);countSelect.append(option);
   }
   countSelect.value=String(colors.length);
   countSelect.addEventListener('change',()=>{
@@ -51,7 +51,7 @@ export function colorSwatchCard(control:SwatchSpec,state:SwatchState):Component<
   heading.root.append(select);
  }
  colors.forEach((color,index)=>{
-  const label='颜色 '+(index+1);
+  const label='Color '+(index+1);
   const swatch=element('span','plugin-color-swatch');
   swatch.style.backgroundColor=color;
   const picker=element('input','');
@@ -75,8 +75,8 @@ export function colorSwatchCard(control:SwatchSpec,state:SwatchState):Component<
    return stepper;
   };
   row.append(
-   step('减少颜色','minus',()=>colors.length>palette.minColors,()=>{colors.pop();}),
-   step('添加颜色','plus',()=>colors.length<palette.maxColors,()=>{colors.push(colors.at(-1)!);}),
+   step('Remove color','minus',()=>colors.length>palette.minColors,()=>{colors.pop();}),
+   step('Add color','plus',()=>colors.length<palette.maxColors,()=>{colors.push(colors.at(-1)!);}),
   );
  }
  const updates=deferDuringGesture((next:SwatchState)=>{

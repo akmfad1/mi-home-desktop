@@ -2,14 +2,14 @@ import type {DesktopPadding} from '../desktop-widgets';
 
 export type SettingsList='monitor'|'homeHidden'|'hidden'|'hiddenRooms';
 export const settingsCategories=[
- {id:'application',title:'应用与启动',home:false},
- {id:'display',title:'显示与排列',home:true},
- {id:'desktop',title:'桌面卡片',home:false},
- {id:'monitor',title:'监控设置',home:false},
+ {id:'application',title:'App and startup',home:false},
+ {id:'display',title:'Display and arrangement',home:true},
+ {id:'desktop',title:'Desktop cards',home:false},
+ {id:'monitor',title:'Monitor settings',home:false},
  {id:'mcp',title:'MCP',home:false},
- {id:'plugins',title:'插件',home:false},
- {id:'hidden',title:'隐藏页面',home:true},
- {id:'about',title:'关于',home:false},
+ {id:'plugins',title:'Plugins',home:false},
+ {id:'hidden',title:'Hidden',home:true},
+ {id:'about',title:'About',home:false},
 ]as const;
 export type SettingsCategory=typeof settingsCategories[number]['id'];
 /** Transient UI only: never serialize with home or media preferences. */

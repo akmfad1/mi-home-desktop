@@ -52,12 +52,12 @@ function pluginTitle(name:string,version:string,detail=false){
 }
 
 function pluginStatus(enabled:boolean){
- return statusBadge(enabled?'已启用':'已停用','plugin-status'+(enabled?' is-enabled':''));
+ return statusBadge(enabled?'Enabled':'Disabled','plugin-status'+(enabled?' is-enabled':''));
 }
 
 function pluginSwitch(controller:PluginsController,{manifest,enabled}:InstalledPlugin){
  const {id,name}=manifest;
- const toggle=settingsSwitch('启用 '+name,enabled,next=>{
+ const toggle=settingsSwitch('Enable '+name,enabled,next=>{
   void controller.setInstalled({type:'enable',id,enabled:next},id);
  });
  toggle.dataset.focusKey=id+'-enable';
@@ -66,12 +66,12 @@ function pluginSwitch(controller:PluginsController,{manifest,enabled}:InstalledP
 }
 
 function confirmUninstall(controller:PluginsController,id:string,name:string,key:string){
- controller.confirm('确定卸载 '+name+'？此操作会移除本地插件包和安装记录。','卸载',
+ controller.confirm('Uninstall '+name+'? This removes the local plugin package and its install record.','Uninstall',
   ()=>void controller.setInstalled({type:'uninstall',id},id),key,true);
 }
 
 function projectAction(controller:PluginsController,id:string,name:string,repo?:string,tag?:string,release=false){
- return iconAction((release?'查看 GitHub Release ':'查看 GitHub 源码 ')+name,id+(release?'-release':'-source'),
+ return iconAction((release?'View GitHub release of ':'View GitHub source of ')+name,id+(release?'-release':'-source'),
   icon(release?'logout':'github'),()=>{if(repo)void controller.openProject(repo,tag);},controller.busy||!repo||(release&&!tag));
 }
 
@@ -80,13 +80,13 @@ function installedRow(controller:PluginsController,plugin:InstalledPlugin){
  const update=controller.availableUpdate(plugin);
  const meta=element('div','plugin-installed-meta',pluginStatus(enabled));
  if(description)meta.append(element('span','plugin-meta-separator','·'),element('span','plugin-summary',description));
- const updateButton=update?command('更新',id+'-row-update',
+ const updateButton=update?command('Update',id+'-row-update',
   ()=>controller.showUpdate(plugin,id+'-row-update'),controller.busy,true):null;
  updateButton?.classList.add('plugin-update-action');
  const controls=element('div','plugin-row-actions',updateButton,element('div','plugin-icon-actions',
-  iconAction('设置 '+name,id+'-settings',icon('settings'),()=>controller.showPluginSettings(id),controller.busy),
+  iconAction('Settings for '+name,id+'-settings',icon('settings'),()=>controller.showPluginSettings(id),controller.busy),
   projectAction(controller,id,name,origin.kind==='gitHub'?origin.source.repo:undefined),
-  iconAction('卸载 '+name,id+'-uninstall',icon('trash'),()=>confirmUninstall(controller,id,name,id+'-uninstall'),controller.busy)),
+  iconAction('Uninstall '+name,id+'-uninstall',icon('trash'),()=>confirmUninstall(controller,id,name,id+'-uninstall'),controller.busy)),
   pluginSwitch(controller,plugin));
  return element('div','settings-row plugin-list-row plugin-installed-row',
   pluginBadge(plugin),element('div','plugin-row-copy',
@@ -119,10 +119,10 @@ function configurationRow(controller:PluginsController,plugin:InstalledPlugin,fi
   input.addEventListener('change',()=>{if(editor.reportValidity())save(field.kind==='number'?editor.valueAsNumber:editor.value);});
  }
  input.disabled=controller.busy;input.dataset.focusKey=plugin.manifest.id+'-setting-'+field.id;
- return row(field.label,field.kind==='secret'&&value===true?'已设置':'',input);
+ return row(field.label,field.kind==='secret'&&value===true?'Set':'',input);
 }
 function operationRow(controller:PluginsController,plugin:InstalledPlugin,action:PluginAction){
- const run=command('运行',plugin.manifest.id+'-run-'+action.id,
+ const run=command('Run',plugin.manifest.id+'-run-'+action.id,
   ()=>void controller.invoke(plugin,action.id),controller.busy||!plugin.enabled);
  const result=controller.actionResults.get(action.id);
  const detail=action.kind==='http'?action.method+' '+action.url:'';
@@ -131,7 +131,7 @@ function operationRow(controller:PluginsController,plugin:InstalledPlugin,action
 
 function pluginDetail(controller:PluginsController,plugin:InstalledPlugin,deviceRooms?:PluginDeviceRooms){
  const {manifest,origin,enabled,rollback}=plugin,{id,name,version,description}=manifest;
- const back=command('返回插件列表','plugins-detail-back',()=>controller.showPluginSettings(),controller.busy);
+ const back=command('Back to plugins','plugins-detail-back',()=>controller.showPluginSettings(),controller.busy);
  back.classList.add('plugin-detail-back');
  back.prepend(icon('back'));
  const header=element('div','settings-row plugin-list-row plugin-detail-header',
@@ -141,37 +141,37 @@ function pluginDetail(controller:PluginsController,plugin:InstalledPlugin,device
   element('p','settings-row-description plugin-detail-summary',description):null);
  const content:HTMLElement[]=[back,summary];
  if(deviceRooms && manifest.devices.length){
-  const roomSelect=dropdownSelect({label:'设备显示房间',className:'settings-select plugin-room-select',
+  const roomSelect=dropdownSelect({label:'Room for devices',className:'settings-select plugin-room-select',
    options:deviceRooms.choices.map(room=>({value:room.id,label:room.name})),value:deviceRooms.selected(id),
    change:room=>deviceRooms.move(id,room)});
   roomSelect.dataset.focusKey=id+'-display-room';
   roomSelect.disabled=deviceRooms.choices.length<2||controller.busy;
-  content.push(settingsGroup('设备管理',element('div','settings-card',
-   row('设备显示房间',deviceRooms.homeName??'',roomSelect),
-   row('设备','查看连接状态和可调节的设备功能',
-    command('查看设备',id+'-room',()=>deviceRooms.open(id),!enabled||controller.busy,true)))));
+  content.push(settingsGroup('Devices',element('div','settings-card',
+   row('Room for devices',deviceRooms.homeName??'',roomSelect),
+   row('Devices','View connection status and adjustable device features',
+    command('View devices',id+'-room',()=>deviceRooms.open(id),!enabled||controller.busy,true)))));
  }
  const fields=manifest.extensions?.settings??[];
- if(fields.length)content.push(settingsGroup('插件配置',element('div','settings-card',...fields.map(field=>configurationRow(controller,plugin,field)))));
+ if(fields.length)content.push(settingsGroup('Plugin configuration',element('div','settings-card',...fields.map(field=>configurationRow(controller,plugin,field)))));
  const actions=manifest.extensions?.actions??[];
- if(actions.length)content.push(settingsGroup('插件操作',element('div','settings-card',...actions.map(action=>operationRow(controller,plugin,action)))));
+ if(actions.length)content.push(settingsGroup('Plugin actions',element('div','settings-card',...actions.map(action=>operationRow(controller,plugin,action)))));
  const management:HTMLElement[]=[];
  const update=controller.availableUpdate(plugin);
  if(origin.kind==='gitHub'||update){
   const choose=()=>controller.showUpdate(plugin,id+'-versions');
-  management.push(row('插件更新','',
-   command('检查更新',id+'-update',()=>void controller.checkUpdate(id),controller.busy),
-   command(update?'更新':'历史版本',id+'-versions',choose,controller.busy,!!update)));
+  management.push(row('Plugin updates','',
+   command('Check for updates',id+'-update',()=>void controller.checkUpdate(id),controller.busy),
+   command(update?'Update':'Earlier versions',id+'-versions',choose,controller.busy,!!update)));
  }
- if(rollback)management.push(row('版本回退','',command('回退',id+'-rollback',()=>{
-  controller.confirm('回退 '+name+' 到上一个验证通过的版本？','回退',
+ if(rollback)management.push(row('Roll back','',command('Roll back',id+'-rollback',()=>{
+  controller.confirm('Roll '+name+' back to the last verified version?','Roll back',
    ()=>void controller.setInstalled({type:'rollback',id},id),id+'-rollback');
  },controller.busy)));
- const uninstall=command('卸载',id+'-detail-uninstall',
+ const uninstall=command('Uninstall',id+'-detail-uninstall',
   ()=>confirmUninstall(controller,id,name,id+'-detail-uninstall'),controller.busy);
  uninstall.classList.add('plugin-destructive');
- management.push(row('卸载插件','',uninstall));
- content.push(settingsGroup('插件管理',element('div','settings-card',...management)));
+ management.push(row('Uninstall plugin','',uninstall));
+ content.push(settingsGroup('Plugin management',element('div','settings-card',...management)));
  return content;
 }
 
@@ -182,10 +182,10 @@ function catalogRow(controller:PluginsController,entry:PluginDirectoryEntry,inst
   element('span','plugin-catalog-origin',element('span','plugin-catalog-repo',repo),
    element('span','plugin-catalog-release','GitHub Release')),
   category?element('span','plugin-category',category):null);
- const install=installed||uninstallFirst?element('span','plugin-catalog-pill plugin-installed-pill',uninstallFirst?'需先卸载':'已安装'):
-  command('安装','plugins-catalog-'+id,()=>controller.showInstall(entry,'plugins-catalog-'+id),controller.busy);
+ const install=installed||uninstallFirst?element('span','plugin-catalog-pill plugin-installed-pill',uninstallFirst?'Uninstall first':'Installed'):
+  command('Install','plugins-catalog-'+id,()=>controller.showInstall(entry,'plugins-catalog-'+id),controller.busy);
  install.classList.add('plugin-catalog-pill');
- if(install instanceof HTMLButtonElement)install.setAttribute('aria-label','安装 '+name);
+ if(install instanceof HTMLButtonElement)install.setAttribute('aria-label','Install '+name);
  return element('div','settings-row plugin-list-row plugin-catalog-row',
   pluginBadge(installed,entry.iconPng),
   element('div','plugin-row-copy',pluginTitle(name,version),
@@ -202,10 +202,10 @@ function installedList(controller:PluginsController){
    pluginBadge(),element('div','plugin-row-copy',pluginTitle(id,''),
     element('span','settings-row-description',issue.message)),
    element('div','plugin-row-actions',
-    iconAction('卸载 '+id,id+'-remove',icon('trash'),()=>confirmUninstall(controller,id,id,id+'-remove'),controller.busy))));
+    iconAction('Uninstall '+id,id+'-remove',icon('trash'),()=>confirmUninstall(controller,id,id,id+'-remove'),controller.busy))));
  }
- const empty=rows.length?element('p','settings-empty plugin-message','没有匹配的插件'):
-  row('还没有安装插件','',command('打开商店','plugins-find',()=>controller.choose('discover'),controller.busy));
+ const empty=rows.length?element('p','settings-empty plugin-message','No matching plugins'):
+  row('No plugins installed yet','',command('Open store','plugins-find',()=>controller.choose('discover'),controller.busy));
  return {content:element('div','settings-card plugin-list',...rows,empty),rows,empty};
 }
 
@@ -213,19 +213,19 @@ function storeList(controller:PluginsController){
  const byId=new Map(controller.installed.installed.map(plugin=>[plugin.manifest.id,plugin]));
  const legacy=new Set(controller.installed.broken.filter(item=>item.issue.kind==='pluginLegacyApi').map(item=>item.id));
  const rows=controller.directory.map(entry=>catalogRow(controller,entry,byId.get(entry.id),legacy.has(entry.id)));
- const empty=element('p','settings-empty plugin-message',controller.directoryLoading?'正在读取目录':
-  rows.length?'没有匹配的插件':'暂无已收录插件');
+ const empty=element('p','settings-empty plugin-message',controller.directoryLoading?'Reading the directory':
+  rows.length?'No matching plugins':'No listed plugins yet');
  if(!controller.directoryLoading&&!rows.length)empty.classList.add('plugin-store-empty');
  const list=element('div','settings-card plugin-list',...rows);
- const local=command('本地上传','plugins-file',()=>void controller.requestPreview({type:'previewFile'},'plugins-file'),controller.busy);
+ const local=command('Upload local file','plugins-file',()=>void controller.requestPreview({type:'previewFile'},'plugins-file'),controller.busy);
  local.prepend(settingsContentIcon('folder-open'));
- const header=element('header','plugin-store-heading',element('h2','settings-group-title','收录目录'),local);
- const direct=command('查看插件','plugins-repository-preview',
+ const header=element('header','plugin-store-heading',element('h2','settings-group-title','Plugin directory'),local);
+ const direct=command('View plugin','plugins-repository-preview',
   ()=>void controller.requestPreview({type:'previewLink',link:controller.search.discover.trim()},'plugins-repository-preview'),controller.busy);
- const source=element('div','settings-card plugin-direct-source',row('GitHub 插件','',direct));
+ const source=element('div','settings-card plugin-direct-source',row('GitHub plugin','',direct));
  source.hidden=true;
  const retry=controller.discoveryError?element('div','settings-error plugin-message',
-  element('span','',controller.discoveryError),command('重试','plugins-directory-retry',()=>void controller.discover(),controller.busy)):null;
+  element('span','',controller.discoveryError),command('Retry','plugins-directory-retry',()=>void controller.discover(),controller.busy)):null;
  return {content:element('section','settings-group plugin-store',header,source,retry,list,empty),rows,empty,source,list};
 }
 
@@ -235,18 +235,18 @@ function listView(controller:PluginsController){
  const {tab}=controller,store=tab==='discover'?storeList(controller):undefined;
  const {content,rows,empty}=store??installedList(controller);
  const tabs=segmentedButtons([
-  {value:'installed' as const,label:'已安装',focusKey:'plugins-tab-installed',
+  {value:'installed' as const,label:'Installed',focusKey:'plugins-tab-installed',
    suffix:element('span','plugin-tab-count',String(controller.installed.installed.length+controller.installed.broken.length))},
-  {value:'discover' as const,label:'商店',focusKey:'plugins-tab-discover',
+  {value:'discover' as const,label:'Store',focusKey:'plugins-tab-discover',
    suffix:element('span','plugin-tab-count',String(controller.directory.length||(controller.directoryLoading||controller.discoveryError?'—':0)))},
- ],{label:'插件列表',className:'plugin-tabs',buttonClass:'plugin-tab',role:'group'},
+ ],{label:'Plugin list',className:'plugin-tabs',buttonClass:'plugin-tab',role:'group'},
  {value:tab,disabled:controller.busy,select:key=>controller.choose(key)}).root;
  const search=element('input');
  search.type='search';
  search.className='plugin-search-input';
  search.dataset.focusKey='plugins-search';
- search.placeholder='搜索插件';
- search.setAttribute('aria-label',store?'搜索插件或粘贴 GitHub 链接':'搜索插件');
+ search.placeholder='Search plugins';
+ search.setAttribute('aria-label',store?'Search plugins or paste a GitHub link':'Search plugins');
  search.maxLength=512;
  search.value=controller.search[tab];
  const searchBox=element('label','plugin-search',icon('search'),search);
@@ -276,8 +276,8 @@ function focusAfterRender(page:HTMLElement,controller:PluginsController,key:stri
 }
 
 function pluginDialog(title:string,close:()=>void,busy:boolean,body:HTMLElement,confirm:HTMLButtonElement,cancelKey='plugins-cancel'){
- const dismiss=iconAction('关闭','plugins-dialog-close',icon('close'),close,busy);
- const cancel=command('取消',cancelKey,close,busy);
+ const dismiss=iconAction('Close','plugins-dialog-close',icon('close'),close,busy);
+ const cancel=command('Cancel',cancelKey,close,busy);
  cancel.autofocus=!busy;
  const heading=element('h2','plugin-dialog-title',title);
  heading.id='plugin-dialog-title';
@@ -309,15 +309,15 @@ function appendVersions(body:HTMLElement,controller:PluginsController,state:Vers
   return element('label','plugin-version-choice',radio,element('span','',label),
    version?element('span','plugin-dialog-secondary','v'+version):null);
  };
- const choices=element('fieldset','plugin-version-choices',element('legend','','版本'),
-  element('div','plugin-version-options',versionChoice('最新稳定版',latest?.version,false),
-   versionChoice('选择历史版本',undefined,true)));
+ const choices=element('fieldset','plugin-version-choices',element('legend','','Version'),
+  element('div','plugin-version-options',versionChoice('Latest stable',latest?.version,false),
+   versionChoice('Choose an earlier version',undefined,true)));
  body.append(choices);
  if(history){
-  if(loading)body.append(element('p','plugin-dialog-secondary','正在读取历史版本…'));
+  if(loading)body.append(element('p','plugin-dialog-secondary','Reading earlier versions…'));
   else if(releases?.length){
    const select=dropdownSelect({
-    label:'历史版本',
+    label:'Earlier versions',
     className:'settings-select plugin-release-select',
     options:releases.map(release=>({value:release.tag,label:'v'+release.version})),
     value:selected,
@@ -326,7 +326,7 @@ function appendVersions(body:HTMLElement,controller:PluginsController,state:Vers
    select.dataset.focusKey='plugins-release-select';
    select.disabled=busy;
    body.append(select);
-  }else if(!error)body.append(element('p','plugin-dialog-secondary','暂无可选历史版本'));
+  }else if(!error)body.append(element('p','plugin-dialog-secondary','No earlier versions available'));
  }
 }
 
@@ -339,36 +339,36 @@ function appendDialogError(body:HTMLElement,error?:string){
 function updateDialog(controller:PluginsController,state:NonNullable<PluginsController['updateDialog']>){
  const {plugin,latest,history,loading,selected,error,incompatible}=state,{busy}=controller;
  const body=element('div','plugin-dialog-body',element('p','plugin-dialog-summary',
-  plugin.manifest.name+' · 已安装 v'+plugin.manifest.version));
+  plugin.manifest.name+' · installed v'+plugin.manifest.version));
  appendVersions(body,controller,state);
  appendDialogError(body,error);
- const confirm=command(busy?'正在更新…':'更新','plugins-confirm-update',
+ const confirm=command(busy?'Updating…':'Update','plugins-confirm-update',
   ()=>void controller.updatePlugin(),busy||incompatible||(history?loading||!selected:!latest),true);
- return pluginDialog('更新插件',()=>controller.closeUpdate(),busy,body,confirm);
+ return pluginDialog('Update plugin',()=>controller.closeUpdate(),busy,body,confirm);
 }
 
 function installDialog(controller:PluginsController,state:NonNullable<PluginsController['installDialog']>){
  const {entry,preview,step,history,loading,selected,error}=state,{busy}=controller;
  const {name,version}=preview?.manifest??entry!;
  const origin=preview?.origin,repo=origin?.kind==='gitHub'?origin.source.repo:entry?.repo;
- const source=repo??'本地 ZIP';
+ const source=repo??'local ZIP';
  const body=element('div','plugin-dialog-body');
  const close=()=>controller.closeInstall();
  let confirm:HTMLButtonElement;
  if(step==='select'){
   const chosenVersion=history?state.releases?.find(release=>release.tag===selected)?.version:entry?.version??version;
   const target=(entry?.name??name)+(chosenVersion?' v'+chosenVersion:'');
-  const action=entry?`从${history?' GitHub ':'插件注册表'}下载 ${target} 并安装`:`安装 ${target}`;
-  body.append(element('p','plugin-dialog-summary',`将${action}到本地插件目录，是否继续？`));
+  const action=entry?`download ${target} from ${history?'GitHub':'the plugin registry'} and install it`:`install ${target}`;
+  body.append(element('p','plugin-dialog-summary',`This will ${action} into the local plugin folder. Continue?`));
   if(entry)appendVersions(body,controller,state);
   if(repo){
-   const release=button('查看 GitHub Release','plugin-release-link',
+   const release=button('View GitHub release','plugin-release-link',
     ()=>void controller.openProject(repo,history?state.selected:entry?.tag??(origin?.kind==='gitHub'?origin.source.tag:undefined)));
    release.dataset.focusKey='plugins-install-release';
    release.disabled=busy;
    body.append(release);
   }else body.append(element('p','plugin-dialog-secondary',source));
-  confirm=command(busy?'正在准备…':'安装','plugins-confirm-install',
+  confirm=command(busy?'Preparing…':'Install','plugins-confirm-install',
    ()=>void controller.install(),busy||state.incompatible||(history&&(loading||!selected)),true);
  }else{
   const required=preview?.confirmation??'';
@@ -376,32 +376,32 @@ function installDialog(controller:PluginsController,state:NonNullable<PluginsCon
    element('span','plugin-dialog-secondary',source)));
   if(step==='risk'){
    const local=preview?.origin.kind==='file';
-   const riskHeading=local&&preview.systemAccess?'此本地插件请求控制电脑硬件':
-    local&&preview.bleGattWrite?'此本地插件请求向蓝牙外设发送命令':
-    local&&preview.restrictedHid?'此本地插件请求访问受限 HID 集合':'此插件来自第三方发布者';
+   const riskHeading=local&&preview.systemAccess?'This local plugin asks to control computer hardware':
+    local&&preview.bleGattWrite?'This local plugin asks to send commands to Bluetooth peripherals':
+    local&&preview.restrictedHid?'This local plugin asks to access restricted HID collections':'This plugin comes from a third-party publisher';
    const warning=element('p','plugin-install-warning',icon('warning'),
     element('strong','',riskHeading));
    const requested=preview?.manifest.extensions?.permissions??[];
-   const names:Record<string,string>={hid:'HID 外设读写',bluetoothStatus:'蓝牙状态',bleGatt:'蓝牙外设读写',hostTelemetry:'本机硬件指标',wmi:'Windows 硬件管理',ioctl:'系统驱动操作',display:'屏幕刷新率',gpu:'独立显卡功耗控制',https:'HTTPS 请求',localHttp:'局域网设备读写',serial:'USB 串口读写'};
-   const details=[requested.length?'请求权限：'+requested.map(p=>names[p]??p).join('、'):'请核对插件声明的操作及访问范围。','请在信任发布者及安装包来源时继续。'];
+   const names:Record<string,string>={hid:'HID peripheral access',bluetoothStatus:'Bluetooth status',bleGatt:'Bluetooth peripheral access',hostTelemetry:'Local hardware metrics',wmi:'Windows hardware management',ioctl:'System driver operations',display:'Screen refresh rate',gpu:'Discrete GPU power control',https:'HTTPS requests',localHttp:'LAN device access',serial:'USB serial port access'};
+   const details=[requested.length?'Requested permissions: '+requested.map(p=>names[p]??p).join(', '):'Please review the actions and access the plugin declares.','Continue only if you trust the publisher and the package source.'];
    body.append(warning,element('ul','plugin-install-risks',...details.map(text=>element('li','',text))));
-   confirm=command('我已阅读并理解风险','plugins-acknowledge-risk',
+   confirm=command('I have read and understand the risks','plugins-acknowledge-risk',
     ()=>void controller.acknowledgeInstallRisk(),busy,true);
   }else{
    const input=element('input','plugin-install-input');
    input.type='text';input.autocomplete='off';input.spellcheck=false;input.value=state.typed;input.disabled=busy;
    input.dataset.focusKey='plugins-install-input';
    const label=element('label','plugin-install-label',
-    element('span','','输入确认文本后安装'),element('code','',required),input);
+    element('span','','Type the confirmation text to install'),element('code','',required),input);
    body.append(label);
-   confirm=command(busy?'正在安装…':'安装此插件','plugins-confirm-install',
+   confirm=command(busy?'Installing…':'Install this plugin','plugins-confirm-install',
     ()=>void controller.install(),busy||state.typed!==required,true);
    input.addEventListener('input',()=>{state.typed=input.value;confirm.disabled=busy||state.typed!==required;});
    input.addEventListener('keydown',event=>{if(event.key==='Enter'&&!confirm.disabled){event.preventDefault();confirm.click();}});
   }
  }
  appendDialogError(body,error);
- return pluginDialog(state.updating?'更新插件':'安装插件',close,busy,body,confirm,'plugins-cancel-install');
+ return pluginDialog(state.updating?'Update plugin':'Install plugin',close,busy,body,confirm,'plugins-cancel-install');
 }
 
 export function pluginsSettings(controller:PluginsController,deviceRooms?:PluginDeviceRooms){
@@ -409,19 +409,19 @@ export function pluginsSettings(controller:PluginsController,deviceRooms?:Plugin
  const page=element('div','settings-groups plugins-panel');
  if(controller.error)page.append(element('p','settings-error',controller.error));
  if(!controller.ready){
-  if(controller.error)page.append(command('重试','plugins-retry',()=>void controller.open()));
+  if(controller.error)page.append(command('Retry','plugins-retry',()=>void controller.open()));
   return page;
  }
  if(controller.confirmation?.modal){
   const {message,label}=controller.confirmation;
   const confirm=command(label,'plugins-confirm',()=>controller.decide(true),controller.busy,true);
   confirm.classList.add('plugin-danger-action');
-  page.append(pluginDialog('卸载插件',()=>controller.decide(false),controller.busy,
+  page.append(pluginDialog('Uninstall plugin',()=>controller.decide(false),controller.busy,
    element('div','plugin-dialog-body',element('p','plugin-dialog-summary',message)),confirm));
  }else if(controller.confirmation){
   const {message,label}=controller.confirmation;
-  const card=settingsGroup('确认操作',element('div','settings-card',row(message,'',
-   command('取消','plugins-cancel',()=>controller.decide(false)),
+  const card=settingsGroup('Confirm action',element('div','settings-card',row(message,'',
+   command('Cancel','plugins-cancel',()=>controller.decide(false)),
    command(label,'plugins-confirm',()=>controller.decide(true),controller.busy,true))));
   card.setAttribute('role','group');
   page.append(card);

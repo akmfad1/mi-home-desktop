@@ -397,7 +397,7 @@ export class MonitorWall {
   const backdrop=element('div','monitor-detail-backdrop',loading);
   const opening={tile,revision,root,returnTo};
   this.detailOpening=opening;
-  root.setAttribute('aria-label',tile.device.name+'Device details');
+  root.setAttribute('aria-label',tile.device.name+' device details');
   root.addEventListener('cancel',e=>{e.preventDefault();this.handleEscape();});
   dismissOnBackdrop(backdrop,()=>{
    if(this.detailOpening===opening||this.detail?.root===root&&!tile.page.dismissPopup())void this.closeDetail();

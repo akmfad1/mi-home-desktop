@@ -16,9 +16,9 @@ impl Session {
     fn user(&self)->&str { match self {Self::Mijia(c)=>&c.user_id,Self::OAuth(c)=>&c.user_id} }
     fn encode(&self)->Result<Zeroizing<String>> { Ok(Zeroizing::new(match self {Self::Mijia(c)=>serde_json::to_string(c),Self::OAuth(c)=>serde_json::to_string(c)}.map_err(|_|failure())?)) }
 }
-fn required()->AppError { AppError::new("assistantAuthorizationRequired","请验证当前小米账号以重新连接助手。",false) }
-fn account_verification()->AppError { AppError::new("assistantSsoVerificationRequired","请重新验证当前小米账号以补全登录凭据。",false) }
-fn failure()->AppError { AppError::new("accountSsoStore","无法读取或保存账号安全凭据。",false) }
+fn required()->AppError { AppError::new("assistantAuthorizationRequired","Please verify the current Xiaomi account to reconnect the assistant.",false) }
+fn account_verification()->AppError { AppError::new("assistantSsoVerificationRequired","Please verify the current Xiaomi account again to complete the sign-in credentials.",false) }
+fn failure()->AppError { AppError::new("accountSsoStore","Could not read or save the account security credentials.",false) }
 fn secret(s:&str)->bool { !s.is_empty()&&s.len()<=32768&&s.bytes().all(|b|b.is_ascii_graphic()&&!matches!(b,b'"'|b','|b';'|b'\\')) }
 
 pub trait Store:Send+Sync {
@@ -98,7 +98,7 @@ impl AccountSso {
         self.store.delete(&binding.scope,"assistant-opt-out")?;self.store.delete(&binding.scope,Sid::OAuth.key())?;Ok(())
     }
     pub async fn remember_oauth(&self,c:&Credentials,epoch:u64,oauth:&OAuthCredentials)->Result<()> {
-        if oauth.user_id!=c.user_id||!secret(&oauth.service_token){return Err(AppError::new("assistantAccountMismatch","助手授权账号与当前登录不一致。",false))}
+        if oauth.user_id!=c.user_id||!secret(&oauth.service_token){return Err(AppError::new("assistantAccountMismatch","The assistant authorization account does not match the current sign-in.",false))}
         let binding=self.bind(c,epoch).await?;let current=self.current.lock().await;Self::check(&current,&binding)?;
         if self.store.read(&binding.scope,"assistant-opt-out")?.is_some(){return Err(required())}
         let raw=Zeroizing::new(serde_json::to_string(oauth).map_err(|_|failure())?);self.store.write(&binding.scope,Sid::OAuth.key(),&raw)
@@ -126,7 +126,7 @@ impl AccountSso {
         let base:AccountSecret=serde_json::from_str(&raw).map_err(|_|failure())?;
         if base.user!=binding.user||base.region!=c.region||!secret(&base.pass){return Err(account_verification())}
         let session=self.wire.exchange(c,Zeroizing::new(base.pass.clone()),sid,binding.cancel.clone()).await?;
-        if session.user()!=binding.user{return Err(AppError::new("assistantAccountMismatch","账号验证结果不一致。",false))}
+        if session.user()!=binding.user{return Err(AppError::new("assistantAccountMismatch","The account verification results do not match.",false))}
         let current=self.current.lock().await;Self::check(&current,&binding)?;
         if sid==Sid::OAuth&&self.store.read(&binding.scope,"assistant-opt-out")?.is_some(){return Err(required())}
         self.store.write(&binding.scope,sid.key(),&session.encode()?)?;

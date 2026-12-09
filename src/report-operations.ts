@@ -73,8 +73,8 @@ export class ReportOperations<R,C>{
  private send(e:Entry<R>,key:string,change:C){
   const revision=e.ops.get(key)?.revision;
   const job=e.tail.then(async()=>{
-   if(e.ops.get(key)?.revision!==revision||!e.ops.get(key)?.pending)return {outcome:'pending' as const,message:'已由最新操作替代'};
-   try{if(!e.alive)throw{kind:'staleContext',message:'设备已关闭，未发送排队操作。'};if(!e.actual)throw {kind:'unavailable',message:'设备状态尚未读取。'};let gating:R=e.actual;for(const[,op]of [...e.ops.entries()].sort((a,b)=>a[1].revision-b[1].revision))if(op.pending&&op.revision<(revision??0))gating=this.adapter.project(gating,op.target as unknown as C);if(this.adapter.allowed&&!this.adapter.allowed(gating,change))throw{kind:'dependencyFailed',message:''};
+   if(e.ops.get(key)?.revision!==revision||!e.ops.get(key)?.pending)return {outcome:'pending' as const,message:'Replaced by a newer action'};
+   try{if(!e.alive)throw{kind:'staleContext',message:'The device was closed, so queued actions were not sent.'};if(!e.actual)throw {kind:'unavailable',message:'The device state has not been read yet.'};let gating:R=e.actual;for(const[,op]of [...e.ops.entries()].sort((a,b)=>a[1].revision-b[1].revision))if(op.pending&&op.revision<(revision??0))gating=this.adapter.project(gating,op.target as unknown as C);if(this.adapter.allowed&&!this.adapter.allowed(gating,change))throw{kind:'dependencyFailed',message:''};
     const version=e.ops.version,sequence=++e.sequence,result=await this.adapter.send(e.context,e.actual,change);
     this.apply(e,result.report,version,sequence);
     const confirmed=result.confirmed&&sequence===e.applied&&this.adapter.matches(result.report,change);

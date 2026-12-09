@@ -64,7 +64,7 @@ export function speakerPage(p:Props):HTMLElement {
  if(transport.childElementCount)controls.append(transport);
  if(!controls.childElementCount)return deviceUnavailablePage(p.device,p.back);
  const back=button('','page-icon-button',p.back,'back');
- back.setAttribute('aria-label','返回家庭');
+ back.setAttribute('aria-label','Back to home');
  const page=element('section','device-page page-speaker',
    element('header','device-page-header',back,element('div','device-page-title',element('h2','',p.device.name))),
    element('div','device-page-scroll device-controls-region',

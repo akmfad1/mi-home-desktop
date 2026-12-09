@@ -10,12 +10,12 @@ export function updateSceneShortcutPicker(dialog:HTMLDialogElement,scenes:readon
  updates.get(dialog)?.(scenes,rooms,loading);
 }
 export function sceneShortcutPicker(scenes:readonly HomeScene[],rooms:readonly Room[],added:(ids:string[])=>void,closed:()=>void,loading=false):HTMLDialogElement{
- const dialog=element('dialog','scene-shortcut-picker'),selected=new Set<string>();dialog.setAttribute('aria-label','添加自动化');
- const close=()=>dialog.close();const cancel=button('','scene-picker-close',close);cancel.append(officialIcon('home:arrange-cancel'));cancel.setAttribute('aria-label','关闭');
- const heading=element('header','scene-picker-heading',element('h2','','添加自动化'),cancel),list=element('div','scene-picker-list');
- list.tabIndex=0;list.setAttribute('role','region');list.setAttribute('aria-label','按房间选择自动化');
- const done=button('添加','scene-picker-done',()=>{if(selected.size){added([...selected]);close();}});
- const count=()=>{done.disabled=!selected.size;done.querySelector('span')!.textContent=selected.size?`添加（${selected.size}）`:'添加';};
+ const dialog=element('dialog','scene-shortcut-picker'),selected=new Set<string>();dialog.setAttribute('aria-label','Add automation');
+ const close=()=>dialog.close();const cancel=button('','scene-picker-close',close);cancel.append(officialIcon('home:arrange-cancel'));cancel.setAttribute('aria-label','Close');
+ const heading=element('header','scene-picker-heading',element('h2','','Add automation'),cancel),list=element('div','scene-picker-list');
+ list.tabIndex=0;list.setAttribute('role','region');list.setAttribute('aria-label','Choose automations by room');
+ const done=button('Add','scene-picker-done',()=>{if(selected.size){added([...selected]);close();}});
+ const count=()=>{done.disabled=!selected.size;done.querySelector('span')!.textContent=selected.size?`Add (${selected.size})`:'Add';};
  const render=(scenes:readonly HomeScene[],rooms:readonly Room[],loading:boolean)=>{
   const scroll=list.scrollTop,available=new Set(scenes.map(scene=>scene.id));for(const id of selected)if(!available.has(id))selected.delete(id);
   const choices=new Map<string,HTMLButtonElement[]>();list.replaceChildren();list.setAttribute('aria-busy',String(loading));
@@ -29,14 +29,14 @@ export function sceneShortcutPicker(scenes:readonly HomeScene[],rooms:readonly R
    list.append(section);
   }
   if(!scenes.length){
-   if(loading){const indicator=deviceLoading('自动化',true);indicator.classList.add('scene-picker-loading');list.append(indicator);}
-   else list.append(element('p','scene-picker-empty','暂无可添加的自动化'));
+   if(loading){const indicator=deviceLoading('Automations',true);indicator.classList.add('scene-picker-loading');list.append(indicator);}
+   else list.append(element('p','scene-picker-empty','No automations to add'));
   }
   list.scrollTop=scroll;count();
  };
  updates.set(dialog,render);render(scenes,rooms,loading);
- dialog.append(heading,list,dialogActions([button('取消','scene-picker-cancel',close),done],'scene-picker-footer'));
+ dialog.append(heading,list,dialogActions([button('Cancel','scene-picker-cancel',close),done],'scene-picker-footer'));
  dialog.addEventListener('close',()=>{updates.delete(dialog);dialog.remove();closed();},{once:true});
- mountModal({dialog,label:'添加自动化',close,initial:()=>cancel});
+ mountModal({dialog,label:'Add automation',close,initial:()=>cancel});
  return dialog;
 }

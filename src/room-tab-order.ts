@@ -2,7 +2,7 @@ import type {Room,SessionView} from './types';
 
 export const sceneTabId='@scenes';
 export const deviceTabId='@devices';
-export const deviceTabName='设备';
+export const deviceTabName='Devices';
 export const canHideRoomTab=(id:string)=>id!==sceneTabId&&id!=='*';
 
 export function roomTabOrderKey(session?:SessionView,homeId?:string):string|undefined {

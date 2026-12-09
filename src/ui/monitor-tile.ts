@@ -129,7 +129,7 @@ export class Tile {
    },
    cameraScreenshot:(_c,_id,png)=>this.actions.screenshot(this.revision,png),
   },issue=>this.fail(issue));
-  this.root.dataset.did=device.did;this.label.textContent=actions.label??device.name;this.page.video.setAttribute('aria-label',device.name+'Live view');
+  this.root.dataset.did=device.did;this.label.textContent=actions.label??device.name;this.page.video.setAttribute('aria-label',device.name+' live view');
   this.spinner.setAttribute('aria-hidden','true');this.text.setAttribute('role','status');
   this.retry=button('Reconnect','monitor-retry',()=>{void this.retryConnection();});this.state.append(this.spinner,this.text,this.retry);
   this.qualityButton.setAttribute('aria-description','Change quality');this.qualityButton.setAttribute('aria-label','Change quality');this.qualityButton.setAttribute('aria-expanded','false');this.qualityButton.setAttribute('aria-haspopup','menu');

@@ -62,7 +62,7 @@ impl Grid {
         if !w.is_finite() || w < 120. {
             return Err(AppError::new(
                 "desktopGridTooSmall",
-                "此显示器的可用空间不足以使用该栅格。",
+                "This display does not have enough space for that grid.",
                 false,
             ));
         }

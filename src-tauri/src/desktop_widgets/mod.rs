@@ -301,7 +301,7 @@ impl Widgets {
     }
     pub fn install(app: &tauri::AppHandle) -> Result<()> {
         let path = crate::platform_paths::local_data_dir()
-            .ok_or_else(|| AppError::new("localPreferences", "无法取得组件配置目录。", true))?
+            .ok_or_else(|| AppError::new("localPreferences", "Could not get the widget configuration folder.", true))?
             .join("io.mijiadesktop.client")
             .join("desktop-widgets-v1.json");
         let widgets = Arc::new(Self {
@@ -482,11 +482,11 @@ impl Widgets {
                     None
                 }
             })
-            .ok_or_else(|| AppError::invalid("请指定 widgetId。"))?;
+            .ok_or_else(|| AppError::invalid("Please specify a widgetId."))?;
         if !allowed.contains(&id) {
             return Err(AppError::new(
                 "permissionDenied",
-                "组件只能访问本宿主绑定的设备。",
+                "A widget can only access devices bound to its host.",
                 false,
             ));
         }
@@ -561,7 +561,7 @@ impl Widgets {
             } else if supported {
                 None
             } else {
-                Some("当前系统暂不支持桌面组件。".into())
+                Some("Desktop widgets are not supported on this system.".into())
             },
             pins,
         }
@@ -767,7 +767,7 @@ impl Widgets {
         if !platform::supported() {
             return Err(AppError::new(
                 "desktopWidgetsUnsupported",
-                "当前系统暂不支持桌面组件。",
+                "Desktop widgets are not supported on this system.",
                 false,
             ));
         }
@@ -820,7 +820,7 @@ impl Widgets {
         if screens.is_empty() {
             return Err(AppError::new(
                 "desktopDisabled",
-                "请先在设置 → 桌面卡片中开启至少一个屏幕。",
+                "Please turn on at least one screen in Settings → Desktop cards first.",
                 false,
             ));
         }
@@ -856,7 +856,7 @@ impl Widgets {
                 .ok_or_else(|| {
                     AppError::new(
                         "desktopGridFull",
-                        "此显示器没有可用位置，请先移动卡片或调整栅格。",
+                        "This display has no free spot. Please move a card or change the grid first.",
                         false,
                     )
                 })?;
@@ -1114,7 +1114,7 @@ impl Widgets {
                     view.error = if device.is_none() {
                         Some(AppError::new(
                             "deviceUnavailable",
-                            "设备不可用，请重新固定。",
+                            "The device is unavailable. Please pin it again.",
                             false,
                         ))
                     } else {
@@ -1189,7 +1189,7 @@ impl Widgets {
         }) {
             return Err(AppError::new(
                 "deviceUnavailable",
-                "设备路由已变化，请重新固定。",
+                "The device route changed. Please pin it again.",
                 false,
             ));
         }
@@ -1273,7 +1273,7 @@ impl Widgets {
                     (state.awake == Some(desired), state.awake)
                 } else {
                     let expected = state.awake.ok_or_else(|| {
-                        AppError::new("unavailable", "摄像机状态暂不可用。", true)
+                        AppError::new("unavailable", "The camera state is unavailable right now.", true)
                     })?;
                     let changed = context
                         .change_camera_power(home.into(), generation, did.into(), desired, expected)
@@ -1287,9 +1287,9 @@ impl Widgets {
                 Ok(HomeCardResult {
                     verified,
                     message: if verified {
-                        "设备回读与目标一致。"
+                        "The device read-back matches the target."
                     } else {
-                        "操作仍待确认。"
+                        "The action is still awaiting confirmation."
                     }
                     .into(),
                     card: report.cards.into_iter().find(|c| c.did == did),
@@ -1409,7 +1409,7 @@ fn main_only(window: &WebviewWindow) -> Result<()> {
     } else {
         Err(AppError::new(
             "permissionDenied",
-            "此操作仅供主窗口使用。",
+            "This action is only for the main window.",
             false,
         ))
     }
@@ -1433,7 +1433,7 @@ pub async fn desktop_widget_viewport(
     }
     let viewport = w.host_snapshot(&window)?.viewport;
     if !css_width.is_finite() || !(1. ..=32768.).contains(&css_width) {
-        return Err(AppError::invalid("组件视口尺寸无效。"));
+        return Err(AppError::invalid("The widget viewport size is invalid."));
     }
     if (css_width - viewport.width).abs() > 1.25 {
         let next = (w
@@ -1500,20 +1500,20 @@ pub async fn desktop_widget_geometry(
     let pin = w.pin_for_window(&window, widget_id.as_deref())?;
     w.check_scope(&pin.scope).await?;
     if w.gestures.lock().unwrap().contains_key(&pin.id) {
-        return Err(AppError::new("busy", "请先结束拖动。", true));
+        return Err(AppError::new("busy", "Please finish dragging first.", true));
     }
     let mut geometry = geometry.unwrap_or_else(|| pin.geometry.clone());
     if let Some(size) = size {
         geometry.size = size;
     }
     if geometry.size == crate::preferences::CardSize::Large && geometry.size != pin.geometry.size {
-        if !w.large_available(&pin).await? { return Err(AppError::invalid("此设备没有可用的大卡片布局。")); }
+        if !w.large_available(&pin).await? { return Err(AppError::invalid("This device has no large card layout.")); }
         let current = w.pin_for_window(&window, widget_id.as_deref())?;
         if current.id != pin.id || current.fingerprint != pin.fingerprint || current.geometry != pin.geometry {
             return Err(AppError::stale());
         }
         if w.gestures.lock().unwrap().contains_key(&pin.id) {
-            return Err(AppError::new("busy", "请先结束拖动。", true));
+            return Err(AppError::new("busy", "Please finish dragging first.", true));
         }
     }
     let resize = size.is_some() || geometry.size != pin.geometry.size;
@@ -1603,7 +1603,7 @@ pub async fn desktop_widget_unpin(
 ) -> Result<()> {
     let w = app.state::<Arc<Widgets>>();
     let id = if window.label() == "main" {
-        id.ok_or_else(|| AppError::invalid("请选择组件。"))?
+        id.ok_or_else(|| AppError::invalid("Please choose a widget."))?
     } else {
         w.pin_for_window(&window, widget_id.as_deref().or(id.as_deref()))?
             .id
@@ -1659,7 +1659,7 @@ pub async fn desktop_widget_control(
         )
     };
     if !matches!(intent.as_str(), "on" | "off" | "open" | "close" | "pause") {
-        return Err(AppError::invalid("不支持的卡片操作。"));
+        return Err(AppError::invalid("Unsupported card action."));
     }
     w.control(&home, &did, intent, confirm.unwrap_or(false), origin, pin)
         .await
@@ -1890,7 +1890,7 @@ pub async fn desktop_widget_gesture(
         w.gestures.lock().unwrap().remove(&pin.id);
         w.schedule_hosts();
     } else if change.phase != "arm" {
-        return Err(AppError::invalid("桌面拖动由原生输入接管。"));
+        return Err(AppError::invalid("Desktop dragging is handled by native input."));
     }
     Ok(pin.geometry)
 }
@@ -1923,7 +1923,7 @@ pub async fn desktop_widget_regions(
         || height <= 0.
         || regions.len() > 16
     {
-        return Err(AppError::invalid("卡片输入区域无效。"));
+        return Err(AppError::invalid("The card input area is invalid."));
     }
     let mut normalized = vec![];
     let mut control_ids = std::collections::HashSet::new();
@@ -1938,7 +1938,7 @@ pub async fn desktop_widget_regions(
             || r.x + r.width > width + 1.
             || r.y + r.height > height + 1.
         {
-            return Err(AppError::invalid("卡片输入区域无效。"));
+            return Err(AppError::invalid("The card input area is invalid."));
         }
         normalized.push(input_regions::Region {
             kind: r.kind,

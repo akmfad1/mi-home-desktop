@@ -39,10 +39,10 @@ export function dateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 }
 export function parseDateKey(value: string): Date {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw Error('日期格式无效。');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw Error('Invalid date format.');
   const [year,month,day] = value.split('-').map(Number);
   const date = new Date(year,month-1,day);
-  if (dateKey(date)!==value) throw Error('日期无效。');
+  if (dateKey(date)!==value) throw Error('Invalid date.');
   return date;
 }
 /** Hourly display carries each channel's own last observation forward.
@@ -75,6 +75,6 @@ export function sensorHistorySlots(data:SensorHistory|undefined, referenceTime=D
 }
 
 export function historySlotDescription(slot:HistorySlot,unit:string,precision:number):string {
-  if(slot.high===null)return '暂无记录';
+  if(slot.high===null)return 'No records';
   return `${slot.high.toFixed(precision)}${unit}`;
 }

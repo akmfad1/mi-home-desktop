@@ -34,17 +34,17 @@ export const desktopWidgets={
  menu:(rect:{x:number;y:number;width:number;height:number}|null)=>invoke<void>('desktop_widget_menu',{rect}),
  control:(intent:HomeCardIntent,confirm=false,context?:DeviceContext,widgetId?:string)=>{
   const guard=import.meta.env.DEV?(window as Window&{__MIJIA_UI_TEST_GUARD?:{blocked:number}}).__MIJIA_UI_TEST_GUARD:undefined;
-  if(guard&&!confirm){guard.blocked++;return Promise.reject({kind:'uiTestWriteBlocked',message:'界面验证已阻止原生写入。',retryable:false});}
+  if(guard&&!confirm){guard.blocked++;return Promise.reject({kind:'uiTestWriteBlocked',message:'UI verification blocked a native write.',retryable:false});}
   return invoke<HomeCardResult>('desktop_widget_control',{intent,confirm,...context,widgetId});
  },
  open:(widgetId?:string,fullscreen=false)=>invoke<void>('desktop_widget_open',{widgetId,fullscreen}),
  switchGroup:(widgetId:string,groupId:string,on:boolean,requestId:string,confirmOnly=false)=>{
-  const guard=import.meta.env.DEV?(window as Window&{__MIJIA_UI_TEST_GUARD?:{blocked:number}}).__MIJIA_UI_TEST_GUARD:undefined;if(guard&&!confirmOnly){guard.blocked++;return Promise.reject({kind:'permissionDenied',message:'测试禁止真实设备操作。'});}
+  const guard=import.meta.env.DEV?(window as Window&{__MIJIA_UI_TEST_GUARD?:{blocked:number}}).__MIJIA_UI_TEST_GUARD:undefined;if(guard&&!confirmOnly){guard.blocked++;return Promise.reject({kind:'permissionDenied',message:'Tests may not operate real devices.'});}
   return invoke<import('./types').SwitchGroupResult>('desktop_widget_switch_group',{widgetId,groupId,on,requestId,confirmOnly});
  },
  cardControl:(widgetId:string,change:import('./types').CardControlChange)=>{
   const guard=import.meta.env.DEV?(window as Window&{__MIJIA_UI_TEST_GUARD?:{blocked:number}}).__MIJIA_UI_TEST_GUARD:undefined;
-  if(guard&&!change.confirmOnly){guard.blocked++;return Promise.reject({kind:'uiTestWriteBlocked',message:'界面验证已阻止原生写入。',retryable:false});}
+  if(guard&&!change.confirmOnly){guard.blocked++;return Promise.reject({kind:'uiTestWriteBlocked',message:'UI verification blocked a native write.',retryable:false});}
   return invoke<import('./types').CardControlResult>('desktop_widget_card_control',{widgetId,change});
  },
  gesture:(widgetId:string,phase:'arm'|'begin'|'move'|'end'|'cancel',kind?:'move')=>invoke<WidgetGeometry>('desktop_widget_gesture',{widgetId,change:{phase,kind}}),

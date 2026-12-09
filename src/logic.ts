@@ -16,11 +16,11 @@ export function formatSupported(property: Property): boolean {
 
 export function inputUnsupportedReason(property: Property): string | undefined {
   if (property.unsupportedReason) return property.unsupportedReason;
-  if (!formatSupported(property)) return `暂不支持 ${property.format || '未知'} 格式的输入。`;
+  if (!formatSupported(property)) return `Input in ${property.format || 'unknown'} format is not supported yet.`;
   if (property.valueRange && (property.valueRange.length !== 3 || property.valueRange.some(v => !Number.isFinite(v)) || property.valueRange[0] > property.valueRange[1] || property.valueRange[2] <= 0)) {
-    return '设备描述中的取值范围无效，已禁用写入。';
+    return 'The value range in the device description is invalid, so writing is disabled.';
   }
-  if (property.valueList && property.valueList.length === 0) return '设备描述未提供可选值，已禁用写入。';
+  if (property.valueList && property.valueList.length === 0) return 'The device description provides no choices, so writing is disabled.';
   return undefined;
 }
 
@@ -28,7 +28,7 @@ export function writeUnsupportedReason(property: Property): string | undefined {
   const inputReason = inputUnsupportedReason(property);
   if (inputReason) return inputReason;
   if (property.access.includes('read') && property.code != null && property.code !== 0) {
-    return `设备当前无法读取此属性（代码 ${property.code}），暂不开放写入以免误控。`;
+    return `The device cannot read this property right now (code ${property.code}), so writing is disabled to avoid a wrong command.`;
   }
   return undefined;
 }
@@ -37,29 +37,29 @@ export function coercePropertyInput(property: Property, input: string): Json {
   const unsupported = inputUnsupportedReason(property);
   if (unsupported) throw new Error(unsupported);
   if (property.valueList) {
-    if (!/^\d+$/.test(input)) throw new Error('请选择有效的选项。');
+    if (!/^\d+$/.test(input)) throw new Error('Please choose a valid option.');
     const option = property.valueList[Number(input)];
-    if (!option) throw new Error('请选择有效的选项。');
+    if (!option) throw new Error('Please choose a valid option.');
     return option.value;
   }
   if (property.format === 'string') return input;
   if (property.format === 'bool') {
-    if (input !== 'true' && input !== 'false') throw new Error('请选择开启或关闭。');
+    if (input !== 'true' && input !== 'false') throw new Error('Please choose on or off.');
     return input === 'true';
   }
-  if (input.trim() === '') throw new Error('请输入数值。');
+  if (input.trim() === '') throw new Error('Please enter a number.');
   const value = Number(input);
-  if (!Number.isFinite(value)) throw new Error('请输入有限数值。');
+  if (!Number.isFinite(value)) throw new Error('Please enter a finite number.');
   const bounds = integerBounds[property.format];
   if (bounds && (!Number.isSafeInteger(value) || value < bounds[0] || value > bounds[1])) {
-    throw new Error(`请输入 ${bounds[0]} 至 ${bounds[1]} 范围内的整数。`);
+    throw new Error(`Please enter a whole number from ${bounds[0]} to ${bounds[1]}.`);
   }
   if (property.valueRange) {
     const [min, max, step] = property.valueRange;
-    if (value < min || value > max) throw new Error(`数值须在 ${min} 至 ${max} 之间。`);
+    if (value < min || value > max) throw new Error(`The value must be between ${min} and ${max}.`);
     const steps = (value - min) / step;
     if (Math.abs(steps - Math.round(steps)) > Math.min(1e-4, Math.max(1e-7, Number.EPSILON * Math.abs(steps) * 8))) {
-      throw new Error(`数值须从 ${min} 开始，以 ${step} 为步长。`);
+      throw new Error(`The value must start at ${min} and change in steps of ${step}.`);
     }
   }
   return value;
@@ -77,16 +77,16 @@ export function initialInput(property: Property): string {
 }
 
 export function displayValue(property: Property): string {
-  if (property.access.includes('write') && !property.access.includes('read')) return '不可回读';
-  if (property.code != null && property.code !== 0) return `读取失败（${property.code}）`;
-  if (property.value == null) return property.access.includes('read') ? missingReadingText : '不可读取';
+  if (property.access.includes('write') && !property.access.includes('read')) return 'Cannot be read back';
+  if (property.code != null && property.code !== 0) return `Read failed (${property.code})`;
+  if (property.value == null) return property.access.includes('read') ? missingReadingText : 'Not readable';
   const choice = property.valueList?.find(item => JSON.stringify(item.value) === JSON.stringify(property.value));
   if(modeProperty(property.name,property.description)&&(property.valueList||typeof property.value==='string'))
     return deviceModeLabel(choice?.localizedDescription,choice?.description,
       !property.valueList&&typeof property.value==='string'?property.value:undefined)??missingReadingText;
-  if (choice) return deviceChoiceLabel(choice.description,`选项${property.valueList!.indexOf(choice)+1}`);
-  if (property.value === true) return '开启';
-  if (property.value === false) return '关闭';
+  if (choice) return deviceChoiceLabel(choice.description,`Option ${property.valueList!.indexOf(choice)+1}`);
+  if (property.value === true) return 'On';
+  if (property.value === false) return 'Off';
   if (typeof property.value === 'object') return JSON.stringify(property.value);
   const unit = property.unit && property.unit !== 'none' ? ` ${deviceUnit(property.unit)}` : '';
   return `${property.value}${unit}`;
@@ -94,13 +94,13 @@ export function displayValue(property: Property): string {
 
 export function reportedTime(property: Property): string {
   const stamp = property.lastReported?.updatedAt;
-  if (!stamp || !Number.isFinite(stamp) || stamp < 946684800 || stamp > 4102444800) return '上报时间未知';
+  if (!stamp || !Number.isFinite(stamp) || stamp < 946684800 || stamp > 4102444800) return 'Report time unknown';
   return new Date(stamp * 1000).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
 export function reportedValueText(property: Property): string | undefined {
   if (!property.lastReported || property.lastReported.value == null) return undefined;
-  return `云端记录：${displayValue({ ...property, value: property.lastReported.value, code: 0 })} · ${reportedTime(property)}`;
+  return `Cloud record: ${displayValue({ ...property, value: property.lastReported.value, code: 0 })} · ${reportedTime(property)}`;
 }
 
 export function sameContext(a: DeviceContext | undefined, b: DeviceContext | undefined): boolean {
@@ -121,7 +121,7 @@ export function normalizeError(error: unknown): AppError {
       ...(cameraDiagnostic?{cameraDiagnostic}:{}),
     };
   }
-  return { kind: 'unknown', message: '操作未完成，请稍后重试。', retryable: true };
+  return { kind: 'unknown', message: 'The action did not finish. Please try again later.', retryable: true };
 }
 
 export function isSessionError(error: AppError): boolean {

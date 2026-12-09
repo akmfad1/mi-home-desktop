@@ -78,7 +78,7 @@ impl Widgets {
                     .ok_or_else(|| {
                         AppError::new(
                             "desktopGridFull",
-                            "此栅格无法容纳全部卡片，已保留原布局。",
+                            "This grid cannot fit all cards, so the previous layout was kept.",
                             false,
                         )
                     })?;
@@ -134,7 +134,7 @@ impl Widgets {
             .find(|s| s.id == g.monitor)
             .ok_or_else(AppError::stale)?;
         if !layout.display(&screen.id).enabled {
-            return Err(AppError::invalid("请先在设置中开启此屏幕的桌面卡片。"));
+            return Err(AppError::invalid("Please turn on desktop cards for this screen in Settings first."));
         }
         let grid = Self::grid_for(layout, screen)?;
         let a = grid.nearest(g.size, g.x, g.y);
@@ -195,7 +195,7 @@ impl Widgets {
             .find(|s| s.id == pin.geometry.monitor)
             .ok_or_else(AppError::stale)?;
         if !layout.display(&screen.id).enabled {
-            return Err(AppError::invalid("请先在设置中开启此屏幕的桌面卡片。"));
+            return Err(AppError::invalid("Please turn on desktop cards for this screen in Settings first."));
         }
         let grid = Self::grid_for(layout, screen)?;
         let mut at = widget_grid::anchor(&pin.geometry)
@@ -207,7 +207,7 @@ impl Widgets {
         if !grid.valid(at) {
             return Err(AppError::new(
                 "desktopGridOccupied",
-                "周围空间不足，无法切换到此尺寸。",
+                "There is not enough space around the card for this size.",
                 false,
             ));
         }
@@ -215,7 +215,7 @@ impl Widgets {
         if !Self::decide_drop(layout, id, &geometry, true, screens)?.valid {
             return Err(AppError::new(
                 "desktopGridOccupied",
-                "周围空间不足，无法切换到此尺寸。",
+                "There is not enough space around the card for this size.",
                 false,
             ));
         }
@@ -233,7 +233,7 @@ impl Widgets {
         if !plan.valid {
             return Err(AppError::new(
                 "desktopGridOccupied",
-                "该位置无法放置或交换卡片。",
+                "A card cannot be placed or swapped at this spot.",
                 false,
             ));
         }
@@ -315,7 +315,7 @@ impl Widgets {
 
 /// Read-only display metadata keeps native enumeration and identifiers intact.
 fn settings_snapshot(layout: &Layout, screens: &[platform::Display]) -> serde_json::Value {
-    serde_json::json!({"supported":platform::supported(),"displays":screens.iter().enumerate().map(|(i,s)|serde_json::json!({"id":s.id,"name":format!("显示器 {}{}",i+1,if s.primary{" · 主屏幕"}else{""}),"primary":s.primary,"width":s.rect().width,"height":s.rect().height,"scale":s.scale,"enabled":layout.display(&s.id).enabled,"padding":layout.display(&s.id).padding,"preset":layout.grids.get(&s.id).copied().unwrap_or_default(),"available":([Preset::Six,Preset::Eight].into_iter().filter(|p|Grid::padded(*p,s.rect().width/s.scale,s.rect().height/s.scale,layout.display(&s.id).padding).is_ok()).collect::<Vec<_>>())})).collect::<Vec<_>>()})
+    serde_json::json!({"supported":platform::supported(),"displays":screens.iter().enumerate().map(|(i,s)|serde_json::json!({"id":s.id,"name":format!("Display {}{}",i+1,if s.primary{" · Primary"}else{""}),"primary":s.primary,"width":s.rect().width,"height":s.rect().height,"scale":s.scale,"enabled":layout.display(&s.id).enabled,"padding":layout.display(&s.id).padding,"preset":layout.grids.get(&s.id).copied().unwrap_or_default(),"available":([Preset::Six,Preset::Eight].into_iter().filter(|p|Grid::padded(*p,s.rect().width/s.scale,s.rect().height/s.scale,layout.display(&s.id).padding).is_ok()).collect::<Vec<_>>())})).collect::<Vec<_>>()})
 }
 
 #[tauri::command]
@@ -338,7 +338,7 @@ pub async fn desktop_widget_grids(
                 .keys()
                 .any(|label| platform::candidate(label))
         {
-            return Err(AppError::new("busy", "请先结束卡片拖动。", true));
+            return Err(AppError::new("busy", "Please finish dragging the card first.", true));
         }
         let screens = platform::displays();
         let screen = screens
@@ -447,10 +447,10 @@ mod tests {
         let view = settings_snapshot(&layout, &screens);
         assert_eq!(view["displays"][0]["id"], "secondary");
         assert_eq!(view["displays"][0]["primary"], false);
-        assert_eq!(view["displays"][0]["name"], "显示器 1");
+        assert_eq!(view["displays"][0]["name"], "Display 1");
         assert_eq!(view["displays"][1]["id"], "primary");
         assert_eq!(view["displays"][1]["primary"], true);
-        assert_eq!(view["displays"][1]["name"], "显示器 2 · 主屏幕");
+        assert_eq!(view["displays"][1]["name"], "Display 2 · Primary");
         assert_eq!(view["displays"][1]["scale"], 1.5);
         assert_eq!(serde_json::to_value(&layout).unwrap(), before);
     }

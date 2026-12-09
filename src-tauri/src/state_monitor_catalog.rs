@@ -134,7 +134,7 @@ impl AppState {
     }
     pub(crate) async fn monitor_catalog_for(&self, force: bool, home_id: Option<&str>) -> Result<View> {
         if home_id.is_some_and(|id| id.is_empty() || id.len() > 256) {
-            return Err(AppError::invalid("请选择要监控的家庭。"));
+            return Err(AppError::invalid("Please choose a home to monitor."));
         }
         let (cloud, generation, scope) = self.monitor_account().await?;
         let epoch = self.inner.lock().await.auth_epoch.clone();
@@ -187,7 +187,7 @@ impl AppState {
     ) -> Result<monitor_catalog::OrderUpdate> {
         let monitor_catalog::OrderRequest { scope, generation, home_id, home_generation, device_ids, base_revision } = request;
         if !crate::preferences::valid_ids(&device_ids) {
-            return Err(AppError::invalid("监控设备顺序无效。"));
+            return Err(AppError::invalid("The monitor device order is invalid."));
         }
         let _serial = self.local_preferences.lock().await;
         let root = self.session_state().lock().await;
@@ -272,7 +272,7 @@ impl AppState {
     }
     pub(crate) async fn create_monitor_for(&self, generation: u64, dids: Vec<String>, home_id: Option<&str>, split_lenses: bool) -> Result<String> {
         if !crate::monitor::valid_selection(&dids) {
-            return Err(AppError::invalid("摄像头列表无效。"));
+            return Err(AppError::invalid("The camera list is invalid."));
         }
         let _serial = self.local_preferences.lock().await;
         let view = Box::pin(self.monitor_catalog_for(false, home_id)).await?;

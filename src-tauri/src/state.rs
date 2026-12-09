@@ -161,7 +161,7 @@ impl Inner {
         if !crate::mcp_core::intent::active_current() {
             return Err(AppError::new(
                 "superseded",
-                "此操作已被更新的控制意图替代。",
+                "This action was replaced by a newer control request.",
                 false,
             ));
         }
@@ -195,7 +195,7 @@ impl Inner {
         {
             return Err(AppError::new(
                 "permissionDenied",
-                "此共享设备只有查看权限。",
+                "This shared device is view-only.",
                 false,
             ));
         }
@@ -204,7 +204,7 @@ impl Inner {
             .iter()
             .any(|device| device.did == panel.did && !device.online)
         {
-            return Err(AppError::new("offline", "设备离线，暂不能控制。", false));
+            return Err(AppError::new("offline", "The device is offline and cannot be controlled right now.", false));
         }
         Ok(())
     }
@@ -562,7 +562,7 @@ impl AppState {
                 // The optional profile route can reject an otherwise valid
                 // session. Confirm expiry against the home API before clearing it.
                 self.handle(&cloud, Box::pin(cloud.real_homes()).await).await?;
-                return Err(AppError::new("profileUnavailable", "暂时无法读取账号信息。", true));
+                return Err(AppError::new("profileUnavailable", "Could not read the account information right now.", true));
             }
             result => result?,
         };
@@ -612,7 +612,7 @@ impl AppState {
         let _guard = attempt
             .poll_lock
             .try_lock()
-            .map_err(|_| AppError::new("busy", "已有扫码确认请求，请稍候。", true))?;
+            .map_err(|_| AppError::new("busy", "A scan confirmation request is already in progress. Please wait.", true))?;
         let result = attempt.poll().await?;
         let mut inner = self.inner.lock().await;
         if !inner
@@ -811,7 +811,7 @@ impl AppState {
                 if stored.card_size_in_room(card_room, did) == CardSize::Large { continue; }
                 let device = devices.iter().find(|d| d.did == did).ok_or_else(AppError::stale)?;
                 if !self.large_layout_for_device(&home_id, generation, &cloud, device).await? {
-                    return Err(AppError::invalid("此设备没有可用的大卡片布局。"));
+                    return Err(AppError::invalid("This device has no large card layout."));
                 }
             }
         }
@@ -839,7 +839,7 @@ impl AppState {
             }
         })
         .await
-        .map_err(|_| AppError::new("localPreferences", "本地设置无法读取或保存，请重试。", true))?;
+        .map_err(|_| AppError::new("localPreferences", "Local settings could not be read or saved. Please try again.", true))?;
         let inner = self.inner.lock().await;
         inner.check(&home_id, generation)?;
         if !inner
@@ -874,7 +874,7 @@ impl AppState {
                 .iter()
                 .find(|h| h.id == home_id)
                 .cloned()
-                .ok_or_else(|| AppError::invalid("家庭不在当前账号可访问的列表中。"))?;
+                .ok_or_else(|| AppError::invalid("This home is not in the list the current account can access."))?;
             inner.clear_home();
             inner.selected = Some(home_id.clone());
             (cloud, home, inner.generation)
@@ -1115,7 +1115,7 @@ impl AppState {
                 return Ok((panel,plan));
             }
             let plan=crate::dryer::prepare(&context.device,&panel,draft,
-                std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|_|AppError::invalid("系统时间不正确。"))?.as_millis() as u64)?;
+                std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|_|AppError::invalid("The system time is incorrect."))?.as_millis() as u64)?;
             return Ok((panel,plan));
         }
         let (config, schema) = tokio::try_join!(
@@ -1129,7 +1129,7 @@ impl AppState {
         spec::apply_reads(&mut panel, &rows);
         let now_ms = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map_err(|_| AppError::invalid("系统时间不正确。"))?
+            .map_err(|_| AppError::invalid("The system time is incorrect."))?
             .as_millis() as u64;
         let plan =
             crate::washer_programs::prepare(&context.device, &panel, &config, draft, now_ms)?;
@@ -1544,10 +1544,10 @@ impl AppState {
                     Err(error) if error.kind == "authExpired" => return Err(error),
                     Err(_) => (
                         None,
-                        Some("设备已加载，暂无法同步米家中的排列顺序。".into()),
+                        Some("Devices loaded, but the Mi Home order cannot be synced right now.".into()),
                     ),
                 },
-                Err(_) => (None, Some("设备已加载，排列顺序同步超时。".into())),
+                Err(_) => (None, Some("Devices loaded, but syncing the order timed out.".into())),
             }
         };
         Ok(HomeSnapshot {
@@ -1572,7 +1572,7 @@ impl AppState {
             .iter()
             .find(|d| d.did == did)
             .cloned()
-            .ok_or_else(|| AppError::invalid("设备不属于当前家庭。"))?;
+            .ok_or_else(|| AppError::invalid("The device does not belong to the current home."))?;
         Ok((inner.cloud.clone().unwrap(), device))
     }
     pub async fn speaker_player(
@@ -1773,7 +1773,7 @@ impl AppState {
         let load = crate::history::load(&cloud, &device, &owner, &panel);
         let result = tokio::time::timeout(Duration::from_secs(25), load)
             .await
-            .map_err(|_| AppError::new("network", "读取历史记录超时，请重试。", true))?;
+            .map_err(|_| AppError::new("network", "Reading history timed out. Please try again.", true))?;
         let history = self.handle(&cloud, result).await?;
         self.inner
             .lock()
@@ -1818,7 +1818,7 @@ impl AppState {
                 && current.owner_id == device.owner_id
         }).ok_or_else(AppError::stale)?;
         current.history_owner(Some(&home.owner_id)).map(str::to_owned)
-            .ok_or_else(|| AppError::new("unavailable", "暂时无法读取设备历史。", false))
+            .ok_or_else(|| AppError::new("unavailable", "Could not read the device history right now.", false))
     }
     pub async fn change_dispenser(
         &self,
@@ -2955,7 +2955,7 @@ impl AppState {
         if !self.property_intents.current(&ticket, &intent_key) {
             return Err(AppError::new(
                 "superseded",
-                "此控制已被更新的意图替代。",
+                "This control was replaced by a newer request.",
                 false,
             ));
         }
@@ -3027,12 +3027,12 @@ impl AppState {
             ));
         }
         if !device.online {
-            return Err(AppError::new("offline", "设备离线，暂不能控制。", false));
+            return Err(AppError::new("offline", "The device is offline and cannot be controlled right now.", false));
         }
         if device.shared_read_only {
             return Err(AppError::new(
                 "permissionDenied",
-                "此共享设备只有查看权限。",
+                "This shared device is view-only.",
                 false,
             ));
         }
@@ -3056,18 +3056,18 @@ impl AppState {
             .iter()
             .flat_map(|s| &s.properties)
             .find(|p| p.siid == siid && p.piid == piid)
-            .ok_or_else(|| AppError::invalid("MIoT描述中不存在此属性。"))?;
+            .ok_or_else(|| AppError::invalid("This property does not exist in the MIoT description."))?;
         if !crate::capabilities::property_write_allowed(&schema, siid, piid) {
             return Err(AppError::new(
                 "permissionDenied",
-                "此类设备在桌面仅支持读取状态。",
+                "This kind of device is read-only on the desktop.",
                 false,
             ));
         }
         if !property.access.iter().any(|a| a == "write") {
             return Err(AppError::new(
                 "permissionDenied",
-                "此MIoT属性不允许写入。",
+                "This MIoT property cannot be written.",
                 false,
             ));
         }
@@ -3223,7 +3223,7 @@ impl AppState {
                 .is_none_or(|p| p.code != Some(0) || p.value.as_ref().is_none_or(|v| spec::validate_value(p, v).is_err())) {
                 return Err(AppError::new(
                     "unavailable",
-                    "设备目前无法读取此属性。",
+                    "The device cannot read this property right now.",
                     true,
                 ));
             }
@@ -3253,7 +3253,7 @@ impl AppState {
         if !self.property_intents.current(&ticket, &intent_key) {
             return Err(AppError::new(
                 "superseded",
-                "此控制已被更新的意图替代。",
+                "This control was replaced by a newer request.",
                 false,
             ));
         }
@@ -3289,7 +3289,7 @@ impl AppState {
         if !readable {
             return Ok(ControlResult {
                 verified: false,
-                message: "命令已提交；此属性没有读取权限，无法确认设备实际状态。".into(),
+                message: "The command was sent; this property cannot be read, so the actual device state cannot be confirmed.".into(),
                 panel: latest,
             });
         }
@@ -3318,14 +3318,14 @@ impl AppState {
             if !self.property_intents.current(&ticket, &intent_key) {
                 return Err(AppError::new(
                     "superseded",
-                    "回读期间出现更新的控制意图。",
+                    "A newer control request arrived during read-back.",
                     false,
                 ));
             }
             if property_matches(&latest, siid, piid, &value) {
                 return Ok(ControlResult {
                     verified: true,
-                    message: "设备实时回读与目标值一致，请同时核实设备实际反馈。".into(),
+                    message: "The live read-back matches the target. Please also check the device itself.".into(),
                     panel: latest,
                 });
             }
@@ -3333,9 +3333,9 @@ impl AppState {
         Ok(ControlResult {
             verified: false,
             message: if uncertain {
-                "命令响应超时或无法识别，执行结果待确认；正在查询，未重复下发。"
+                "The command response timed out or was not recognized, so the result is unconfirmed; checking now without sending it again."
             } else {
-                "命令已提交，但尚未回读到目标值，仍待确认。"
+                "The command was sent but the target value has not been read back yet; still awaiting confirmation."
             }
             .into(),
             panel: latest,
@@ -3358,16 +3358,16 @@ impl AppState {
             .flat_map(|s| &s.properties)
             .find(|p| p.siid == siid && p.piid == piid)
             .filter(|p| p.access.iter().any(|a| a == "read"))
-            .ok_or_else(|| AppError::new("unsupported", "此属性不允许实时回读。", false))?;
+            .ok_or_else(|| AppError::new("unsupported", "This property does not allow live read-back.", false))?;
         spec::validate_value(property, &value)?;
         let latest = self.with_ui_readback(&home_id,generation,&did,vec![format!("{siid}:{piid}")],Box::pin(async{let latest=Box::pin(self.read_property_panel(&cloud,&home_id,generation,&panel,siid,piid)).await?;if latest.services.iter().flat_map(|s|&s.properties).find(|p|p.siid==siid&&p.piid==piid).is_none_or(|p|p.code!=Some(0)||p.value.is_none()){return Err(AppError::new("readbackFailed","",true));}Ok(latest)})).await?;
         let verified = property_matches(&latest, siid, piid, &value);
         Ok(ControlResult {
             verified,
             message: if verified {
-                "设备实时状态已确认。"
+                "The live device state is confirmed."
             } else {
-                "尚未回读到目标值。"
+                "The target value has not been read back yet."
             }
             .into(),
             panel: latest,
@@ -3413,7 +3413,7 @@ impl AppState {
         } else {
             return Err(AppError::new(
                 "stateSuperseded",
-                "此属性已有更新的操作或回读，请重新确认状态。",
+                "This property has a newer action or read-back. Please confirm the state again.",
                 true,
             ));
         }
@@ -3484,7 +3484,7 @@ impl AppState {
             None
         };
         if device.model == crate::fridge::MODEL && siid == 7 && aiid == 1 {
-            return Err(AppError::invalid("此设备的恢复出厂设置不可用。"));
+            return Err(AppError::invalid("Factory reset is not available for this device."));
         }
         if device.model == crate::dispenser::MODEL && siid == 2 && matches!(aiid, 2..=4) {
             return Err(AppError::invalid(if aiid == 4 {
@@ -3506,7 +3506,7 @@ impl AppState {
         if !device.online {
             return Err(AppError::new(
                 "offline",
-                "设备离线，暂不能执行动作。",
+                "The device is offline and cannot run actions right now.",
                 false,
             ));
         }
@@ -3517,11 +3517,11 @@ impl AppState {
             .services
             .iter()
             .find(|s| s.siid == siid)
-            .ok_or_else(|| AppError::invalid("不存在此 MIoT 服务。"))?;
+            .ok_or_else(|| AppError::invalid("This MIoT service does not exist."))?;
         if !crate::capabilities::action_write_allowed(&panel, siid, aiid) {
             return Err(AppError::new(
                 "permissionDenied",
-                "此类设备在桌面仅支持读取状态。",
+                "This kind of device is read-only on the desktop.",
                 false,
             ));
         }
@@ -3529,7 +3529,7 @@ impl AppState {
             .actions
             .iter()
             .find(|a| a.aiid == aiid)
-            .ok_or_else(|| AppError::invalid("不存在此 MIoT 动作。"))?;
+            .ok_or_else(|| AppError::invalid("This MIoT action does not exist."))?;
         if let Some(reason) = &action.unsupported_reason {
             return Err(AppError::new("unsupported", reason, false));
         }
@@ -3540,7 +3540,7 @@ impl AppState {
             crate::bathroom::require_flush_ready(&panel)?;
         }
         if inputs.len() != action.inputs.len() {
-            return Err(AppError::invalid("动作参数数量与 MIoT 描述不符。"));
+            return Err(AppError::invalid("The number of action parameters does not match the MIoT description."));
         }
         for (piid, value) in action.inputs.iter().zip(&inputs) {
             let property = service
@@ -3609,7 +3609,7 @@ impl AppState {
             Err(_) => {
                 return Ok(ControlResult {
                     verified: false,
-                    message: "动作请求已被接受，但状态回读失败；请核实设备实际反馈。".into(),
+                    message: "The action was accepted, but reading the state back failed. Please check the device itself.".into(),
                     panel,
                 })
             }
@@ -3617,7 +3617,7 @@ impl AppState {
         Ok(ControlResult {
             verified: false,
             message:
-                "动作请求已被接受并已重新读取属性；通用面板无法判断动作实际效果，请核实设备反馈。"
+                "The action was accepted and the properties were read again; the generic panel cannot tell the actual effect, so please check the device."
                     .into(),
             panel: latest,
         })

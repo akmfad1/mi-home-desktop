@@ -86,7 +86,7 @@ fn client() -> Result<reqwest::Client> {
             }
         }))
         .build()
-        .map_err(|_| issue("无法初始化更新服务。"))
+        .map_err(|_| issue("Could not start the update service."))
 }
 #[derive(Deserialize)]
 struct Release {
@@ -121,27 +121,27 @@ async fn json_get<T: serde::de::DeserializeOwned>(
         .timeout(Duration::from_secs(25))
         .send()
         .await
-        .map_err(|_| issue("无法连接更新服务，请检查网络后重试。"))?;
+        .map_err(|_| issue("Could not connect to the update service. Please check the network and try again."))?;
     if response.status() == reqwest::StatusCode::FORBIDDEN
         || response.status() == reqwest::StatusCode::TOO_MANY_REQUESTS
     {
-        return Err(issue("更新服务暂时限制请求，请稍后再试。"));
+        return Err(issue("The update service is limiting requests. Please try again later."));
     }
     if !response.status().is_success() {
-        return Err(issue("更新信息暂时不可用，请稍后重试。"));
+        return Err(issue("Update information is unavailable right now. Please try again later."));
     }
     let mut bytes = Vec::new();
     while let Some(chunk) = response
         .chunk()
         .await
-        .map_err(|_| issue("更新信息读取失败，请重试。"))?
+        .map_err(|_| issue("Reading the update information failed. Please try again."))?
     {
         if bytes.len() + chunk.len() > 1024 * 1024 {
-            return Err(issue("更新信息超出允许大小。"));
+            return Err(issue("The update information is too large."));
         }
         bytes.extend_from_slice(&chunk);
     }
-    serde_json::from_slice(&bytes).map_err(|_| issue("更新信息格式无效。"))
+    serde_json::from_slice(&bytes).map_err(|_| issue("The update information is invalid."))
 }
 
 impl Updates {
@@ -158,9 +158,9 @@ impl Updates {
             downloaded_bytes: 0,
             total_bytes: None,
             message: if supported {
-                "尚未检查更新"
+                "Not checked for updates yet"
             } else {
-                "此运行环境暂不支持应用内更新"
+                "In-app updates are not supported in this environment"
             }
             .into(),
             package_kind: package_kind(),
@@ -215,10 +215,10 @@ impl Updates {
         )
         .await?;
         let remote = semver::Version::parse(release.tag_name.trim_start_matches('v'))
-            .map_err(|_| issue("发布版本号无效。"))?;
+            .map_err(|_| issue("The release version number is invalid."))?;
         let local = semver::Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
         if release.draft || release.prerelease || !remote.pre.is_empty() {
-            return Err(issue("没有可用的稳定版更新信息。"));
+            return Err(issue("No stable update information is available."));
         }
         self.change(app, |s| {
             s.latest_version = Some(remote.to_string());
@@ -228,17 +228,17 @@ impl Updates {
         }
         let tag = format!("v{remote}");
         if release.tag_name != tag {
-            return Err(issue("更新标签与版本号不一致。"));
+            return Err(issue("The update tag does not match the version number."));
         }
         let metadata = release
             .assets
             .iter()
             .find(|a| a.name == "latest.json" && a.size <= 1024 * 1024)
-            .ok_or_else(|| issue("发现新版本，但尚未提供签名更新包，请稍后再试。"))?;
+            .ok_or_else(|| issue("A new version is available, but its signed package is not ready yet. Please try again later."))?;
         let manifest_url =
-            url::Url::parse(&metadata.browser_download_url).map_err(|_| issue("更新地址无效。"))?;
+            url::Url::parse(&metadata.browser_download_url).map_err(|_| issue("The update URL is invalid."))?;
         if !release_asset(&manifest_url, &tag, "latest.json") {
-            return Err(issue("更新信息来源不可信。"));
+            return Err(issue("The update information comes from an untrusted source."));
         }
         let manifest: serde_json::Value = json_get(http, manifest_url.as_str()).await?;
         let kind = self.status().package_kind;
@@ -251,10 +251,10 @@ impl Updates {
             .updater_builder()
             .target(target)
             .build()
-            .map_err(|_| issue("更新配置无效。"))?
+            .map_err(|_| issue("The update configuration is invalid."))?
             .restore_update(manifest)
-            .map_err(|_| issue("更新清单或签名信息无效。"))?
-            .ok_or_else(|| issue("更新版本信息不一致。"))?;
+            .map_err(|_| issue("The update manifest or signature is invalid."))?
+            .ok_or_else(|| issue("The update version information is inconsistent."))?;
         let name = format!(
             "mijia-desktop-v{remote}-windows-x64-{}",
             if kind == "portable" {
@@ -272,7 +272,7 @@ impl Updates {
                     && a.browser_download_url == update.download_url.as_str()
             })
         {
-            return Err(issue("更新包与当前版本或平台不匹配。"));
+            return Err(issue("The update package does not match the current version or platform."));
         }
         Ok(Some(update))
     }
@@ -281,14 +281,14 @@ impl Updates {
             return Ok(self.status());
         };
         if !self.status().supported {
-            return Err(issue("此运行环境暂不支持应用内更新。"));
+            return Err(issue("In-app updates are not supported in this environment."));
         }
         if self.ready.lock().unwrap().is_some() {
             return Ok(self.status());
         }
         self.change(app, |s| {
             s.state = "checking";
-            s.message = "正在检查更新…".into();
+            s.message = "Checking for updates…".into();
             s.downloaded_bytes = 0;
             s.total_bytes = None;
             s.can_download = false;
@@ -304,11 +304,11 @@ impl Updates {
                         s.state = "available";
                         s.can_download = true;
                         s.notes = u.body.clone().map(|v| v.chars().take(16000).collect());
-                        s.message = format!("发现新版本 {}", u.version);
+                        s.message = format!("New version {} available", u.version);
                     } else {
                         s.state = "current";
                         s.notes = None;
-                        s.message = "当前已是最新版本".into();
+                        s.message = "You have the latest version".into();
                     }
                 });
                 *self.candidate.lock().unwrap() = update;
@@ -332,12 +332,12 @@ impl Updates {
             .lock()
             .unwrap()
             .clone()
-            .ok_or_else(|| issue("请先检查更新。"))?;
+            .ok_or_else(|| issue("Please check for updates first."))?;
         self.change(app, |s| {
             s.state = "downloading";
             s.downloaded_bytes = 0;
             s.total_bytes = None;
-            s.message = "正在下载更新…".into();
+            s.message = "Downloading the update…".into();
         });
         let result = self.download_bytes(app, &update).await;
         match result {
@@ -347,7 +347,7 @@ impl Updates {
                     s.state = "ready";
                     s.can_install = true;
                     s.can_download = false;
-                    s.message = "下载完成，正在准备安装…".into();
+                    s.message = "Download complete. Preparing to install…".into();
                 });
                 Ok(self.status())
             }
@@ -363,13 +363,13 @@ impl Updates {
             .get(update.download_url.clone())
             .send()
             .await
-            .map_err(|_| issue("更新下载失败，请检查网络后重试。"))?;
+            .map_err(|_| issue("Downloading the update failed. Please check the network and try again."))?;
         if !response.status().is_success() {
-            return Err(issue("更新包暂时无法下载。"));
+            return Err(issue("The update package cannot be downloaded right now."));
         }
         let total = response.content_length();
         if total.is_some_and(|n| n > MAX_PACKAGE) {
-            return Err(issue("更新包超过允许大小。"));
+            return Err(issue("The update package is too large."));
         }
         self.change(app, |s| s.total_bytes = total);
         let mut bytes = Vec::new();
@@ -377,10 +377,10 @@ impl Updates {
         while let Some(chunk) = response
             .chunk()
             .await
-            .map_err(|_| issue("更新下载中断，请重试。"))?
+            .map_err(|_| issue("The update download was interrupted. Please try again."))?
         {
             if bytes.len() as u64 + chunk.len() as u64 > MAX_PACKAGE {
-                return Err(issue("更新包超过允许大小。"));
+                return Err(issue("The update package is too large."));
             }
             bytes.extend_from_slice(&chunk);
             if emitted.elapsed() >= Duration::from_millis(250) {
@@ -390,7 +390,7 @@ impl Updates {
         }
         update
             .verify(&bytes)
-            .map_err(|_| issue("更新包签名校验失败，已阻止安装。"))?;
+            .map_err(|_| issue("The update package signature check failed, so installation was blocked."))?;
         self.change(app, |s| s.downloaded_bytes = bytes.len() as u64);
         Ok(bytes)
     }
@@ -399,7 +399,7 @@ impl Updates {
     }
     pub fn apply(&self, app: &tauri::AppHandle, restart: bool) -> Result<bool> {
         let Ok(_guard) = self.operation.try_lock() else {
-            return Err(issue("更新任务仍在进行，请稍后再试。"));
+            return Err(issue("An update is still in progress. Please try again later."));
         };
         let Some(ready) = self.ready.lock().unwrap().take() else {
             return Ok(false);
@@ -411,7 +411,7 @@ impl Updates {
         }
         self.change(app, |s| {
             s.state = "installing";
-            s.message = "正在静默安装，即将重启…".into();
+            s.message = "Installing silently; the app will restart soon…".into();
         });
         let result = if self.status().package_kind == "portable" {
             portable::launch(&ready.update, &ready.bytes, restart)
@@ -421,7 +421,7 @@ impl Updates {
                 .clone()
                 .restart_after_install(restart)
                 .install(&ready.bytes)
-                .map_err(|_| issue("更新安装未启动，请重试。"))
+                .map_err(|_| issue("The update install did not start. Please try again."))
         };
         if let Err(error) = result {
             result::clear_failed();

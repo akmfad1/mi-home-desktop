@@ -158,7 +158,7 @@ export async function readMonitorCatalog(force=false,homeId?:string|null):Promis
  }
  if(typeof homeId==='string'){
   const home=view.homes.find(item=>item.home.id===homeId);
-  if(!home)throw {kind:'staleContext',message:'当前账号无法访问此家庭。',retryable:false};
+  if(!home)throw {kind:'staleContext',message:'The current account cannot access this home.',retryable:false};
   if(home.error)throw home.error;
  }
  return view;
@@ -179,7 +179,7 @@ export class MonitorCatalogController{
    if(epoch!==this.epoch||version!==this.version)return;
    if(data.scope!==scope){this.data=undefined;throw new Error('Account changed');}
    if(this.reconcile(data))this.data=data;
-  }).catch(()=>{if(epoch===this.epoch)this.error='摄像头列表读取失败，请重试';}).finally(()=>{if(epoch===this.epoch){this.loading=false;if(this.flight===flight)this.flight=undefined;this.changed();}});
+  }).catch(()=>{if(epoch===this.epoch)this.error='Could not read the camera list. Please try again';}).finally(()=>{if(epoch===this.epoch){this.loading=false;if(this.flight===flight)this.flight=undefined;this.changed();}});
   this.flight=flight;this.changed();return flight;
  }
  select(homeId:string,did:string,excluded:boolean):void{

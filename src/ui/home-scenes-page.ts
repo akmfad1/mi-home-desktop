@@ -26,7 +26,7 @@ export function sizeSceneShortcuts(host:HTMLElement):void{
  host.style.setProperty('--scene-shortcut-gap',layout?.gap??`${DEVICE_GRID_GAP}px`);
 }
 export function sceneShortcuts(state:HomeScenesState,roomId:string,options:SceneShortcutOptions={}):HTMLElement {
- const host=element('section','scene-shortcuts');host.setAttribute('aria-label','一键执行');
+ const host=element('section','scene-shortcuts');host.setAttribute('aria-label','Quick actions');
  queueMicrotask(()=>sizeSceneShortcuts(host));
  host.classList.toggle('scene-shortcuts-arranging',!!options.arranging);
  const scenes=visibleSceneShortcuts(state.scenes,roomId,options.layout);
@@ -41,7 +41,7 @@ export function sceneShortcuts(state:HomeScenesState,roomId:string,options:Scene
   control.classList.toggle('arrange-selected',!!options.selected?.has(scene.id));options.bind?.(control,scene);
   host.append(control);
  }
- if(options.arranging&&options.add){const add=button('添加自动化','scene-add',options.add,'plus');add.style.order='100000';host.append(add);}
+ if(options.arranging&&options.add){const add=button('Add automation','scene-add',options.add,'plus');add.style.order='100000';host.append(add);}
  host.hidden=!host.children.length;return host;
 }
 export interface ScenePageInput {devices:Device[];rooms:Room[];cards:HomeCardEntry[];state:HomeScenesState}
@@ -58,10 +58,10 @@ export class HomeScenesView {
   const structure=JSON.stringify([lighting,curtains].map(groups=>groups.map(g=>[g.id,g.name,g.devices.map(d=>d.did)]))).concat(JSON.stringify(devices.filter(thermometer).map(d=>[d.did,d.roomId,d.roomName])));
   if(this.root?.isConnected&&structure===this.structure){this.acceptInput(input);for(const update of this.updates)update();this.updateEnvironment();return this.root;}
   this.dispose();this.acceptInput(input);this.structure=structure;const root=element('div','scene-dashboard');this.root=root;
-  if(lighting.length)root.append(this.controlSection('照明',lighting,'light'));
-  if(curtains.length)root.append(this.controlSection('遮阳',curtains,'curtain'));
+  if(lighting.length)root.append(this.controlSection('Lighting',lighting,'light'));
+  if(curtains.length)root.append(this.controlSection('Shades',curtains,'curtain'));
   if(devices.some(thermometer))root.append(this.environment());
-  if(!lighting.length&&!curtains.length&&!devices.some(thermometer)){root.classList.add('is-empty');root.append(element('div','scene-empty','暂无相关场景'));}
+  if(!lighting.length&&!curtains.length&&!devices.some(thermometer)){root.classList.add('is-empty');root.append(element('div','scene-empty','No related scenes'));}
   if(state.roomMessage){const message=element('p','scene-control-status',state.roomMessage);message.setAttribute('role','status');root.append(message);}
   for(const update of this.updates)update();this.updateEnvironment();window.addEventListener('appearance-change',this.appearance);
   const version=this.version;
@@ -74,7 +74,7 @@ export class HomeScenesView {
  }
  private controlSection(title:string,groups:SceneRoom[],kind:'light'|'curtain'):HTMLElement{
   const section=element('section','scene-section'),header=element('div','scene-section-heading',element('h2','',title));
-  const controls=kind==='light'?[['on','全开','light-all-on'],['off','全关','light-all-off']] as const:[['open','打开','curtain-open'],['pause','暂停','scene:curtain-pause'],['close','关闭','curtain-close']] as const;
+  const controls=kind==='light'?[['on','All on','light-all-on'],['off','All off','light-all-off']] as const:[['open','Open','curtain-open'],['pause','Pause','scene:curtain-pause'],['close','Close','curtain-close']] as const;
   const make=(devices:Device[],label:string,intent:HomeCardIntent,iconName:typeof controls[number][2],small=false)=>{
    const targets=()=>devices.flatMap(d=>{const current=this.devicesById.get(d.did);return current?[current]:[];});
    const control=button(small?'':label,small?'scene-all-button':'scene-room-control',()=>{const {state,cards}=this.input!;state.control(targets(),intent,cards);});control.prepend(officialIcon(iconName==='scene:curtain-pause'?iconName:'scene:'+iconName));control.setAttribute('aria-label',small?`全屋${kind==='light'?'灯光':'窗帘'}${label}`:label);
@@ -86,17 +86,17 @@ export class HomeScenesView {
   for(const group of groups){
    const caption=element('p','scene-room-caption'),card=element('article',`scene-room-card scene-room-${kind}`,element('h3','',group.name),caption);card.dataset.sceneRoom=group.id;
    this.updates.push(()=>{const targets=group.devices.flatMap(d=>{const current=this.devicesById.get(d.did);return current?[current]:[];}),active=targets.map(d=>this.cardsById.get(d.did)?.selected),known=active.every(v=>typeof v==='boolean');
-    const text=kind==='light'?(!known?'':active.every(Boolean)?'灯全开着':active.every(v=>v===false)?'灯全关着':`${active.filter(Boolean).length} 盏灯开着`):(!known?'':active.every(Boolean)?'窗帘开着':active.every(v=>v===false)?'窗帘已关闭':'部分窗帘打开');
+    const text=kind==='light'?(!known?'':active.every(Boolean)?'All lights on':active.every(v=>v===false)?'All lights off':`${active.filter(Boolean).length} ${active.filter(Boolean).length===1?'light':'lights'} on`):(!known?'':active.every(Boolean)?'Curtains open':active.every(v=>v===false)?'Curtains closed':'Some curtains open');
     if(caption.textContent!==text)caption.textContent=text;card.classList.toggle('is-active',kind==='light'&&targets.some(d=>d.online&&this.cardsById.get(d.did)?.selected===true));
    });
-   const buttons=element('div','scene-room-actions');for(const[intent,label,iconName]of controls){const control=make(group.devices,label,intent,iconName);control.setAttribute('aria-label',`${group.name}${kind==='light'?'灯光':'窗帘'}${label}`);control.dataset.focusKey=`scene-${kind}-${group.id}-${intent}`;buttons.append(control);}card.append(buttons);grid.append(card);
+   const buttons=element('div','scene-room-actions');for(const[intent,label,iconName]of controls){const control=make(group.devices,label,intent,iconName);control.setAttribute('aria-label',`${group.name} ${kind==='light'?'lights':'curtains'}: ${label}`);control.dataset.focusKey=`scene-${kind}-${group.id}-${intent}`;buttons.append(control);}card.append(buttons);grid.append(card);
   }
   section.append(grid);return section;
  }
  private environment():HTMLElement {
-  const section=element('section','scene-section scene-environment');section.append(element('div','scene-section-heading',element('h2','','环境')));
+  const section=element('section','scene-section scene-environment');section.append(element('div','scene-section-heading',element('h2','','Environment')));
   const panel=element('div','scene-environment-panel');
-  for(const metric of ['temperature','humidity'] as const){const label=metric==='temperature'?'温度':'湿度',legend=element('div','scene-chart-legend'),plot=element('div','scene-environment-chart');plot.setAttribute('role','img');plot.setAttribute('aria-label',`各房间近24小时${label}变化`);plot.dataset.metric=metric;
+  for(const metric of ['temperature','humidity'] as const){const label=metric==='temperature'?'Temperature':'Humidity',legend=element('div','scene-chart-legend'),plot=element('div','scene-environment-chart');plot.setAttribute('role','img');plot.setAttribute('aria-label',`${label} by room over the last 24 hours`);plot.dataset.metric=metric;
    const area=element('article','scene-environment-detail',element('div','scene-chart-heading',element('h3','scene-chart-title',label),legend),plot);panel.append(area);this.charts.push({metric,plot,legend});
   }section.append(panel);return section;
  }
@@ -106,14 +106,14 @@ export class HomeScenesView {
   for(const entry of this.charts){this.updateLegend(entry);if(entry.chart)this.updateChart(entry);else this.initializeChart(entry);}
  }
  private readings(){const {state,devices}=this.input!;return devices.filter(thermometer).map(d=>state.environment.get(d.did)).filter(r=>r!==undefined);}
- private roomName(device:Device){return device.roomName||this.input!.rooms.find(room=>room.id===device.roomId)?.name||'未分配';}
+ private roomName(device:Device){return device.roomName||this.input!.rooms.find(room=>room.id===device.roomId)?.name||'Unassigned';}
  private colors=['#5999fc','#23b9f4','#926ffc','#8b9eae','#32bca4','#ec9e53','#e6759b','#7485d9'];
  private updateLegend(entry:EnvironmentChart):void{
   entry.legend.replaceChildren();this.readings().forEach((r,i)=>{const dot=element('i');dot.style.background=this.colors[i%this.colors.length];entry.legend.append(element('span','scene-legend-item',dot,element('span','',this.roomName(r.device),element('strong','',r[entry.metric]===null?'--':`${r[entry.metric]!.toFixed(entry.metric==='temperature'?1:0)}${entry.metric==='temperature'?'°':'%'}`))));});
  }
  private initializeChart(entry:EnvironmentChart):void{
   if(entry.initializing)return;
-  if(!this.readings().some(r=>environmentSeries(r.history,entry.metric).some(p=>p[1]!==null))){entry.plot.replaceChildren(element('div','scene-chart-empty',this.input!.state.environmentLoading?'正在获取环境数据…':'暂无历史记录'));return;}
+  if(!this.readings().some(r=>environmentSeries(r.history,entry.metric).some(p=>p[1]!==null))){entry.plot.replaceChildren(element('div','scene-chart-empty',this.input!.state.environmentLoading?'Getting environment data…':'No history yet'));return;}
   entry.initializing=true;const version=this.version;
   queueMicrotask(()=>{void(async()=>{try{const{initHistoryChart,historyFontReady}=await import('./history-engine');await historyFontReady(entry.plot);if(version!==this.version||!entry.plot.isConnected)return;
    entry.plot.replaceChildren();entry.chart=initHistoryChart(entry.plot);this.updateChart(entry);

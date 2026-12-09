@@ -148,7 +148,7 @@ export function cookingPage(p:CookingPageProps):HTMLElement {
   const detail=!program&&!!(task||selected);
   const title=detail?(task?state?.selected?.label??'当前任务':selected?.label??p.device.name):p.device.name;
   const back=button('','page-icon-button',()=>detail?p.select(undefined):p.back(),'back');
-  back.setAttribute('aria-label',detail?'返回模式':'返回家庭');
+  back.setAttribute('aria-label',detail?'返回模式':'Back to home');
   const body=element('div',`device-page-scroll fryer-content ${detail?'fryer-detail':'fryer-home'}${program?' device-controls-region':''}`);
   const page=element('section','device-page page-fryer page-cooker',
     element('header','device-page-header',back,element('div','device-page-title',element('h2','',title))),body);

@@ -14,7 +14,7 @@ function networkIllustration():SVGSVGElement {
 export function routerPage(p:Props):HTMLElement {
  const s=p.state,r=s.report,stage=element('div','device-stage'),page=element('section','device-page page-router page-router-home'),body=element('div','device-page-scroll router-content');
  stage.append(page);page.dataset.presentationTemplate='router';page.dataset.routerView='home';page.dataset.routerLoading=String(s.loading);page.setAttribute('aria-busy',String(s.loading));
- const back=button('','page-icon-button',p.back,'back');back.setAttribute('aria-label','返回家庭');
+ const back=button('','page-icon-button',p.back,'back');back.setAttribute('aria-label','Back to home');
  page.append(element('header','device-page-header',back,element('div','device-page-title',element('h2','',p.device.name))),body);
  if(p.device.online&&!r&&s.loading&&!p.panel){body.append(deviceLoading(p.device.name));return deviceSurfaces(stage);}
  const report=p.device.online&&!s.error&&r?.did===p.device.did&&r.model===p.device.model?r:undefined;

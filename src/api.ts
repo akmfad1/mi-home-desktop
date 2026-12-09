@@ -16,7 +16,7 @@ const deduplicatedReads=new Set(['list_homes','account_profile','device_panel','
 let lifecycleBound=false;
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   if (!isTauri()) {
-    throw { kind: 'desktop_required', message: '请在 Windows 桌面客户端中使用。浏览器预览无法连接小米云。', retryable: false } satisfies AppError;
+    throw { kind: 'desktop_required', message: 'Please use the Windows desktop app. The browser preview cannot connect to Xiaomi Cloud.', retryable: false } satisfies AppError;
   }
   if(!lifecycleBound){lifecycleBound=true;window.addEventListener('pagehide',()=>{reads.reset();accountReads.reset();},{once:true});}
   // Debug-only global guard shared by every HMR module instance. UI tests must
@@ -33,7 +33,7 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
     reads.push('home_card_presentations');
     const groupConfirmation=command==='switch_group_control'&&args?.confirmOnly===true;
     const cardConfirmation=command==='home_card_control'&&(args?.change as {confirmOnly?:boolean}|undefined)?.confirmOnly===true;
-    if(guard&&!reads.includes(command)&&!localOnly.includes(command)&&!cardConfirmation&&!groupConfirmation){guard.blocked++;throw {kind:'uiTestWriteBlocked',message:'界面验证已阻止原生写入。',retryable:false} satisfies AppError;}
+    if(guard&&!reads.includes(command)&&!localOnly.includes(command)&&!cardConfirmation&&!groupConfirmation){guard.blocked++;throw {kind:'uiTestWriteBlocked',message:'UI verification blocked a native write.',retryable:false} satisfies AppError;}
   }
   if(['logout','start_login'].includes(command)){reads.reset();accountReads.reset();}
   else if(command==='select_home')reads.reset();

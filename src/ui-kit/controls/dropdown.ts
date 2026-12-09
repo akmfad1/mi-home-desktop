@@ -53,7 +53,7 @@ export function dropdownSelect(options:DropdownSelectOptions,chevron:Node):HTMLB
  trigger.type='button';trigger.setAttribute('role','combobox');trigger.setAttribute('aria-label',options.label);trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');
  trigger.append(label,chevron);
  let value='',popup:HTMLElement|undefined,cleanup:()=>void=()=>{},highlight=-1,search='',lastSearch=0;
- const update=(next:string)=>{value=options.options.some(option=>option.value===next)?next:'';label.textContent=options.options.find(option=>option.value===value)?.label??options.placeholder??'请选择';};
+ const update=(next:string)=>{value=options.options.some(option=>option.value===next)?next:'';label.textContent=options.options.find(option=>option.value===value)?.label??options.placeholder??'Select';};
  Object.defineProperty(trigger,'value',{configurable:true,get:()=>value,set:(next:string)=>update(String(next))});update(options.value??'');
  const close=(focus=false)=>{
   if(!popup)return;const panel=popup;popup=undefined;cleanup();cleanup=()=>{};

@@ -108,19 +108,19 @@ mod desktop {
     async fn media_storage() -> Result<crate::media_storage::View> {
         tauri::async_runtime::spawn_blocking(crate::media_storage::get)
             .await
-            .map_err(|_| crate::error::AppError::invalid("无法读取媒体保存位置。"))?
+            .map_err(|_| crate::error::AppError::invalid("Could not read the media save location."))?
     }
     #[tauri::command]
     async fn open_media_storage() -> Result<()> {
         tauri::async_runtime::spawn_blocking(crate::media_storage::open)
             .await
-            .map_err(|_| crate::error::AppError::invalid("无法打开媒体保存位置。"))?
+            .map_err(|_| crate::error::AppError::invalid("Could not open the media save location."))?
     }
     #[tauri::command]
     async fn reset_media_storage() -> Result<crate::media_storage::View> {
         tauri::async_runtime::spawn_blocking(|| crate::media_storage::set(None))
             .await
-            .map_err(|_| crate::error::AppError::invalid("无法恢复默认媒体保存位置。"))?
+            .map_err(|_| crate::error::AppError::invalid("Could not restore the default media save location."))?
     }
     #[tauri::command]
     async fn choose_media_storage(
@@ -130,11 +130,11 @@ mod desktop {
         {
             let owner = window
                 .hwnd()
-                .map_err(|_| crate::error::AppError::invalid("无法取得设置窗口。"))?
+                .map_err(|_| crate::error::AppError::invalid("Could not get the settings window."))?
                 .0 as isize;
             tauri::async_runtime::spawn_blocking(move || crate::media_storage::choose(owner))
                 .await
-                .map_err(|_| crate::error::AppError::invalid("文件夹选择窗口意外关闭。"))?
+                .map_err(|_| crate::error::AppError::invalid("The folder picker closed unexpectedly."))?
         }
         #[cfg(not(target_os = "windows"))]
         {
@@ -142,7 +142,7 @@ mod desktop {
                 crate::media_storage::choose_window(&window)
             })
             .await
-            .map_err(|_| crate::error::AppError::invalid("文件夹选择窗口意外关闭。"))?
+            .map_err(|_| crate::error::AppError::invalid("The folder picker closed unexpectedly."))?
         }
     }
     #[tauri::command]
@@ -366,7 +366,7 @@ mod desktop {
             crate::media_storage::destination(kind)
         })
         .await
-        .map_err(|_| crate::error::AppError::invalid("无法取得媒体保存位置。"))?
+        .map_err(|_| crate::error::AppError::invalid("Could not get the media save location."))?
     }
     #[tauri::command]
     async fn camera_command(
@@ -508,7 +508,7 @@ mod desktop {
             .wake_hint();
         crate::monitor_window::set(&window, enabled)
             .await
-            .map_err(|_| crate::error::AppError::invalid("无法调整监控窗口比例。"))
+            .map_err(|_| crate::error::AppError::invalid("Could not adjust the monitor window ratio."))
     }
     #[tauri::command]
     async fn monitor_catalog(window: tauri::WebviewWindow, force: bool, home_id: Option<String>, all_homes: Option<bool>) -> Result<crate::monitor_catalog::View> {
@@ -853,7 +853,7 @@ mod desktop {
     ) -> Result<crate::home_cards::HomeCardReport> {
         match ids {
             Some(ids) if ids.len() <= 64 => state.home_cards_for(&home_id, generation, &ids).await,
-            Some(_) => Err(crate::error::AppError::invalid("设备状态批次过大。")),
+            Some(_) => Err(crate::error::AppError::invalid("The device state batch is too large.")),
             None => state.home_cards(home_id, generation).await,
         }
     }
@@ -1333,7 +1333,7 @@ mod desktop {
                 }
             })
             .on_window_event(crate::app_runtime::Runtime::event)
-            .manage(AppState::new().expect("初始化客户端失败"))
+            .manage(AppState::new().expect("Failed to initialize the client"))
             .setup(move |app| {
                 #[cfg(windows)]
                 crate::app_runtime::startup_migration::migrate_default_autostart(app.handle());
@@ -1518,7 +1518,7 @@ mod desktop {
                 run_action
             ])))
             .run(context)
-            .expect("运行客户端失败");
+            .expect("Failed to run the client");
     }
 }
 #[cfg(feature = "desktop")]

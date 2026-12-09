@@ -51,7 +51,7 @@ export function kitchenCyclePage(p:KitchenPageProps&{cached:boolean;readAt?:numb
   const more=p.view==='more';
   const detail=more||!!program;
   const back=button('','page-icon-button',detail?()=>p.open(draft?.fromMore?'more':undefined):p.back,'back');
-  back.setAttribute('aria-label',detail?`返回${name}`:'返回家庭');
+  back.setAttribute('aria-label',detail?`返回${name}`:'Back to home');
   const scroll=element('div',program?'device-page-scroll washer-program-scroll':'device-page-scroll');
   const page=element('section',`device-page page-washer page-${category}${detail?' washer-subpage':''}${program?' washer-program-page':''}`,
     element('header','device-page-header',back,element('div','device-page-title',element('h2','',program?.label??(more?'更多':p.device.name)))),scroll);

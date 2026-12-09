@@ -113,7 +113,7 @@ pub async fn load(cloud: &Cloud, home: &Home) -> Result<Vec<Scene>> {
     let home_id = home
         .id
         .parse::<u64>()
-        .map_err(|_| AppError::invalid("家庭信息无效，请重新选择家庭。"))?;
+        .map_err(|_| AppError::invalid("The home information is invalid. Please choose the home again."))?;
     parse(
         &cloud.request(LIST_PATH, json!({"home_id":home_id})).await?,
         home,
@@ -123,7 +123,7 @@ pub fn run_params(home: &Home, scenes: &[Scene], scene_id: &str) -> Result<Value
     if home.is_shared_devices() || !scenes.iter().any(|scene| scene.id == scene_id) {
         return Err(AppError::new(
             "sceneUnavailable",
-            "此任务已被移除或不可执行，请刷新后重试。",
+            "This task was removed or cannot run. Please refresh and try again.",
             false,
         ));
     }
@@ -137,12 +137,12 @@ pub fn take_request(records: &mut VecDeque<String>, request_id: &str) -> Result<
             .bytes()
             .all(|b| b.is_ascii_hexdigit() || b == b'-')
     {
-        return Err(AppError::invalid("执行请求无效。"));
+        return Err(AppError::invalid("Invalid run request."));
     }
     if records.iter().any(|id| id == request_id) {
         return Err(AppError::new(
             "duplicateRequest",
-            "此执行请求已经发送。",
+            "This run request was already sent.",
             false,
         ));
     }

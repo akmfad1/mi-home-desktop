@@ -465,26 +465,26 @@ impl HomeCardRepository {
         intent: &str,
     ) -> Result<HomeCardWrite> {
         if (device.hidden_on_home && !device.split_display_available) || !device.online {
-            return Err(AppError::new("offline", "设备离线或不在首页中。", false));
+            return Err(AppError::new("offline", "The device is offline or not on the home screen.", false));
         }
         if device.shared_read_only {
             return Err(AppError::new(
                 "permissionDenied",
-                "此共享设备只有读取权限。",
+                "This shared device is read-only.",
                 false,
             ));
         }
         let config = self.configuration().await?;
         let plan = compile_device(specs, &config, device)
             .await?
-            .ok_or_else(|| AppError::new("unsupported", "此设备没有可用的首页快捷控制。", false))?;
+            .ok_or_else(|| AppError::new("unsupported", "This device has no home screen quick control.", false))?;
         let values = read_plans(cloud, std::slice::from_ref(&plan)).await?;
         let card = describe(&plan, &values);
         if !card.enabled {
             return Err(AppError::new(
                 "unavailable",
                 card.reason
-                    .unwrap_or_else(|| "当前不能使用快捷控制。".into()),
+                    .unwrap_or_else(|| "The quick control cannot be used right now.".into()),
                 false,
             ));
         }
@@ -492,17 +492,17 @@ impl HomeCardRepository {
             let desired = match intent {
                 "on" => true,
                 "off" => false,
-                _ => return Err(AppError::invalid("开关快捷控制需要明确的开或关意图。")),
+                _ => return Err(AppError::invalid("The switch quick control needs a clear on or off request.")),
             };
             power_value(&plan.target, desired).ok_or_else(|| {
-                AppError::new("unsupported", "无法确定此开关的真实属性值。", false)
+                AppError::new("unsupported", "Could not determine the actual property value of this switch.", false)
             })?
         } else {
             let desired = match intent {
                 "open" => "Open",
                 "close" => "Close",
                 "pause" => "Pause",
-                _ => return Err(AppError::invalid("窗帘快捷控制只接受开、关或暂停。")),
+                _ => return Err(AppError::invalid("The curtain quick control only accepts open, close or pause.")),
             };
             // Accept only operations/stop values actually advertised by this
             // card; do not invent motor enum numbers or cross-device semantics.
@@ -513,12 +513,12 @@ impl HomeCardRepository {
             }) {
                 return Err(AppError::new(
                     "unsupported",
-                    "该窗帘配置没有此快捷动作。",
+                    "This curtain setup has no such quick action.",
                     false,
                 ));
             }
             enum_value(&plan.target, desired).ok_or_else(|| {
-                AppError::new("unsupported", "窗帘描述缺少该动作的真实枚举值。", false)
+                AppError::new("unsupported", "The curtain description lacks the actual value for this action.", false)
             })?
         };
         crate::spec::validate_value(&plan.target, &value)?;
@@ -1317,15 +1317,15 @@ fn describe(plan: &CardPlan, values: &Values) -> HomeCardEntry {
         })
     };
     let reason = if !plan.device.online {
-        Some("设备离线。".into())
+        Some("The device is offline.".into())
     } else if plan.device.shared_read_only {
-        Some("此共享设备只有读取权限。".into())
+        Some("This shared device is read-only.".into())
     } else if selected.is_none() {
-        Some("尚未读取到设备状态，请重试。".into())
+        Some("The device state has not been read yet. Please try again.".into())
     } else if gate.is_none() {
-        Some("无法确认快捷控制的限制状态。".into())
+        Some("Could not confirm the quick control's restrictions.".into())
     } else if gate == Some(false) {
-        Some("设备当前模式不允许此快捷控制。".into())
+        Some("The device's current mode does not allow this quick control.".into())
     } else {
         None
     };

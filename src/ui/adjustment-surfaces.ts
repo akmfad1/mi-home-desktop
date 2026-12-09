@@ -5,7 +5,7 @@ import type {BrightnessTone} from '../ui-kit/controls/adjustment-surfaces';
 export {bindRangeInteraction,curtainSliderSurface,setRangeReadout,type BrightnessTone} from '../ui-kit/controls/adjustment-surfaces';
 
 export function temperatureSurface(slider:HTMLInputElement,output:HTMLElement|null,step:(direction:-1|1)=>void,
-  labels:readonly [string,string]=['降低目标温度','升高目标温度']){
+  labels:readonly [string,string]=['Lower target temperature','Raise target temperature']){
   return temperature(slider,output,step,labels,direction=>icon(direction<0?'minus':'plus'));
 }
 

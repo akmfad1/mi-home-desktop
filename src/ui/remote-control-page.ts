@@ -31,7 +31,7 @@ interface RemotePageProps {
 
 export function remoteControlPage(p:RemotePageProps):HTMLElement{
   const back=button('','page-icon-button',p.back,'back');
-  back.setAttribute('aria-label','返回家庭');
+  back.setAttribute('aria-label','Back to home');
   const header=element('header','device-page-header',back,element('div','device-page-title',element('h2','',p.device.name)));
   const body=element('div','device-page-scroll ir-remote-content');
   const page=element('section','device-page page-ir-remote',header,body);

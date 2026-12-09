@@ -4,8 +4,8 @@ import {button,element} from './dom';
 
 /** Shared app/desktop menu; selecting a size never installs pointer handlers. */
 export function cardSizeMenu(current:CardSize,change:(size:CardSize)=>void,available:(size:CardSize)=>boolean=()=>true,showLarge=false):HTMLElement{
- const group=element('div','card-size-menu');group.setAttribute('role','group');group.setAttribute('aria-label','卡片大小');
- for(const [size,label]of [['large','设为大卡片'],['medium','设为中卡片'],['small','设为小卡片']]as const){
+ const group=element('div','card-size-menu');group.setAttribute('role','group');group.setAttribute('aria-label','Card size');
+ for(const [size,label]of [['large','Large card'],['medium','Medium card'],['small','Small card']]as const){
   if(size===current)continue;
   const item=button(label,'account-menu-item card-size-menu-item',()=>{if(!item.hidden&&!item.disabled)change(size);});item.prepend(officialIcon('card-size:'+size,'card-size-menu-symbol'));item.dataset.cardSizeChoice=size;item.setAttribute('role','menuitem');item.disabled=!available(size);if(size==='large'&&!showLarge)item.hidden=true;group.append(item);
  }

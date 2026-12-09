@@ -80,7 +80,7 @@ export function windowOpenerPage(o:Props):HTMLElement {
   for(const [siid,motion] of o.motions)if(!rails.some(rail=>rail.siid===siid)){motion.detach();o.motions.delete(siid);}
   if(!rails.length)return deviceUnavailablePage(o.device,o.back);
   const back=button('','page-icon-button',o.back,'back');
-  back.setAttribute('aria-label','返回家庭');
+  back.setAttribute('aria-label','Back to home');
   const controls=element('div','device-card-stack window-opener-controls',
     ...rails.map(rail=>windowControls(o,rail,confirmed.find(item=>item.siid===rail.siid))));
   const content=element('div','device-page-scroll device-controls-region window-opener-content',controls);

@@ -98,7 +98,7 @@ impl Directory {
     ) -> Result<Arc<Inventory>> {
         tokio::time::timeout(DEADLINE, self.read_inner(cloud, homes))
             .await
-            .map_err(|_| AppError::new("network", "读取共享设备超时。", true))?
+            .map_err(|_| AppError::new("network", "Reading shared devices timed out.", true))?
     }
 
     async fn read_inner(&self, cloud: &Cloud, homes: Option<&[Home]>) -> Result<Arc<Inventory>> {
@@ -173,7 +173,7 @@ async fn read_pages(cloud: &Cloud) -> Result<Vec<Value>> {
 }
 
 fn pagination() -> AppError {
-    AppError::new("pagination", "共享设备分页未完成。", true)
+    AppError::new("pagination", "Shared device paging did not finish.", true)
 }
 
 fn is_foreign(device: &Device, user_id: &str) -> bool {

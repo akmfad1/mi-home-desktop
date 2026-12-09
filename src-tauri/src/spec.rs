@@ -34,7 +34,7 @@ impl SpecRepository {
     /// by controls. No live values or device identity enter this public cache.
     pub(crate) async fn instance(&self, typ: &str) -> Result<Arc<Value>> {
         if !typ.starts_with("urn:miot-spec-v2:device:") {
-            return Err(AppError::invalid("设备描述版本尚未支持。"));
+            return Err(AppError::invalid("This device description version is not supported yet."));
         }
         self.metadata.get(Key::Instance(typ.to_owned())).await
     }
@@ -75,13 +75,13 @@ impl SpecRepository {
         let Some(typ) = typ else {
             return Ok(unsupported(
                 device,
-                "此型号没有公开的MIoT描述，需要设备插件协议适配；当前无法提供可靠控制。",
+                "This model has no public MIoT description and needs a device plugin protocol adapter; reliable control is not available yet.",
             ));
         };
         if !typ.starts_with("urn:miot-spec-v2:device:") {
             return Ok(unsupported(
                 device,
-                "此设备描述类型不受当前MIoT通用控制器支持。",
+                "This device description type is not supported by the generic MIoT controller.",
             ));
         }
         let instance = self.instance(&typ).await?;
@@ -168,7 +168,7 @@ fn name(v: &Value) -> String {
         .to_owned()
 }
 fn description(v: &Value) -> String {
-    v["description"].as_str().unwrap_or("未命名").to_owned()
+    v["description"].as_str().unwrap_or("Unnamed").to_owned()
 }
 fn iid(v: &Value) -> Result<u32> {
     v["iid"]
@@ -296,7 +296,7 @@ pub fn parse_panel(device: &Device, spec: &Value) -> Result<DevicePanel> {
                     .iter()
                     .any(|p| p.piid == *piid && supported_format(&p.format))
             }) {
-                Some("动作输入包含缺失或暂不支持的类型，无法可靠构造参数。".into())
+                Some("The action input has missing or unsupported types, so its parameters cannot be built reliably.".into())
             } else {
                 None
             };
@@ -350,7 +350,7 @@ pub fn parse_panel(device: &Device, spec: &Value) -> Result<DevicePanel> {
     if device.split_route.is_some() && services.is_empty() {
         return Ok(unsupported(
             device,
-            "MIoT 描述中没有拆分设备指定的服务，无法可靠控制。",
+            "The MIoT description lacks the service named by the split device, so it cannot be controlled reliably.",
         ));
     }
     let mut panel = DevicePanel {
@@ -402,7 +402,7 @@ fn management_reason(name: &str) -> Option<String> {
     ]
     .contains(&name)
     {
-        Some("此能力涉及恢复出厂、解绑或配网，不在当前客户端的设备控制范围内。".into())
+        Some("This feature involves factory reset, unbinding or network setup, which this client does not control.".into())
     } else {
         None
     }
@@ -426,11 +426,11 @@ pub fn validate_value(property: &Property, value: &Value) -> Result<()> {
         _ => false,
     };
     if !valid {
-        return Err(AppError::invalid("属性值与 MIoT 数据类型不匹配。"));
+        return Err(AppError::invalid("The property value does not match the MIoT data type."));
     }
     if let Some(list) = &property.value_list {
         if !list.iter().any(|item| values_equal(&item.value, value)) {
-            return Err(AppError::invalid("属性值不在设备允许的选项中。"));
+            return Err(AppError::invalid("The property value is not one of the device's allowed options."));
         }
     }
     if let (Some(range), Some(v)) = (&property.value_range, value.as_f64()) {
@@ -440,11 +440,11 @@ pub fn validate_value(property: &Property, value: &Value) -> Result<()> {
             || v < range[0] - 1e-8
             || v > range[1] + 1e-8
         {
-            return Err(AppError::invalid("属性值超出 MIoT 范围。"));
+            return Err(AppError::invalid("The property value is outside the MIoT range."));
         }
         let steps = (v - range[0]) / range[2];
         if (steps - steps.round()).abs() > 1e-6 {
-            return Err(AppError::invalid("属性值不符合 MIoT 步长。"));
+            return Err(AppError::invalid("The property value does not match the MIoT step."));
         }
     }
     Ok(())

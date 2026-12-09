@@ -18,7 +18,7 @@ export function dispenserTemperaturePage(device:Device,panel:DevicePanel|undefin
  const value=reading!==undefined&&Number.isFinite(reading)&&reading>=0&&reading<=100?reading:undefined;
  const temperature=value===undefined?missingReadingText:`${value}℃`;
  const goBack=button('','page-icon-button',back,'back');
- goBack.setAttribute('aria-label','返回家庭');
+ goBack.setAttribute('aria-label','Back to home');
  const header=element('header','device-page-header',goBack,element('div','device-page-title',element('h2','',device.name)));
  const state=element('div',value===undefined?'dispenser-status reading-unavailable':'dispenser-status',temperature),water=element('div','dispenser-water');
  state.setAttribute('role','status');

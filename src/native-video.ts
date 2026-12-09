@@ -24,7 +24,7 @@ export interface NativeVideoPlayer {
 }
 /** Shared inert MPEG-TS IPC loader for the detail viewer and monitor tiles. */
 function systemVideoPlayer(video:HTMLVideoElement,attach:(feed:(buffer:ArrayBuffer)=>void)=>()=>void,error:(type:string,detail:string)=>void,live=true):mpegts.Player {
- const mpegts=engine;if(!mpegts)throw Error('视频组件尚未加载，请重试。');
+ const mpegts=engine;if(!mpegts)throw Error('The video component has not loaded yet. Please try again.');
  class IpcLoader implements mpegts.BaseLoader {
   _status=0;_needStash=false;readonly type='xiaomi-native-session';get status(){return this._status}get needStashBuffer(){return false}
   onContentLengthKnown!:(length:number)=>void;onURLRedirect!:(url:string)=>void;onDataArrival!:(data:ArrayBuffer,start:number,length?:number)=>void;onError!:(type:mpegts.LoaderErrors,error:mpegts.LoaderErrorMessage)=>void;onComplete!:(from:number,to:number)=>void;

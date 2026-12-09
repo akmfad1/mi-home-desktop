@@ -34,11 +34,11 @@ function glyph(name: string): IconName {
   return 'power';
 }
 function labelFor(panel: DevicePanel, binding: CapabilityProperty, bindings: CapabilityProperty[]): string {
-  if(binding.role==='indicator-light.on'&&bindings.filter(item=>item.role===binding.role).length===1)return '指示灯';
+  if(binding.role==='indicator-light.on'&&bindings.filter(item=>item.role===binding.role).length===1)return 'Indicator light';
   if (bindings.filter(item => item.label === binding.label).length <= 1) return binding.label;
   const service = panel.services.find(service => service.siid === binding.siid && service.name === binding.service);
   // Service description is published metadata, not an assumed channel order.
-  const siblings=panel.services.filter(s=>s.name===binding.service),prefix=service?deviceServiceLabel(service):'设备功能';
+  const siblings=panel.services.filter(s=>s.name===binding.service),prefix=service?deviceServiceLabel(service):'Device feature';
   return `${prefix}${siblings.length>1&&!/\d$/.test(prefix)?siblings.findIndex(s=>s.siid===binding.siid)+1:''} · ${binding.label}`;
 }
 
@@ -89,20 +89,20 @@ export function renderCategoryPage(p: CategoryPageProps): HTMLElement {
     if (!property) continue;
     const label = labelFor(p.panel, binding, bindings), unit = deviceUnit(binding.unit);
     const policy=switchPolicy(p.panel,property);
-    const disabledReason = p.device.sharedReadOnly ? '此共享设备仅有读取权限。' : policy.reason;
+    const disabledReason = p.device.sharedReadOnly ? 'This shared device is read-only.' : policy.reason;
     let node: HTMLElement;
     switch (binding.kind) {
       case 'command': {
         node=element('section','native-card category-command device-control-unit');node.dataset.siid=String(property.siid);node.dataset.piid=String(property.piid);node.dataset.control='Motion';
         const feedback=motionFeedback(p.panel,property.siid);
-        for(const option of property.valueList??[]){const key=option.description.trim().toLowerCase(),labels:Record<string,string>={up:'上升',raise:'上升',down:'下降',lower:'下降',open:'打开',close:'关闭',pause:'暂停',stop:'暂停'},b=button(labels[key]??'控制','category-action',()=>p.write(property,option.value),/pause|stop/.test(key)?'pause':'arrow');b.disabled=!p.device.online||!!p.device.sharedReadOnly||env.busy||!isReadableValue(feedback);b.setAttribute('aria-pressed',String(!!property.pending&&property.value===option.value));node.append(b);}
+        for(const option of property.valueList??[]){const key=option.description.trim().toLowerCase(),labels:Record<string,string>={up:'Raise',raise:'Raise',down:'Lower',lower:'Lower',open:'Open',close:'Close',pause:'Pause',stop:'Pause'},b=button(labels[key]??'Control','category-action',()=>p.write(property,option.value),/pause|stop/.test(key)?'pause':'arrow');b.disabled=!p.device.online||!!p.device.sharedReadOnly||env.busy||!isReadableValue(feedback);b.setAttribute('aria-pressed',String(!!property.pending&&property.value===option.value));node.append(b);}
         break;
       }
       case 'power': {
         const indicator=binding.role==='indicator-light.on';
         node = renderControl({ name: 'Power', props: { property, label, disabledReason,
-          glyph:glyph(indicator||binding.service==='light'?'light':binding.name),openLabel:indicator?label:label===binding.label?'开启':`${label} · 开启`,
-          closeLabel:indicator?label:label===binding.label?'关闭':`${label} · 关闭` } }, env);
+          glyph:glyph(indicator||binding.service==='light'?'light':binding.name),openLabel:indicator?label:label===binding.label?'On':`${label} · On`,
+          closeLabel:indicator?label:label===binding.label?'Off':`${label} · Off` } }, env);
         break;
       }
       case 'toggle':

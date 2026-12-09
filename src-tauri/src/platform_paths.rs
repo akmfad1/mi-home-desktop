@@ -17,12 +17,12 @@ pub(crate) fn media_dir() -> Result<PathBuf> {
     dirs::video_dir()
         .or_else(|| dirs::home_dir().map(|home| home.join("Videos")))
         .map(|directory| directory.join("米家Desktop"))
-        .ok_or_else(|| AppError::new("mediaStorage", "无法取得本机视频目录。", true))
+        .ok_or_else(|| AppError::new("mediaStorage", "Could not get the local Videos folder.", true))
 }
 
 pub(crate) fn open_directory(directory: &Path) -> Result<()> {
     if !directory.is_absolute() || !directory.is_dir() {
-        return Err(AppError::new("mediaStorage", "无法打开保存目录。", true));
+        return Err(AppError::new("mediaStorage", "Could not open the save folder.", true));
     }
     #[cfg(windows)]
     let mut command = {
@@ -39,7 +39,7 @@ pub(crate) fn open_directory(directory: &Path) -> Result<()> {
         .arg(directory)
         .spawn()
         .map(|_| ())
-        .map_err(|_| AppError::new("mediaStorage", "无法打开保存目录。", true))
+        .map_err(|_| AppError::new("mediaStorage", "Could not open the save folder.", true))
 }
 
 #[cfg(feature = "desktop")]

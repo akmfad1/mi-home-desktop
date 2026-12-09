@@ -28,7 +28,7 @@ interface PageProps {
 
 function frame({device,back}:Pick<PageProps,'device'|'back'>,template:string,subtitle?:string){
   const goBack=button('','page-icon-button',back,'back');
-  goBack.setAttribute('aria-label','返回家庭');
+  goBack.setAttribute('aria-label','Back to home');
   const page=element('section',`device-page page-${template} page-bathroom`,
     element('header','device-page-header',goBack,element('div','device-page-title',element('h2','',device.name),subtitle?element('p','',subtitle):null)));
   page.dataset.presentationTemplate=template;

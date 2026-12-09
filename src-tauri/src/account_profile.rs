@@ -43,7 +43,7 @@ pub fn parse_profile(data: &Value, expected_user_id: &str) -> Result<AccountProf
     if display_name.is_none() && avatar_url.is_none() {
         return Err(AppError::new(
             "profileUnavailable",
-            "暂时无法读取小米账号资料。",
+            "Could not read the Xiaomi account profile right now.",
             true,
         ));
     }

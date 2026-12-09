@@ -118,7 +118,7 @@ function createControl(graphic:CardGraphic,header=false):ControlNode{
    }else if(model.kind==='stepper'&&model.appearance!=='temperature'){
     const label=element('span','card-control-label',model.label);valueNode=element('strong','card-control-value');
     const step=(direction:number)=>{const r=model.range,v=model.value;if(!r||typeof v!=='number')return;send(Number(Math.max(r.min,Math.min(r.max,v+direction*r.step)).toFixed(8)));};
-    const minus=button('','card-control-step',()=>step(-1),graphic('minus')),plus=button('','card-control-step',()=>step(1),graphic('plus'));minus.setAttribute('aria-label','降低目标温度');plus.setAttribute('aria-label','升高目标温度');
+    const minus=button('','card-control-step',()=>step(-1),graphic('minus')),plus=button('','card-control-step',()=>step(1),graphic('plus'));minus.setAttribute('aria-label','Lower target temperature');plus.setAttribute('aria-label','Raise target temperature');
     root.append(label,element('div','card-control-stepper',minus,valueNode,plus));
    }else{
     const temperature=model.appearance==='temperature',brightness=model.appearance?.endsWith('brightness'),curtain=model.appearance==='curtain-position';
@@ -131,7 +131,7 @@ function createControl(graphic:CardGraphic,header=false):ControlNode{
       if(!model.range||typeof model.value!=='number')return;
       const value=Number((model.value+direction*model.range.step).toFixed(8));
       if(value>=model.range.min&&value<=model.range.max)send(value);
-     },['降低目标温度','升高目标温度'],direction=>graphic(direction<0?'minus':'plus'));
+     },['Lower target temperature','Raise target temperature'],direction=>graphic(direction<0?'minus':'plus'));
      steps=surface.buttons;root.append(surface.root);
     }else if(brightness)root.append(brightnessSurface(range,model.appearance==='rgb-brightness'?'rgb':'white',[graphic('light'),graphic('sun')]));
     else if(!curtain)root.append(range);
@@ -142,7 +142,7 @@ function createControl(graphic:CardGraphic,header=false):ControlNode{
   }
   root.setAttribute('aria-busy','false');root.classList.toggle('is-pending',!!model.pending);root.classList.toggle('is-on',model.kind==='toggle'&&model.value===true);
   for(const b of root.querySelectorAll<HTMLButtonElement>('button'))b.disabled=!canActivate();
-  if(model.kind==='toggle'){const b=root.querySelector('button')!;b.classList.toggle('is-on',model.value===true);b.setAttribute('aria-label',`${model.value===true?'关闭':'打开'}${header?'设备':model.label}`);b.setAttribute('aria-pressed',model.value===null?'mixed':String(model.value===true));}
+  if(model.kind==='toggle'){const b=root.querySelector('button')!;b.classList.toggle('is-on',model.value===true);b.setAttribute('aria-label',`${model.value===true?'Turn off':'Turn on'} ${header?'device':model.label}`);b.setAttribute('aria-pressed',model.value===null?'mixed':String(model.value===true));}
   if(model.kind==='action')root.querySelector('.card-control-action-label')!.textContent=model.label;
   if(model.kind==='reading'&&valueNode){
    valueNode.textContent=reading?.text??missingReadingText;

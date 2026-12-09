@@ -7,7 +7,7 @@ export type BrightnessTone = 'white' | 'rgb';
 export function setRangeReadout(slider: HTMLInputElement, text?: string): void {
   if (text === undefined) slider.dataset.unread = 'true';
   else delete slider.dataset.unread;
-  slider.setAttribute('aria-valuetext', text ?? '无可用数值');
+  slider.setAttribute('aria-valuetext', text ?? 'No value available');
 }
 
 /** Share gesture cleanup while the hosting control owns its readback and writes. */

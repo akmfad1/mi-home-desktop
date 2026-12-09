@@ -9,7 +9,7 @@ import {modeCard,type ModeOption} from './mode-card';
 import {powerCardRow,roundPowerButton} from './power-button';
 export function bathFrame(device:Device,goBack:()=>void){
  const stage=element('div','device-stage'),page=element('section','device-page page-bath-heater'),body=element('div','device-page-scroll bath-content');
- stage.append(page);const back=button('','page-icon-button',goBack,'back');back.setAttribute('aria-label','返回家庭');
+ stage.append(page);const back=button('','page-icon-button',goBack,'back');back.setAttribute('aria-label','Back to home');
  page.dataset.presentationTemplate='bath-heater';
  page.append(element('header','device-page-header',back,element('div','device-page-title',element('h2','',device.name))),body);
  return {stage,page,body};

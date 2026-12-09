@@ -24,7 +24,7 @@ export function standardAirerPage(p:{device:Device;panel:DevicePanel;commands:Pi
  const active=device.online?commands.activeIntent:undefined;
  const blocked=p.cached||p.busy||!device.online||!!device.sharedReadOnly||!!commands.error;
  const page=element('section','device-page page-airer');page.dataset.presentationTemplate='airer';
- const back=button('','page-icon-button',p.back,'back');back.setAttribute('aria-label','返回家庭');
+ const back=button('','page-icon-button',p.back,'back');back.setAttribute('aria-label','Back to home');
  const positionLabel=airerPositionLabel(rail?.position,targetValue);
  const movement=active==='up'?'上升中':active==='down'?'下降中':undefined;
  const limit=phase==='top'?'已到上限位':phase==='bottom'?'已到下限位':undefined;
@@ -53,7 +53,7 @@ interface Props {device:Device;panel:DevicePanel;view:AirerView;commands:Command
 export function airerPage(p:Props):HTMLElement{
  const sourcePanel=p.panel;
  p={...p,panel:p.commands.display?.(p.panel)??p.panel};
- const stage=element('div','device-stage'),page=element('section',`device-page page-airer${p.view.page==='night'?' page-airer-night':''}`),header=element('header','device-page-header'),close=button('','page-icon-button',p.view.page==='night'?p.home:p.back,p.view.page==='night'?'close':'back');close.setAttribute('aria-label',p.view.page==='night'?'取消夜灯编辑':'返回家庭');
+ const stage=element('div','device-stage'),page=element('section',`device-page page-airer${p.view.page==='night'?' page-airer-night':''}`),header=element('header','device-page-header'),close=button('','page-icon-button',p.view.page==='night'?p.home:p.back,p.view.page==='night'?'close':'back');close.setAttribute('aria-label',p.view.page==='night'?'取消夜灯编辑':'Back to home');
  const status=airerStatus(p.panel),blocked=p.busy||p.commands.blocked||p.cached||!p.device.online||!!p.device.sharedReadOnly;
  const title=element('div','device-page-title',element('h2','',p.view.page==='night'?'定时夜灯':p.device.name));header.append(close,title);page.append(header);stage.append(page);
  const body=element('div','device-page-scroll airer-content');page.append(body);

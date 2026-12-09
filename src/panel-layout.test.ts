@@ -104,7 +104,7 @@ describe('原版布局的实际协议绑定', () => {
     expect(propertyReading(cached)).toEqual({ value: true, source: 'reported' });
     expect(booleanValue(cached)).toBeUndefined();
     expect(numericValue({ ...cached, lastReported: { ...cached.lastReported, value: 28.2 } })).toBeUndefined();
-    expect(controlReason(cached, true, false)).toContain('暂不开放写入');
+    expect(controlReason(cached, true, false)).toContain('writing is disabled');
     expect(propertyReading({ ...cached, value: false, code: 0 })).toEqual({ value: false, source: 'live' });
     expect(propertyReading({ ...cached, access: ['write'] })).toEqual({ value: undefined, source: 'missing' });
   });
@@ -117,8 +117,8 @@ describe('原版布局的实际协议绑定', () => {
     expect(booleanValue(p)).toBe(false);
     expect(booleanValue({ ...p, value: 1 })).toBeUndefined();
     expect(booleanValue({ ...p, code: -1, value: true })).toBeUndefined();
-    expect(controlReason({ ...p, access: ['read'] }, true, false)).toContain('仅支持读取');
-    expect(controlReason({ ...p, code: -1 }, true, false)).toContain('暂不开放写入');
+    expect(controlReason({ ...p, access: ['read'] }, true, false)).toContain('read-only');
+    expect(controlReason({ ...p, code: -1 }, true, false)).toContain('writing is disabled');
   });
   it('四档风速使用实际枚举值，滑杆索引不能冒充连续风速值', () => {
     const speed: Property = { ...p, name: 'fan-level', format: 'uint8', value: 4, valueRange: null, valueList: [1, 2, 3, 4].map(value => ({ value, description: `Level${value}` })) };

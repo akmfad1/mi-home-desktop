@@ -84,7 +84,7 @@ impl AppState {
         match result {
             Ok(Value::Bool(false)) => Err(AppError::new(
                 "sceneRejected",
-                "任务未能执行，请刷新后重试。",
+                "The task did not run. Please refresh and try again.",
                 false,
             )),
             Ok(_) => {
@@ -102,7 +102,7 @@ impl AppState {
             Err(error) if matches!(error.kind.as_str(), "network" | "protocol") => {
                 Err(AppError::new(
                     "sceneUncertain",
-                    "尚未确认任务是否执行，请先核实设备状态。",
+                    "It is not confirmed yet whether the task ran. Please check the device state first.",
                     false,
                 ))
             }

@@ -7,17 +7,17 @@ export interface MediaStorageView{directory:string;screenshotDirectory:string;re
 /** This preference belongs to the machine, independently of selected homes. */
 class MediaStorageSettings{
  readonly root=element('section','settings-card settings-media-storage');
- private path=element('p','settings-media-path','正在读取…');private notice=element('p','settings-caption');
- private change=button('更改位置','settings-action settings-media-change ui-panel-primary',()=>{void this.write(()=>api.chooseMediaStorage());});
- private reset=button('恢复默认','settings-action settings-media-reset',()=>{void this.write(()=>api.resetMediaStorage());});
- private open=button('打开目录','settings-action',()=>{void this.write(async()=>{await api.openMediaStorage();return null;});});
- private retry=button('重试','settings-action',()=>this.load());
+ private path=element('p','settings-media-path','Reading…');private notice=element('p','settings-caption');
+ private change=button('Change location','settings-action settings-media-change ui-panel-primary',()=>{void this.write(()=>api.chooseMediaStorage());});
+ private reset=button('Restore default','settings-action settings-media-reset',()=>{void this.write(()=>api.resetMediaStorage());});
+ private open=button('Open folder','settings-action',()=>{void this.write(async()=>{await api.openMediaStorage();return null;});});
+ private retry=button('Retry','settings-action',()=>this.load());
  private view?:MediaStorageView;private reading=false;private busy=false;private loaded=false;private revision=0;
  constructor(){
   this.change.dataset.focusKey='media-directory-change';this.reset.dataset.focusKey='media-directory-reset';this.open.dataset.focusKey='media-directory-open';this.notice.setAttribute('role','status');
-  this.path.setAttribute('aria-label','截图和录制的保存位置');this.retry.dataset.focusKey='media-directory-retry';this.retry.hidden=true;
+  this.path.setAttribute('aria-label','Save location for screenshots and recordings');this.retry.dataset.focusKey='media-directory-retry';this.retry.hidden=true;
   this.change.prepend(icon('edit'));this.open.prepend(settingsContentIcon('folder'));this.reset.prepend(settingsContentIcon('reset'));
-  this.root.append(element('div','settings-media-location',settingsCopy('默认保存位置','截图与录制文件会保存在此目录下。'),element('div','settings-media-directory',settingsContentIcon('folder'),this.path)),element('div','settings-media-actions',this.change,this.open,this.reset),this.notice,this.retry);
+  this.root.append(element('div','settings-media-location',settingsCopy('Default save location','Screenshots and recordings are saved in this folder.'),element('div','settings-media-directory',settingsContentIcon('folder'),this.path)),element('div','settings-media-actions',this.change,this.open,this.reset),this.notice,this.retry);
  }
  load():void{
   if(this.loaded||this.reading||this.busy)return;this.reading=true;this.notice.textContent='';this.retry.hidden=true;this.render();const revision=this.revision;
@@ -33,8 +33,8 @@ class MediaStorageSettings{
   this.root.setAttribute('aria-busy',String(this.reading||this.busy));this.change.disabled=this.reset.disabled=this.reading||this.busy;
   this.reset.disabled||=this.view?.isDefault===true;
   this.open.disabled=this.reading||this.busy||!this.view;
-  this.path.textContent=this.view?this.view.directory:this.reading?'正在读取…':'未能读取保存位置';
-  this.path.setAttribute('aria-description',this.view?`截图：${this.view.screenshotDirectory}\n录制：${this.view.recordingDirectory}`:'');
+  this.path.textContent=this.view?this.view.directory:this.reading?'Reading…':'Could not read the save location';
+  this.path.setAttribute('aria-description',this.view?`Screenshots: ${this.view.screenshotDirectory}\nRecordings: ${this.view.recordingDirectory}`:'');
  }
 }
 let settings:MediaStorageSettings|undefined;

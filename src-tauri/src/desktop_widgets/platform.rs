@@ -127,7 +127,7 @@ mod fallback {
     fn unavailable() -> AppError {
         AppError::new(
             "desktopWidgetsUnsupported",
-            "当前系统暂不支持桌面组件。",
+            "Desktop widgets are not supported on this system.",
             false,
         )
     }

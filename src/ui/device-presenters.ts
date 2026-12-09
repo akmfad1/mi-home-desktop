@@ -190,7 +190,7 @@ export function renderStatusReadingsPage(this:DevicePresenterHost, device:Device
   readings:readonly (StatusProps & {metric:string})[], back:()=>void, error?:string):HTMLElement {
   if(!readings.length&&!error)return deviceUnavailablePage(device,back);
   const backButton=button('','page-icon-button',back,'back');
-  backButton.setAttribute('aria-label','返回家庭');
+  backButton.setAttribute('aria-label','Back to home');
   const page=element('section',`device-page page-status-readings page-${template}`);
   page.dataset.presentationTemplate=template;page.dataset.visualAdapter=template;
   const stack=element('div','device-card-stack');

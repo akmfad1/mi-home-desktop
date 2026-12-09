@@ -101,7 +101,7 @@ impl UiResourceCache {
         Fut: Future<Output = Result<Value>> + Send + 'static,
     {
         if !valid_identity(&identity) {
-            return Err(AppError::invalid("设备界面资源的缓存标识无效。"));
+            return Err(AppError::invalid("The device UI resource cache key is invalid."));
         }
         // This fast path deliberately does not wait for an ongoing refresh.
         if let Some(entry) = self.memory_entry(&identity).await {

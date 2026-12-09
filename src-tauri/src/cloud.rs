@@ -312,7 +312,7 @@ impl Cloud {
                 || crate::camera::profiles::doorbell(&device.model).is_some())
             || device.split_route.is_some()
         {
-            return Err(AppError::invalid("没有已核实的云录像资源绑定。"));
+            return Err(AppError::invalid("No verified cloud recording binding."));
         }
         let role = if path.ends_with("/img") {
             "processor"
@@ -398,7 +398,7 @@ impl Cloud {
     ) -> Result<Value> {
         crate::camera::doorbell_cloud::validate_device(device)?;
         if start > end || end - start > 86_400_000 || limit == 0 || limit > 20 {
-            return Err(AppError::invalid("门铃云录像查询范围无效。"));
+            return Err(AppError::invalid("The doorbell cloud recording query range is invalid."));
         }
         self.request_scoped_method(
             Method::GET,
@@ -565,12 +565,12 @@ impl Cloud {
             return Err(AppError::new(
                 "cameraEvents",
                 format!(
-                    "看家助手读取失败（代码 {code}，{}）。",
+                    "Reading home monitoring events failed (code {code}, {}).",
                     body.get("message")
                         .or_else(|| body.get("msg"))
                         .or_else(|| body.get("description"))
                         .and_then(Value::as_str)
-                        .unwrap_or("云端拒绝请求")
+                        .unwrap_or("the cloud rejected the request")
                         .chars()
                         .take(160)
                         .collect::<String>()
@@ -598,7 +598,7 @@ impl Cloud {
                 if path == "/appgateway/gspec/Gspec/spec_multi_language" {
                     AppError::new(
                         "uiResourceProtocol",
-                        "多语言元数据成功响应没有result。",
+                        "The localization metadata response had no result.",
                         true,
                     )
                 } else {
@@ -626,7 +626,7 @@ impl Cloud {
         if start >= end || end > crate::models::epoch_secs().saturating_add(32 * 86400 + 1800)
             || !(1..=1000).contains(&limit)
         {
-            return Err(AppError::invalid("历史记录时间范围无效。"));
+            return Err(AppError::invalid("The history time range is invalid."));
         }
         let result = self
             .request_method(
@@ -846,7 +846,7 @@ impl Cloud {
             if cursor.is_empty() || !seen.insert(cursor.clone()) {
                 return Err(AppError::new(
                     "pagination",
-                    "家庭房间分页未继续，无法保证数据完整。",
+                    "Home room paging stopped early, so the data may be incomplete.",
                     true,
                 ));
             }
@@ -860,7 +860,7 @@ impl Cloud {
         }
         Err(AppError::new(
             "pagination",
-            "家庭房间列表超过分页限制。",
+            "The home room list exceeds the paging limit.",
             false,
         ))
     }
@@ -869,7 +869,7 @@ impl Cloud {
         if self.credentials.service_id != "mijia" {
             return Err(AppError::new(
                 "unsupported",
-                "当前地区暂无法同步米家排列顺序。",
+                "The Mi Home order cannot be synced in this region yet.",
                 false,
             ));
         }
@@ -978,7 +978,7 @@ impl Cloud {
                         .iter()
                         .find(|r| &r.id == room_id)
                         .map(|r| r.name.clone())
-                        .unwrap_or_else(|| "未分配房间".into());
+                        .unwrap_or_else(|| "Unassigned".into());
                 }
                 inventory.observe(raw, device, &mut seen);
             }
@@ -989,7 +989,7 @@ impl Cloud {
             if next.is_empty() || next.len() > 256 || !seen_cursors.insert(next.clone()) {
                 return Err(AppError::new(
                     "pagination",
-                    "设备列表分页未继续，无法保证设备完整，请重试。",
+                    "Device list paging stopped early, so some devices may be missing. Please try again.",
                     true,
                 ));
             }
@@ -997,7 +997,7 @@ impl Cloud {
         }
         Err(AppError::new(
             "pagination",
-            "设备列表超过当前分页限制，无法保证完整性。",
+            "The device list exceeds the paging limit and may be incomplete.",
             false,
         ))
     }
@@ -1175,7 +1175,7 @@ impl Cloud {
                 .filter(|p| p["siid"] == siid && p["piid"] == piid)
                 .collect::<Vec<_>>();
             if params.len() != 1 {
-                return Err(AppError::invalid("此属性没有已核实的读取绑定。"));
+                return Err(AppError::invalid("This property has no verified read binding."));
             }
             return self.read_dispenser(panel.control_did(), params).await;
         }
@@ -1380,7 +1380,7 @@ fn classify_cloud_http_error(status: u16, body: &[u8]) -> AppError {
     if status == 403 {
         return AppError::new(
             "permissionDenied",
-            "小米服务拒绝访问，请检查账号权限或稍后重新登录。",
+            "Xiaomi denied access. Please check the account permissions or sign in again later.",
             false,
         );
     }
@@ -1395,7 +1395,7 @@ fn classify_cloud_http_error(status: u16, body: &[u8]) -> AppError {
     }
     AppError::new(
         "cloud",
-        format!("小米服务暂时不可用（HTTP {status}）。"),
+        format!("Xiaomi services are unavailable right now (HTTP {status})."),
         true,
     )
 }
@@ -1502,11 +1502,11 @@ pub fn parse_homes(result: &Value, user_id: &str) -> Result<Vec<Home>> {
         }
         let rooms = room_list.iter().map(|room| Room {
             id: id(&room["id"]),
-            name: room["name"].as_str().unwrap_or("未命名房间").into(),
+            name: room["name"].as_str().unwrap_or("Unnamed room").into(),
         }).collect();
         homes.push(Home {
             id: home_id,
-            name: h["name"].as_str().unwrap_or("未命名家庭").into(),
+            name: h["name"].as_str().unwrap_or("Unnamed home").into(),
             owner_id: owner.clone(),
             rooms,
             shared: owner != user_id,
@@ -1625,7 +1625,7 @@ fn parse_device(raw: &Value, home: &Home) -> Result<Device> {
         .iter()
         .find(|r| r.id == room_id)
         .map(|r| r.name.clone())
-        .unwrap_or_else(|| "未分配房间".into());
+        .unwrap_or_else(|| "Unassigned".into());
     let room_name = if home.is_shared_devices() {
         crate::models::SHARED_DEVICES_ROOM_NAME.to_owned()
     } else {
@@ -1634,7 +1634,7 @@ fn parse_device(raw: &Value, home: &Home) -> Result<Device> {
     let model = raw["model"].as_str().unwrap_or("").to_owned();
     let (split_route, split_error) = parse_split_route(raw);
     let unsupported_reason = if model.is_empty() {
-        Some("设备未提供型号，无法匹配 MIoT 描述。".into())
+        Some("The device did not report a model, so its MIoT description cannot be matched.".into())
     } else {
         split_error
     };
@@ -1647,7 +1647,7 @@ fn parse_device(raw: &Value, home: &Home) -> Result<Device> {
     let camera_profile_eligible = crate::camera::profiles::firmware_eligibility(&model, firmware_version.as_deref());
     Ok(Device {
         did,
-        name: raw["name"].as_str().unwrap_or("未命名设备").into(),
+        name: raw["name"].as_str().unwrap_or("Unnamed device").into(),
         model,
         owner_id: Some(id(&raw["owner"]["userid"])).filter(|uid| !uid.is_empty() && uid.bytes().all(|byte| byte.is_ascii_digit())),
         partner_id: raw["partner_id"]
@@ -1915,7 +1915,7 @@ fn parse_split_route(raw: &Value) -> (Option<SplitRoute>, Option<String>) {
         if split.get("parentId").is_some() || split.get("moduleId").is_some() {
             return (
                 None,
-                Some("拆分设备未提供完整的父设备和服务映射，无法可靠控制。".into()),
+                Some("The split device has no complete parent device and service mapping, so it cannot be controlled reliably.".into()),
             );
         }
         return (None, None);
@@ -1934,7 +1934,7 @@ fn parse_split_route(raw: &Value) -> (Option<SplitRoute>, Option<String>) {
         ),
         _ => (
             None,
-            Some("拆分设备的父设备或服务映射无效，无法可靠控制。".into()),
+            Some("The split device's parent device or service mapping is invalid, so it cannot be controlled reliably.".into()),
         ),
     }
 }

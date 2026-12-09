@@ -6,9 +6,9 @@ export function cardCaption(device:Device,room:string,statuses:HomeCardStatus[]=
   const observed=statuses.find(status=>status.did===device.did);
   if(batteryOnlyCleaner(device)){
     const battery=observed?.fields?.find(field=>field.live&&field.format.label==='电量'&&field.format.unit==='%');
-    return [room,device.online?cleanerBatteryCaption(battery?.value):'离线'].filter(Boolean).join(' | ');
+    return [room,device.online?cleanerBatteryCaption(battery?.value):'Offline'].filter(Boolean).join(' | ');
   }
-  let status=device.online?(projected??observed?.text)?.trim():'离线';
+  let status=device.online?(projected??observed?.text)?.trim():'Offline';
   // A pre-update cached caption may still contain the old relay-mode summary.
   // Suppress only that obsolete switch caption until actual on/off reads arrive.
   if((device.specType?.split(':')[3]==='switch'||/\.switch\./.test(device.model))&&/^(?:无线开关|灵动开关)/.test(status??''))status=undefined;

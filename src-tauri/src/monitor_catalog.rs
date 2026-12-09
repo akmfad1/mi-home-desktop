@@ -202,7 +202,7 @@ async fn fetch(cloud: Arc<Cloud>, home_id: Option<&str>) -> Result<Directory> {
     if let Some(home_id) = home_id {
         homes.retain(|home| home.id == home_id);
         if homes.is_empty() {
-            return Err(AppError::new("permissionDenied", "当前账号无法访问此家庭。", false));
+            return Err(AppError::new("permissionDenied", "The current account cannot access this home.", false));
         }
     }
     let metadata_cloud = cloud.clone();

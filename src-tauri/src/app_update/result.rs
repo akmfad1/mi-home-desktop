@@ -31,7 +31,7 @@ pub fn prepare(update: &Update) -> Result<()> {
     };
     crate::app_settings::atomic_write(
         &path()?,
-        &serde_json::to_vec(&result).map_err(|_| issue("无法保存更新结果。"))?,
+        &serde_json::to_vec(&result).map_err(|_| issue("Could not save the update result."))?,
     )
 }
 pub fn read() -> Result<Option<UpdateResult>> {
@@ -42,18 +42,18 @@ pub fn read() -> Result<Option<UpdateResult>> {
     let bytes = match fs::read(&path) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(_) => return Err(issue("无法读取更新结果。")),
+        Err(_) => return Err(issue("Could not read the update result.")),
     };
     if bytes.len() > 128 * 1024 {
-        return Err(issue("更新结果超出大小限制。"));
+        return Err(issue("The update result is too large."));
     }
     let result: UpdateResult =
-        serde_json::from_slice(&bytes).map_err(|_| issue("更新结果格式无效。"))?;
+        serde_json::from_slice(&bytes).map_err(|_| issue("The update result is invalid."))?;
     let current = semver::Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
     let previous = semver::Version::parse(&result.previous_version)
-        .map_err(|_| issue("更新结果版本无效。"))?;
+        .map_err(|_| issue("The update result version is invalid."))?;
     let target =
-        semver::Version::parse(&result.version).map_err(|_| issue("更新结果版本无效。"))?;
+        semver::Version::parse(&result.version).map_err(|_| issue("The update result version is invalid."))?;
     if current != target || current <= previous || uuid::Uuid::parse_str(&result.id).is_err() {
         return Ok(None);
     }
@@ -61,7 +61,7 @@ pub fn read() -> Result<Option<UpdateResult>> {
 }
 pub fn acknowledge(id: &str) -> Result<()> {
     if read()?.is_some_and(|result| result.id == id) {
-        fs::remove_file(path()?).map_err(|_| issue("无法保存已读状态，请重试。"))?;
+        fs::remove_file(path()?).map_err(|_| issue("Could not save the read state. Please try again."))?;
     }
     Ok(())
 }
@@ -88,9 +88,9 @@ pub fn open_app_project(page: String) -> Result<()> {
     open_project_url(match page.as_str() {
         "github" => "https://github.com/ALittlePandaMan/mijia-desktop",
         "issues" => "https://github.com/ALittlePandaMan/mijia-desktop/issues",
-        _ => return Err(issue("无效的项目链接。")),
+        _ => return Err(issue("Invalid project link.")),
     })
 }
 fn open_project_url(url: &str) -> Result<()> {
-    crate::platform_paths::open_browser(url).map_err(|_| issue("无法打开更新日志。"))
+    crate::platform_paths::open_browser(url).map_err(|_| issue("Could not open the release notes."))
 }

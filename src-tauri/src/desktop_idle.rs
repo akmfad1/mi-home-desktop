@@ -141,9 +141,9 @@ impl Idle {
                 if state.waking.load(Ordering::Acquire) == 0 { break; }
                 notified.await;
             }
-        }).await.map_err(|_| AppError::new("windowUnavailable", "主窗口正在恢复。", true))?;
+        }).await.map_err(|_| AppError::new("windowUnavailable", "The main window is being restored.", true))?;
         if app.get_webview_window("main").is_none() {
-            return Err(AppError::new("windowUnavailable", "主窗口不可用。", true));
+            return Err(AppError::new("windowUnavailable", "The main window is unavailable.", true));
         }
         Ok(())
     }
@@ -163,7 +163,7 @@ pub fn desktop_frontend_idle(
     if window.label() != "main" {
         return Err(AppError::new(
             "permissionDenied",
-            "仅主窗口可更新空闲状态。",
+            "Only the main window can update the idle state.",
             false,
         ));
     }

@@ -97,7 +97,7 @@ impl Registry {
         let group = self.group(&target.home_id, target.generation, &target.viewer_id)?;
         let mut entries = group.entries.lock().map_err(|_| AppError::stale())?;
         if entries.values().any(|e| e.detail.is_some()) {
-            return Err(AppError::invalid("请先关闭当前设备详情。"));
+            return Err(AppError::invalid("Please close the open device details first."));
         }
         let entry = entries
             .get_mut(&target.did)

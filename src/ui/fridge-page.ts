@@ -45,7 +45,7 @@ export function standardFridgePage(device:Device,panel:DevicePanel|undefined,env
  const {mode,zones}=standardFridge(panel);
  if(!mode&&!zones.length)return deviceUnavailablePage(device,back);
  const backButton=button('','page-icon-button',back,'back');
- backButton.setAttribute('aria-label','返回家庭');
+ backButton.setAttribute('aria-label','Back to home');
  const body=element('div','device-page-scroll fridge-content');
  const page=element('section','device-page page-fridge',element('header','device-page-header',backButton,
    element('div','device-page-title',element('h2','',device.name))),body);
@@ -88,7 +88,7 @@ interface Props{
 export function fridgePage(p:Props):HTMLElement{
  const panel=p.commands.display(p.panel);
  const back=button('','page-icon-button',p.back,'back');
- back.setAttribute('aria-label','返回家庭');
+ back.setAttribute('aria-label','Back to home');
  const header=element('header','device-page-header',back,element('div','device-page-title',element('h2','',p.device.name)));
  const body=element('div','device-page-scroll fridge-content');
  const page=element('section','device-page page-fridge',header,body);

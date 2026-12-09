@@ -11,10 +11,10 @@ export class ReadScheduler {
   }
   read<T>(key:string,send:()=>Promise<T>):Promise<T>{
     const existing=this.pending.get(key);if(existing)return existing as Promise<T>;
-    if(this.pending.size>=this.capacity)return Promise.reject({kind:'busy',message:'读取队列繁忙，请稍后重试。',retryable:true});
+    if(this.pending.size>=this.capacity)return Promise.reject({kind:'busy',message:'The read queue is busy. Please try again later.',retryable:true});
     const epoch=this.epoch;
     const result=new Promise<T>((resolve,reject)=>{
-      const stale=()=>reject({kind:'staleContext',message:'读取上下文已变化。',retryable:false});
+      const stale=()=>reject({kind:'staleContext',message:'The read context changed.',retryable:false});
       const run=()=>{
         if(epoch!==this.epoch){stale();return;}
         ++this.active;

@@ -15,7 +15,7 @@ describe('official homepage state presentation',()=>{
     expect(cardCaption(device,'客厅',[{did:'another',text:'连接设备数 35'}])).toBe('客厅');
     expect(cardCaption(device,'餐厅',[{did:'d',text:'常温温度 25.0℃'}])).toBe('餐厅 | 常温温度 25.0℃');
     expect(cardCaption(device,'客厅',[{did:'d',text:'  '}])).toBe('客厅');
-    expect(cardCaption({...device,online:false},'客厅',[{did:'d',text:'连接设备数 35'}])).toBe('客厅 | 离线');
+    expect(cardCaption({...device,online:false},'客厅',[{did:'d',text:'连接设备数 35'}])).toBe('客厅 | Offline');
   });
   it('never treats online or an unknown read as powered on',()=>{
     expect(cardActive(undefined,device)).toBe(false);

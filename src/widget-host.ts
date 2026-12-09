@@ -55,7 +55,7 @@ const syncViewport=()=>{
 };
 const lifetime=new AbortController(),signal=lifetime.signal;
 window.addEventListener('resize',syncViewport,{signal});
-const report=(error:unknown)=>{root.setAttribute('aria-description',(error as {message?:string})?.message??'操作暂不可用');};
+const report=(error:unknown)=>{root.setAttribute('aria-description',(error as {message?:string})?.message??'The action is unavailable right now');};
 const closeMenu=()=>{if(!menu)return;menu.remove();menu=undefined;void desktopWidgets.menu(null).catch(()=>{});};
 
 class LiveCard {
@@ -233,7 +233,7 @@ class LiveCard {
    this.card.dataset.cardSize=size;this.applyMetrics(this.card,size);this.syncCamera();this.syncHover();this.scheduleRegions();
    return;
   }
-  const view=this.view;if(!view?.device){this.syncCamera();if(!this.card)this.root.replaceChildren(element('div','widget-unavailable',view?.error?.message??'正在加载设备'));else{this.card.classList.add('offline');const control=this.card.querySelector<HTMLButtonElement>('.device-shortcut');if(control)control.disabled=true;updateCardControls(this.card,undefined,()=>{},false);const caption=this.card.querySelector('.device-room');if(caption)caption.textContent='设备暂不可用';}return;}
+  const view=this.view;if(!view?.device){this.syncCamera();if(!this.card)this.root.replaceChildren(element('div','widget-unavailable',view?.error?.message??'Loading device'));else{this.card.classList.add('offline');const control=this.card.querySelector<HTMLButtonElement>('.device-shortcut');if(control)control.disabled=true;updateCardControls(this.card,undefined,()=>{},false);const caption=this.card.querySelector('.device-room');if(caption)caption.textContent='Device unavailable';}return;}
   const device=view.device,raw=view.card??undefined,op=this.operations.display(device.did,raw?cardReportedIntent(raw):undefined);
   this.templateControls.setActive(this.shown&&this.interactive&&!view.error&&cardSize(view.geometry.size)==='large'&&!this.gesturing);
   if(raw?.group)this.switchGroup.accept(raw);
@@ -247,7 +247,7 @@ class LiveCard {
   }else{
    const heading=this.card.querySelector('h3');if(heading&&heading.textContent!==device.name)heading.textContent=device.name;
    const art=this.card.querySelector<HTMLElement>('.device-artwork');if(art&&art.dataset.artworkKey!==deviceArtworkKey(device))art.replaceWith(deviceArtwork(device));
-   const caption=this.card.querySelector('.device-room'),text=view.error?'设备暂不可用':this.caption(view);if(caption&&caption.textContent!==text)caption.textContent=text;
+   const caption=this.card.querySelector('.device-room'),text=view.error?'Device unavailable':this.caption(view);if(caption&&caption.textContent!==text)caption.textContent=text;
    this.card.classList.toggle('is-active',cardActive(shortcut,device));this.card.classList.toggle('offline',!device.online);
    const old=this.card.querySelector('.device-status');if(old)updateHomeShortcut(old,device,shortcut,pending,this.activate);
   }
@@ -289,10 +289,10 @@ root.addEventListener('contextmenu',event=>{
  const choices=cardSizeMenu(cardSize(frame.size),size=>{
   if(size===cardSize(frame.size)){closeMenu();return;}
   const active=menu;if(!active)return;const enabled=[...active.querySelectorAll<HTMLButtonElement>('button')].filter(b=>!b.disabled);enabled.forEach(b=>b.disabled=true);
-  void desktopWidgets.resize(id,size).then(()=>{if(menu===active)closeMenu();}).catch(error=>{if(menu!==active)return;report(error);active.querySelector('[role=alert]')?.remove();const message=element('small','settings-error',(error as {message?:string})?.message??'卡片尺寸未能保存');message.setAttribute('role','alert');active.append(message);enabled.forEach(b=>b.disabled=false);placeMenu(event.clientX,event.clientY);});
+  void desktopWidgets.resize(id,size).then(()=>{if(menu===active)closeMenu();}).catch(error=>{if(menu!==active)return;report(error);active.querySelector('[role=alert]')?.remove();const message=element('small','settings-error',(error as {message?:string})?.message??'The card size was not saved');message.setAttribute('role','alert');active.append(message);enabled.forEach(b=>b.disabled=false);placeMenu(event.clientX,event.clientY);});
  },size=>widgetSizeAvailable(frame,size,[...cards.values()].filter(c=>c!==live).flatMap(c=>c.geometry?[c.geometry]:[])));
- const remove=button('取消固定','account-menu-item widget-unpin-menu-item',()=>{closeMenu();void desktopWidgets.unpin(id).catch(report);});remove.setAttribute('role','menuitem');
- menu=element('div','widget-menu device-context-menu',choices,remove);menu.setAttribute('role','menu');menu.setAttribute('aria-label','设备选项');
+ const remove=button('Unpin','account-menu-item widget-unpin-menu-item',()=>{closeMenu();void desktopWidgets.unpin(id).catch(report);});remove.setAttribute('role','menuitem');
+ menu=element('div','widget-menu device-context-menu',choices,remove);menu.setAttribute('role','menu');menu.setAttribute('aria-label','Device options');
  menu.addEventListener('pointerdown',e=>e.stopPropagation());menu.addEventListener('click',e=>e.stopPropagation());cardMenuKeys(menu,closeMenu);root.append(menu);placeMenu(event.clientX,event.clientY);menu.querySelector<HTMLButtonElement>('button:not(:disabled):not([hidden])')?.focus({preventScroll:true});
  const active=menu;
  if(cardSize(frame.size)!=='large')void desktopWidgets.largeAvailable(id).then(available=>{

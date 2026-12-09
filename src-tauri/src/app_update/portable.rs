@@ -28,11 +28,11 @@ fn sha(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 fn storage(_: impl std::fmt::Display) -> crate::error::AppError {
-    issue("无法写入更新文件，请确认程序目录可写后重试。")
+    issue("Could not write the update files. Please make sure the app folder is writable and try again.")
 }
 fn safe_directory(path: &Path) -> Result<()> {
     if !path.is_absolute() {
-        return Err(issue("更新目录无效。"));
+        return Err(issue("The update folder is invalid."));
     }
     for parent in path.ancestors() {
         if fs::symlink_metadata(parent)
@@ -40,7 +40,7 @@ fn safe_directory(path: &Path) -> Result<()> {
             .file_type()
             .is_symlink()
         {
-            return Err(issue("更新目录不能包含符号链接。"));
+            return Err(issue("The update folder cannot contain symbolic links."));
         }
         #[cfg(windows)]
         {
@@ -51,7 +51,7 @@ fn safe_directory(path: &Path) -> Result<()> {
                 & 0x400
                 != 0
             {
-                return Err(issue("更新目录不能包含重解析点。"));
+                return Err(issue("The update folder cannot contain reparse points."));
             }
         }
     }
@@ -60,11 +60,11 @@ fn safe_directory(path: &Path) -> Result<()> {
 pub fn launch(update: &Update, bytes: &[u8], restart: bool) -> Result<()> {
     update
         .verify(bytes)
-        .map_err(|_| issue("更新包签名校验失败，已阻止安装。"))?;
+        .map_err(|_| issue("The update package signature check failed, so installation was blocked."))?;
     let executable = std::env::current_exe().map_err(storage)?;
     let directory = executable
         .parent()
-        .ok_or_else(|| issue("程序目录无效。"))?
+        .ok_or_else(|| issue("The app folder is invalid."))?
         .to_owned();
     safe_directory(&directory)?;
     let probe = directory.join(format!(".update-write-{}", uuid::Uuid::new_v4()));
@@ -113,7 +113,7 @@ fn verify(bytes: &[u8], job: &Job) -> Result<()> {
         serde_json::from_str(include_str!("../../tauri.conf.json")).map_err(storage)?;
     let key = config["plugins"]["updater"]["pubkey"]
         .as_str()
-        .ok_or_else(|| issue("更新公钥缺失。"))?;
+        .ok_or_else(|| issue("The update public key is missing."))?;
     let decoded_key = STANDARD.decode(key).map_err(storage)?;
     let decoded_sig = STANDARD.decode(&job.signature).map_err(storage)?;
     let public_key =
@@ -124,7 +124,7 @@ fn verify(bytes: &[u8], job: &Job) -> Result<()> {
             .map_err(storage)?;
     public_key
         .verify(bytes, &signature, true)
-        .map_err(|_| issue("更新包签名校验失败，已阻止安装。"))?;
+        .map_err(|_| issue("The update package signature check failed, so installation was blocked."))?;
     let signed = signature
         .trusted_comment()
         .split('\t')
@@ -134,7 +134,7 @@ fn verify(bytes: &[u8], job: &Job) -> Result<()> {
     if signed.as_ref() != Some(&announced)
         || announced <= semver::Version::parse(env!("CARGO_PKG_VERSION")).unwrap()
     {
-        return Err(issue("更新包签名版本不匹配，已阻止安装。"));
+        return Err(issue("The update package signature version does not match, so installation was blocked."));
     }
     Ok(())
 }
@@ -146,11 +146,11 @@ fn payload_path(name: &str) -> Result<PathBuf> {
             .split('/')
             .any(|p| p.is_empty() || p.ends_with(['.', ' ']))
     {
-        return Err(issue("更新包包含无效路径。"));
+        return Err(issue("The update package contains an invalid path."));
     }
     let path = PathBuf::from(name);
     if !path.components().all(|p| matches!(p, Component::Normal(_))) {
-        return Err(issue("更新包包含越界路径。"));
+        return Err(issue("The update package contains a path outside its folder."));
     }
     let first = name.split('/').next().unwrap();
     if !matches!(
@@ -166,18 +166,18 @@ fn payload_path(name: &str) -> Result<PathBuf> {
             | "media-decoder"
     ) || (name.contains('/') && !matches!(first, "docs" | "licenses" | "media-decoder"))
     {
-        return Err(issue("更新包包含非应用文件。"));
+        return Err(issue("The update package contains files that are not part of the app."));
     }
     if first=="media-decoder"&&name.contains('/')&&!matches!(name.strip_prefix("media-decoder/").unwrap(),
         "mijia-media-decoder.exe"|"avcodec-63.dll"|"avformat-63.dll"|"avutil-61.dll"|"swscale-10.dll"|"swresample-7.dll"|"COPYING.LGPLv2.1"|"ffmpeg-source.tar.xz"|"build-decoder.sh"|"media-decoder.json"|"manifest.json"){
-        return Err(issue("更新包包含非应用解码文件。"));
+        return Err(issue("The update package contains decoder files that are not part of the app."));
     }
     Ok(path)
 }
 fn extract(bytes: &[u8], stage: &Path) -> Result<Vec<PathBuf>> {
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(storage)?;
     if zip.len() > 20000 {
-        return Err(issue("更新包文件数量超出限制。"));
+        return Err(issue("The update package has too many files."));
     }
     let mut files = Vec::new();
     let mut names = HashSet::new();
@@ -187,7 +187,7 @@ fn extract(bytes: &[u8], stage: &Path) -> Result<Vec<PathBuf>> {
         let name = entry.name().map_err(storage)?.into_owned();
         let relative = payload_path(&name)?;
         if !names.insert(name.trim_end_matches('/').to_ascii_lowercase()) || entry.is_symlink() {
-            return Err(issue("更新包包含重复文件或符号链接。"));
+            return Err(issue("The update package contains duplicate files or symbolic links."));
         }
         let path = stage.join(&relative);
         if entry.is_dir() {
@@ -196,9 +196,9 @@ fn extract(bytes: &[u8], stage: &Path) -> Result<Vec<PathBuf>> {
         }
         size = size
             .checked_add(entry.size())
-            .ok_or_else(|| issue("更新包大小无效。"))?;
+            .ok_or_else(|| issue("The update package size is invalid."))?;
         if size > 512 * 1024 * 1024 {
-            return Err(issue("更新包解压大小超出限制。"));
+            return Err(issue("The unpacked update package is too large."));
         }
         fs::create_dir_all(path.parent().unwrap()).map_err(storage)?;
         let mut file = fs::File::create(&path).map_err(storage)?;
@@ -206,7 +206,7 @@ fn extract(bytes: &[u8], stage: &Path) -> Result<Vec<PathBuf>> {
         let count =
             std::io::copy(&mut entry.by_ref().take(expected + 1), &mut file).map_err(storage)?;
         if count != expected {
-            return Err(issue("更新包文件长度无效。"));
+            return Err(issue("An update package file has an invalid length."));
         }
         file.flush().map_err(storage)?;
         files.push(relative);
@@ -216,20 +216,20 @@ fn extract(bytes: &[u8], stage: &Path) -> Result<Vec<PathBuf>> {
             .iter()
             .any(|p| p == Path::new(".mijia-desktop-portable"))
     {
-        return Err(issue("便携更新包不完整。"));
+        return Err(issue("The portable update package is incomplete."));
     }
     let binary = fs::read(stage.join("mijia-desktop.exe")).map_err(storage)?;
     if !is_windows_x64(&binary) {
-        return Err(issue("更新程序架构无效。"));
+        return Err(issue("The updater architecture is invalid."));
     }
     if files.iter().any(|p| p == Path::new("mijia-hardware-broker.exe")) {
         let broker_path = stage.join("mijia-hardware-broker.exe");
         if fs::metadata(&broker_path).map_err(storage)?.len() > 32 * 1024 * 1024 {
-            return Err(issue("硬件控制组件大小无效。"));
+            return Err(issue("The hardware control component size is invalid."));
         }
         let broker = fs::read(&broker_path).map_err(storage)?;
         if !valid_broker(&binary, &broker) {
-            return Err(issue("硬件控制组件与更新程序不匹配。"));
+            return Err(issue("The hardware control component does not match the updater."));
         }
     }
     verify_decoder_payload(stage,&files)?;
@@ -253,23 +253,23 @@ fn valid_broker(binary: &[u8], broker: &[u8]) -> bool {
 fn verify_decoder_payload(stage:&Path,files:&[PathBuf])->Result<()>{
     let members:Vec<_>=files.iter().filter(|p|p.starts_with("media-decoder")).collect();
     if members.is_empty(){return Ok(());}// Retain old all-absent package compatibility.
-    if members.len()!=11{return Err(issue("更新包的视频组件不完整。"));}
+    if members.len()!=11{return Err(issue("The update package's video component is incomplete."));}
     let root=stage.join("media-decoder");let manifest=root.join("manifest.json");
-    if fs::metadata(&manifest).map_err(storage)?.len()>65536{return Err(issue("视频组件清单过大。"));}
+    if fs::metadata(&manifest).map_err(storage)?.len()>65536{return Err(issue("The video component manifest is too large."));}
     let bytes=fs::read(manifest).map_err(storage)?;let bytes=bytes.strip_prefix(&[0xef,0xbb,0xbf]).unwrap_or(&bytes);
     let value:serde_json::Value=serde_json::from_slice(bytes).map_err(storage)?;
-    let entries=value["files"].as_array().filter(|a|a.len()==10).ok_or_else(||issue("视频组件清单无效。"))?;
+    let entries=value["files"].as_array().filter(|a|a.len()==10).ok_or_else(||issue("The video component manifest is invalid."))?;
     let mut seen=HashSet::new();
     for entry in entries{
-        let name=entry["file"].as_str().ok_or_else(||issue("视频组件清单无效。"))?;
+        let name=entry["file"].as_str().ok_or_else(||issue("The video component manifest is invalid."))?;
         let relative=payload_path(&format!("media-decoder/{name}"))?;
-        if name=="manifest.json"||!seen.insert(name)||!files.contains(&relative){return Err(issue("视频组件清单无效。"));}
-        let path=stage.join(relative);if fs::metadata(&path).map_err(storage)?.len()>64*1024*1024{return Err(issue("视频组件大小无效。"));}
+        if name=="manifest.json"||!seen.insert(name)||!files.contains(&relative){return Err(issue("The video component manifest is invalid."));}
+        let path=stage.join(relative);if fs::metadata(&path).map_err(storage)?.len()>64*1024*1024{return Err(issue("The video component size is invalid."));}
         let data=fs::read(path).map_err(storage)?;
-        if entry["bytes"].as_u64()!=Some(data.len() as u64)||entry["sha256"].as_str()!=Some(sha(&data).as_str()){return Err(issue("视频组件校验失败。"));}
+        if entry["bytes"].as_u64()!=Some(data.len() as u64)||entry["sha256"].as_str()!=Some(sha(&data).as_str()){return Err(issue("The video component check failed."));}
         if name.ends_with(".exe")||name.ends_with(".dll"){
             let pe=data.get(60..64).map(|v|u32::from_le_bytes(v.try_into().unwrap()) as usize).unwrap_or(usize::MAX);
-            if !data.starts_with(b"MZ")||data.get(pe..pe.saturating_add(4))!=Some(b"PE\0\0")||data.get(pe.saturating_add(4)..pe.saturating_add(6))!=Some(&0x8664u16.to_le_bytes()){return Err(issue("视频组件架构无效。"));}
+            if !data.starts_with(b"MZ")||data.get(pe..pe.saturating_add(4))!=Some(b"PE\0\0")||data.get(pe.saturating_add(4)..pe.saturating_add(6))!=Some(&0x8664u16.to_le_bytes()){return Err(issue("The video component architecture is invalid."));}
         }
     }
     Ok(())
@@ -288,7 +288,7 @@ fn replace(job: &Job, bytes: &[u8]) -> Result<()> {
     safe_directory(&job.directory)?;
     let binary = job.directory.join("mijia-desktop.exe");
     if sha(&fs::read(&binary).map_err(storage)?) != job.previous_sha256 {
-        return Err(issue("程序文件已变化，已取消旧更新。"));
+        return Err(issue("The app files changed, so the old update was canceled."));
     }
     let work = job
         .directory
@@ -308,14 +308,14 @@ fn replace(job: &Job, bytes: &[u8]) -> Result<()> {
             let ancestor = parent
                 .ancestors()
                 .find(|p| p.exists())
-                .ok_or_else(|| issue("目标目录无效。"))?;
+                .ok_or_else(|| issue("The target folder is invalid."))?;
             safe_directory(ancestor)?;
             fs::create_dir_all(parent).map_err(storage)?;
             safe_directory(parent)?;
             let had = target.exists();
             if had {
                 if !fs::symlink_metadata(&target).map_err(storage)?.is_file() {
-                    return Err(issue("更新目标不是普通文件。"));
+                    return Err(issue("The update target is not a regular file."));
                 }
                 let save = backup.join(&relative);
                 fs::create_dir_all(save.parent().unwrap()).map_err(storage)?;
@@ -340,7 +340,7 @@ fn replace(job: &Job, bytes: &[u8]) -> Result<()> {
         }
         if !restored {
             return Err(issue(
-                "更新未完成，旧文件保留在程序目录的 .mijia-update 文件夹中，请恢复后重试。",
+                "The update did not finish. The old files are kept in the .mijia-update folder inside the app folder; please restore them and try again.",
             ));
         }
     }
@@ -361,13 +361,13 @@ fn wait_parent(pid: u32) -> Result<()> {
     let result = unsafe { WaitForSingleObject(handle, 120000) };
     unsafe { CloseHandle(handle) };
     if result != WAIT_OBJECT_0 {
-        return Err(issue("等待旧程序退出超时，未替换文件。"));
+        return Err(issue("Timed out waiting for the old app to exit, so no files were replaced."));
     }
     Ok(())
 }
 #[cfg(not(windows))]
 fn wait_parent(_: u32) -> Result<()> {
-    Err(issue("当前平台不支持便携更新。"))
+    Err(issue("Portable updates are not supported on this platform."))
 }
 
 pub fn helper_argument() -> Option<i32> {
@@ -376,10 +376,10 @@ pub fn helper_argument() -> Option<i32> {
         return None;
     }
     let result = (|| {
-        let job_path = PathBuf::from(args.next().ok_or_else(|| issue("更新任务缺失。"))?);
+        let job_path = PathBuf::from(args.next().ok_or_else(|| issue("The update job is missing."))?);
         let folder = job_path
             .parent()
-            .ok_or_else(|| issue("更新任务目录无效。"))?;
+            .ok_or_else(|| issue("The update job folder is invalid."))?;
         let cache = cache_directory()?.canonicalize().map_err(storage)?;
         if job_path.file_name() != Some(std::ffi::OsStr::new("job.json"))
             || folder.parent().and_then(|p| p.canonicalize().ok()).as_ref() != Some(&cache)
@@ -394,17 +394,17 @@ pub fn helper_argument() -> Option<i32> {
                 .map_err(storage)?
                 != folder.join("helper.exe").canonicalize().map_err(storage)?
         {
-            return Err(issue("更新任务来源无效。"));
+            return Err(issue("The update job source is invalid."));
         }
         safe_directory(folder)?;
         if fs::metadata(&job_path).map_err(storage)?.len() > 32768 {
-            return Err(issue("更新任务过大。"));
+            return Err(issue("The update job is too large."));
         }
         let job: Job =
             serde_json::from_slice(&fs::read(&job_path).map_err(storage)?).map_err(storage)?;
         let package = folder.join("package.zip");
         if fs::metadata(&package).map_err(storage)?.len() > super::MAX_PACKAGE {
-            return Err(issue("更新包过大。"));
+            return Err(issue("The update package is too large."));
         }
         let bytes = fs::read(&package).map_err(storage)?;
         let applied = (|| {

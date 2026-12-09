@@ -21,7 +21,7 @@ export class DoorbellState{
   if(!this.context||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>cameraDate(Date.now()/1000))return;
   const c={...this.context},epoch=++this.epoch,current=()=>epoch===this.epoch&&sameContext(c,this.context);this.clearImages();this.date=date;this.loading=true;this.report=undefined;this.error=undefined;this.selectedEvent=undefined;this.view='events';this.changed();
   try{const r=await this.readReport(c,date);if(!current())return;
-   if(r.date!==date||!Array.isArray(r.events)||r.events.some(e=>!e.id||!Number.isFinite(e.time)||typeof e.kind!=='string'||typeof e.type!=='string'||e.duration!==null&&(!Number.isFinite(e.duration)||e.duration<0)))throw Error('云端事件与所选日期不匹配。');
+   if(r.date!==date||!Array.isArray(r.events)||r.events.some(e=>!e.id||!Number.isFinite(e.time)||typeof e.kind!=='string'||typeof e.type!=='string'||e.duration!==null&&(!Number.isFinite(e.duration)||e.duration<0)))throw Error('Cloud events do not match the selected date.');
    this.report=r;if(r.availableFrom!==null&&Number.isFinite(r.availableFrom))this.availableFrom=r.availableFrom;
   }catch(e){if(current()){this.error=normalizeError(e);this.failed(this.error);}}
   finally{if(current()){this.loading=false;this.changed();}}

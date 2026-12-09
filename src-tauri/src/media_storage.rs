@@ -31,7 +31,7 @@ fn error(message: &str) -> AppError {
 }
 fn preference_file() -> Result<PathBuf> {
     Ok(PathBuf::from(
-        crate::platform_paths::local_data_dir().ok_or_else(|| error("无法取得本机设置目录。"))?,
+        crate::platform_paths::local_data_dir().ok_or_else(|| error("Could not get the local settings folder."))?,
     )
     .join("io.mijiadesktop.client")
     .join("media-storage-v1.json"))
@@ -43,7 +43,7 @@ fn load() -> Result<Document> {
     let path = preference_file()?;
     if !path
         .try_exists()
-        .map_err(|_| error("无法读取媒体保存设置。"))?
+        .map_err(|_| error("Could not read the media save settings."))?
     {
         return Ok(Document {
             version: 1,
@@ -51,18 +51,18 @@ fn load() -> Result<Document> {
         });
     }
     if std::fs::metadata(&path)
-        .map_err(|_| error("无法读取媒体保存设置。"))?
+        .map_err(|_| error("Could not read the media save settings."))?
         .len()
         > 16 * 1024
     {
-        return Err(error("媒体保存设置格式无效。"));
+        return Err(error("The media save settings are invalid."));
     }
     let value: Document =
-        serde_json::from_slice(&std::fs::read(path).map_err(|_| error("无法读取媒体保存设置。"))?)
-            .map_err(|_| error("媒体保存设置格式无效，请在设置中恢复默认位置。"))?;
+        serde_json::from_slice(&std::fs::read(path).map_err(|_| error("Could not read the media save settings."))?)
+            .map_err(|_| error("The media save settings are invalid. Please restore the default location in Settings."))?;
     if value.version != 1 {
         return Err(error(
-            "此版本不能读取媒体保存设置，请在设置中恢复默认位置。",
+            "This version cannot read the media save settings. Please restore the default location in Settings.",
         ));
     }
     Ok(value)
@@ -85,11 +85,11 @@ fn view(document: &Document) -> Result<View> {
 }
 fn prepare(directory: &Path) -> Result<()> {
     if !directory.is_absolute() {
-        return Err(error("请选择完整的保存目录。"));
+        return Err(error("Please choose a complete save folder."));
     }
     for child in ["截图", "录制"] {
         std::fs::create_dir_all(directory.join(child))
-            .map_err(|_| error("无法创建截图或录制目录，请在设置中选择有写入权限的保存位置。"))?;
+            .map_err(|_| error("Could not create the screenshot or recording folder. Please choose a writable save location in Settings."))?;
     }
     Ok(())
 }
@@ -105,31 +105,31 @@ pub fn open() -> Result<()> {
     crate::platform_paths::open_directory(&directory)
 }
 pub fn set(directory: Option<PathBuf>) -> Result<View> {
-    let _guard = WRITE.lock().map_err(|_| error("媒体保存设置正在更新。"))?;
+    let _guard = WRITE.lock().map_err(|_| error("The media save settings are being updated."))?;
     let document = Document {
         version: 1,
         directory,
     };
-    let bytes = serde_json::to_vec(&document).map_err(|_| error("无法保存媒体目录设置。"))?;
+    let bytes = serde_json::to_vec(&document).map_err(|_| error("Could not save the media folder settings."))?;
     if bytes.len() > 16 * 1024 {
-        return Err(error("保存路径过长，请选择较短的目录。"));
+        return Err(error("The save path is too long. Please choose a shorter folder."));
     }
     prepare(&base(&document)?)?;
     let destination = preference_file()?;
     std::fs::create_dir_all(destination.parent().unwrap())
-        .map_err(|_| error("无法保存媒体目录设置。"))?;
+        .map_err(|_| error("Could not save the media folder settings."))?;
     let temporary = destination.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
     let result = (|| {
         let mut file = std::fs::OpenOptions::new()
             .create_new(true)
             .write(true)
             .open(&temporary)
-            .map_err(|_| error("无法保存媒体目录设置。"))?;
+            .map_err(|_| error("Could not save the media folder settings."))?;
         file.write_all(&bytes)
             .and_then(|_| file.sync_all())
-            .map_err(|_| error("无法保存媒体目录设置。"))?;
+            .map_err(|_| error("Could not save the media folder settings."))?;
         drop(file);
-        std::fs::rename(&temporary, &destination).map_err(|_| error("无法保存媒体目录设置。"))?;
+        std::fs::rename(&temporary, &destination).map_err(|_| error("Could not save the media folder settings."))?;
         view(&document)
     })();
     if result.is_err() {
@@ -148,12 +148,12 @@ pub fn destination(kind: Kind) -> Result<PathBuf> {
         let path = folder.join(crate::camera::saved_media::filename(kind));
         if !path
             .try_exists()
-            .map_err(|_| error("无法访问媒体保存目录。"))?
+            .map_err(|_| error("Could not access the media save folder."))?
         {
             return Ok(path);
         }
     }
-    Err(error("无法生成新的时间戳文件名，请重试。"))
+    Err(error("Could not create a new time-stamped file name. Please try again."))
 }
 
 #[cfg(target_os = "windows")]
@@ -161,7 +161,7 @@ pub fn choose(owner: isize) -> Result<Option<View>> {
     use std::sync::atomic::{AtomicBool, Ordering};
     static OPEN: AtomicBool = AtomicBool::new(false);
     if OPEN.swap(true, Ordering::AcqRel) {
-        return Err(error("请先关闭当前文件夹选择窗口。"));
+        return Err(error("Please close the open folder picker first."));
     }
     struct Guard;
     impl Drop for Guard {
@@ -176,9 +176,9 @@ pub fn choose(owner: isize) -> Result<Option<View>> {
     std::thread::Builder::new()
         .name("media-folder-picker".into())
         .spawn(move || choose_sta(owner, &initial))
-        .map_err(|_| error("无法打开文件夹选择窗口。"))?
+        .map_err(|_| error("Could not open the folder picker."))?
         .join()
-        .map_err(|_| error("文件夹选择窗口意外关闭。"))?
+        .map_err(|_| error("The folder picker closed unexpectedly."))?
 }
 #[cfg(target_os = "windows")]
 fn choose_sta(owner: isize, initial: &str) -> Result<Option<View>> {
@@ -221,7 +221,7 @@ fn choose_sta(owner: isize, initial: &str) -> Result<Option<View>> {
     }
     fn check(hr: i32) -> Result<()> {
         if hr < 0 {
-            Err(error("无法打开 Windows 目录选择窗口。"))
+            Err(error("Could not open the Windows folder picker."))
         } else {
             Ok(())
         }
@@ -250,7 +250,7 @@ fn choose_sta(owner: isize, initial: &str) -> Result<Option<View>> {
         )
     })?;
     if raw.is_null() {
-        return Err(error("目录选择窗口初始化失败。"));
+        return Err(error("The folder picker failed to start."));
     }
     let dialog = Object(raw);
     let table = unsafe { &**(dialog.0 as *const *const DialogVtable) };
@@ -259,8 +259,8 @@ fn choose_sta(owner: isize, initial: &str) -> Result<Option<View>> {
     // PICKFOLDERS + FORCEFILESYSTEM + PATHMUSTEXIST + NOCHANGEDIR.
     check(unsafe { (table.set_options)(dialog.0, options | 0x20 | 0x40 | 0x800 | 0x8) })?;
     let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<_>>();
-    let title = wide("选择截图和录制的保存位置");
-    let ok = wide("选择文件夹");
+    let title = wide("Choose where to save screenshots and recordings");
+    let ok = wide("Select folder");
     check(unsafe { (table.set_title)(dialog.0, title.as_ptr()) })?;
     check(unsafe { (table.set_ok)(dialog.0, ok.as_ptr()) })?;
     if !initial.is_empty() {
@@ -288,13 +288,13 @@ fn choose_sta(owner: isize, initial: &str) -> Result<Option<View>> {
     check(unsafe { (table.get_result)(dialog.0, &mut selected) })?;
     let selected = Object(selected);
     if selected.0.is_null() {
-        return Err(error("未取得所选目录。"));
+        return Err(error("The selected folder was not received."));
     }
     let item = unsafe { &**(selected.0 as *const *const ItemVtable) };
     let mut path = ptr::null_mut();
     check(unsafe { (item.display_name)(selected.0, 0x80058000, &mut path) })?;
     if path.is_null() {
-        return Err(error("请选择实际的文件系统目录。"));
+        return Err(error("Please choose a real file system folder."));
     }
     struct Memory(*mut u16);
     impl Drop for Memory {
@@ -310,14 +310,14 @@ fn choose_sta(owner: isize, initial: &str) -> Result<Option<View>> {
         length += 1;
     }
     if length == 32768 {
-        return Err(error("保存路径过长。"));
+        return Err(error("The save path is too long."));
     }
     let value = unsafe { std::slice::from_raw_parts(path.0, length) };
     set(Some(PathBuf::from(std::ffi::OsString::from_wide(value)))).map(Some)
 }
 #[cfg(not(target_os = "windows"))]
 pub fn choose(_owner: isize) -> Result<Option<View>> {
-    Err(error("当前平台不支持 Windows 文件夹选择窗口。"))
+    Err(error("This platform does not support the Windows folder picker."))
 }
 
 #[cfg(all(feature = "desktop", not(target_os = "windows")))]
@@ -326,7 +326,7 @@ pub fn choose_window(window: &tauri::WebviewWindow) -> Result<Option<View>> {
     use tauri_plugin_dialog::DialogExt;
     static OPEN: AtomicBool = AtomicBool::new(false);
     if OPEN.swap(true, Ordering::AcqRel) {
-        return Err(error("请先关闭当前文件夹选择窗口。"));
+        return Err(error("Please close the open folder picker first."));
     }
     struct Guard;
     impl Drop for Guard {
@@ -340,12 +340,12 @@ pub fn choose_window(window: &tauri::WebviewWindow) -> Result<Option<View>> {
         .dialog()
         .file()
         .set_parent(window)
-        .set_title("选择截图和录制的保存位置")
+        .set_title("Choose where to save screenshots and recordings")
         .set_directory(initial)
         .blocking_pick_folder();
     path.map(|path| {
         path.into_path()
-            .map_err(|_| error("请选择本机文件夹。"))
+            .map_err(|_| error("Please choose a folder on this computer."))
             .and_then(|path| set(Some(path)))
     })
     .transpose()

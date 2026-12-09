@@ -118,12 +118,12 @@ export function propertyReading(property: Property | undefined): { value: Json |
 }
 
 export function controlReason(property: Property | undefined, online: boolean, busy: boolean): string | undefined {
-  if (!online) return '设备离线，恢复在线后可操作。';
-  if (!property) return '此型号的设备描述未提供这项功能。';
-  if (!property.access.includes('write')) return '此属性仅支持读取。';
+  if (!online) return 'The device is offline. You can control it when it is back online.';
+  if (!property) return 'The device description for this model does not provide this feature.';
+  if (!property.access.includes('write')) return 'This property is read-only.';
   const reason = writeUnsupportedReason(property);
   if (reason) return reason;
-  if (busy) return '正在等待设备状态回读。';
+  if (busy) return 'Waiting for the device state to be read back.';
   return undefined;
 }
 
@@ -193,7 +193,7 @@ export function climateChoiceIndex(choice:NonNullable<Property['valueList']>[num
 export function climateStepValue(property: Property, direction: -1 | 1): Json {
   const value = numericValue(property);
   const range = property.valueRange;
-  if (value === undefined || !range || property.valueList) throw new Error('温度范围或当前状态不可用，请重新读取状态。');
+  if (value === undefined || !range || property.valueList) throw new Error('The temperature range or current state is unavailable. Please read the state again.');
   const next = Number((value + direction * range[2]).toFixed(8));
   return coercePropertyInput(property, String(next));
 }

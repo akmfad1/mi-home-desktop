@@ -5,7 +5,7 @@ import {icon,type IconName} from '../icons';
 import {batteryOnlyCleaner} from '../cleaner-battery';
 
 type Activate=(intent:HomeCardIntent)=>void;
-const labels:Record<HomeCardIntent,string>={on:'打开',off:'关闭',open:'打开',close:'关闭',pause:'暂停'};
+const labels:Record<HomeCardIntent,string>={on:'Turn on',off:'Turn off',open:'Open',close:'Close',pause:'Pause'};
 function shortcutGlyph(card:HomeCardEntry):IconName {
   if(card.kind!=='curtain')return 'power';
   return card.action==='pause'?'pause':card.action==='close'?'curtain-close':'curtain-open';
@@ -16,8 +16,8 @@ function presentation(device:Device,card:HomeCardEntry|undefined,activate:Activa
   if(!card?.visible)return {online:device.online,placeholder:'status'};
   const intent=cardIntent(card);
   const camera=card.kind==='power'&&(device.specType?.split(':')[3]==='camera'||device.model.includes('.camera.'));
-  const label=card.group?`${intent==='off'?'全关':'全开'}${device.name}的普通按键`:
-    `${camera?(intent==='on'?'唤醒':'休眠'):labels[intent]}${device.name}`;
+  const label=card.group?`${intent==='off'?'Turn off':'Turn on'} all regular buttons of ${device.name}`:
+    `${camera?(intent==='on'?'Wake':'Sleep'):labels[intent]} ${device.name}`;
   const glyph=shortcutGlyph(card);
   return {
     online:device.online,kind:card.kind,selected:card.selected,on:card.kind==='power'&&card.selected===true&&device.online,
