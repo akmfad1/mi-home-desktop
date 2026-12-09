@@ -9,7 +9,8 @@ use std::{
 };
 enum Socket {
     Udp(UdpSocket, SocketAddr),
-    Tcp(TcpStream, Vec<u8>),
+    /// Stream, receive buffer, and whether frames use the remote CS2 cipher.
+    Tcp(TcpStream, Vec<u8>, bool),
 }
 #[derive(Default)]
 struct Channel {
@@ -103,7 +104,7 @@ pub struct Connection {
     retry_fatal: bool,
     received_bytes: u64,
 }
-fn retryable(error: &std::io::Error) -> bool {
+pub(super) fn retryable(error: &std::io::Error) -> bool {
     matches!(
         error.kind(),
         std::io::ErrorKind::TimedOut
@@ -133,8 +134,23 @@ impl Connection {
         socket
             .set_read_timeout(Some(Duration::from_millis(200)))
             .map_err(|_| super::AppError::protocol())?;
+        Self::new(Socket::Udp(socket, peer))
+    }
+    pub fn from_tcp_relay(stream: TcpStream) -> Result<Self> {
+        Self::new(Self::tcp(stream, true)?)
+    }
+    fn tcp(stream: TcpStream, secure: bool) -> Result<Socket> {
+        stream
+            .set_read_timeout(Some(Duration::from_millis(200)))
+            .map_err(|_| super::AppError::protocol())?;
+        stream
+            .set_write_timeout(Some(Duration::from_secs(2)))
+            .map_err(|_| super::AppError::protocol())?;
+        Ok(Socket::Tcp(stream, Vec::new(), secure))
+    }
+    fn new(socket: Socket) -> Result<Self> {
         Ok(Self {
-            socket: Socket::Udp(socket, peer),
+            socket,
             channels: Default::default(),
             output: VecDeque::new(),
             sequence: [0; 4],
@@ -199,26 +215,11 @@ impl Connection {
         let socket = if tcp {
             let stream = TcpStream::connect_timeout(&peer, Duration::from_secs(3))
                 .map_err(|_| err("videoNetwork", "无法连接摄像机视频端口。"))?;
-            stream
-                .set_read_timeout(Some(Duration::from_millis(200)))
-                .map_err(|_| super::AppError::protocol())?;
-            stream
-                .set_write_timeout(Some(Duration::from_secs(2)))
-                .map_err(|_| super::AppError::protocol())?;
-            Socket::Tcp(stream, Vec::new())
+            Self::tcp(stream, false)?
         } else {
             Socket::Udp(udp, peer)
         };
-        Ok(Self {
-            socket,
-            channels: Default::default(),
-            output: VecDeque::new(),
-            sequence: [0; 4],
-            ping: Instant::now(),
-            retry: None,
-            retry_fatal: true,
-            received_bytes: 0,
-        })
+        Self::new(socket)
     }
     fn send(&mut self, data: &[u8]) -> Result<()> {
         match &mut self.socket {
@@ -227,14 +228,9 @@ impl Connection {
                     .send_to(data, *peer)
                     .map_err(|_| err("videoNetwork", "视频连接已中断。"))?;
             }
-            Socket::Tcp(socket, _) => {
-                let len = u16::try_from(data.len()).map_err(|_| super::AppError::protocol())?;
-                let mut header = [0u8; 8];
-                header[..2].copy_from_slice(&len.to_be_bytes());
-                header[2] = 0x68;
+            Socket::Tcp(socket, _, secure) => {
                 socket
-                    .write_all(&header)
-                    .and_then(|_| socket.write_all(data))
+                    .write_all(&super::relay_tcp::frame(data, *secure)?)
                     .map_err(|_| err("videoNetwork", "视频连接已中断。"))?;
             }
         }
@@ -275,7 +271,7 @@ impl Connection {
         let timeout = Some(Duration::from_millis(if active { 10 } else { 200 }));
         match &self.socket {
             Socket::Udp(socket, _) => socket.set_read_timeout(timeout),
-            Socket::Tcp(socket, _) => socket.set_read_timeout(timeout),
+            Socket::Tcp(socket, ..) => socket.set_read_timeout(timeout),
         }
         .map_err(|_| super::AppError::protocol())
     }
@@ -294,35 +290,21 @@ impl Connection {
                     Err(_) => Err(err("videoNetwork", "视频连接已中断。")),
                 }
             }
-            Socket::Tcp(socket, buffer) => {
-                if buffer.len() < 8
-                    || buffer.len()
-                        < 8 + u16::from_be_bytes(buffer[..2].try_into().unwrap()) as usize
-                {
-                    let mut data = [0u8; 65535];
-                    match socket.read(&mut data) {
-                        Ok(0) => return Err(err("videoNetwork", "摄像机已关闭视频连接。")),
-                        Ok(len) => {
-                            self.received_bytes = self.received_bytes.saturating_add(len as u64);
-                            buffer.extend_from_slice(&data[..len]);
-                        }
-                        Err(error) if retryable(&error) => return Ok(None),
-                        Err(_) => return Err(err("videoNetwork", "视频连接已中断。")),
+            Socket::Tcp(socket, buffer, secure) => {
+                if let Some(packet) = super::relay_tcp::unframe(buffer, *secure)? {
+                    return Ok(Some(packet));
+                }
+                let mut data = [0u8; 65535];
+                match socket.read(&mut data) {
+                    Ok(0) => return Err(err("videoNetwork", "摄像机已关闭视频连接。")),
+                    Ok(len) => {
+                        self.received_bytes = self.received_bytes.saturating_add(len as u64);
+                        buffer.extend_from_slice(&data[..len]);
                     }
+                    Err(error) if retryable(&error) => return Ok(None),
+                    Err(_) => return Err(err("videoNetwork", "视频连接已中断。")),
                 }
-                if buffer.len() < 8 {
-                    return Ok(None);
-                }
-                let len = u16::from_be_bytes(buffer[..2].try_into().unwrap()) as usize;
-                if len < 4 {
-                    return Err(super::AppError::protocol());
-                }
-                if buffer.len() < 8 + len {
-                    return Ok(None);
-                }
-                let packet = buffer[8..8 + len].to_vec();
-                buffer.drain(..8 + len);
-                Ok(Some(packet))
+                super::relay_tcp::unframe(buffer, *secure)
             }
         }
     }

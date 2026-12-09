@@ -24,7 +24,7 @@ fn race_routes(
     hint: Option<Route>,
     allow_local: bool,
 ) -> Result<(Connection, Route)> {
-    let routes = [Route::Local, Route::Relay, Route::Punch]
+    let routes = [Route::Local, Route::Relay, Route::Punch, Route::Tcp]
         .into_iter()
         .filter(|r| match r {
             Route::Local => allow_local && config.host.is_some(),
@@ -32,7 +32,7 @@ fn race_routes(
         })
         .collect::<Vec<_>>();
     race_candidates(&routes, stop, |route, cancel| {
-        let delay = if hint == Some(route) || hint.is_none() && route != Route::Punch {
+        let delay = if hint == Some(route) || hint.is_none() && !matches!(route, Route::Punch | Route::Tcp) {
             0
         } else if hint.is_some() {
             250
@@ -57,6 +57,11 @@ fn race_routes(
                 cancel,
             )?),
             Route::Punch => Connection::from_relay(super::relay::connect(
+                config.uid.as_ref().ok_or_else(AppError::stale)?,
+                &config.servers,
+                cancel,
+            )?),
+            Route::Tcp => Connection::from_tcp_relay(super::relay_tcp::connect(
                 config.uid.as_ref().ok_or_else(AppError::stale)?,
                 &config.servers,
                 cancel,

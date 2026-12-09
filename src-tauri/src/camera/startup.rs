@@ -7,6 +7,7 @@ pub(crate) enum Route {
     Local,
     Relay,
     Punch,
+    Tcp,
 }
 pub(crate) type Hints = Arc<Mutex<BTreeMap<String, Route>>>;
 #[derive(Clone, Default, Serialize)]

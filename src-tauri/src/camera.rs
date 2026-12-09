@@ -16,6 +16,7 @@ mod record_cache;
 mod record_writer;
 mod relay;
 mod relay_list;
+mod relay_tcp;
 pub mod saved_media;
 pub mod startup;
 mod transport;
@@ -758,10 +759,16 @@ impl Sessions {
                     let uid = config.uid.as_deref().map(|s| s.as_str()).ok_or_else(|| {
                             err("videoTransportUnavailable", "云端未提供远程视频标识。")
                     })?;
-                    let peer = relay_list::connect(uid, &config.servers, &worker_stop)
-                        .or_else(|error| {
-                            relay::connect(uid, &config.servers, &worker_stop).map_err(|_| error)
-                        })?;
+                    // UDP relay first (fails fast when 32100 is unanswered), then Mi Home's
+                    // TCP 443 fallback, then the slow UDP punch.
+                    let error = match relay_list::connect(uid, &config.servers, &worker_stop) {
+                        Ok(peer) => return transport::Connection::from_relay(peer),
+                        Err(error) => error,
+                    };
+                    if let Ok(stream) = relay_tcp::connect(uid, &config.servers, &worker_stop) {
+                        return transport::Connection::from_tcp_relay(stream);
+                    }
+                    let peer = relay::connect(uid, &config.servers, &worker_stop).map_err(|_| error)?;
                     transport::Connection::from_relay(peer)
                 };
                 let local = || -> Result<transport::Connection> {
@@ -783,6 +790,7 @@ impl Sessions {
                                     startup::Route::Local => "local",
                                     startup::Route::Relay => "relay",
                                     startup::Route::Punch => "punch",
+                                    startup::Route::Tcp => "tcp",
                                 });
                             });
                             authenticate(connection, &config, &worker_stop)

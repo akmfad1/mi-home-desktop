@@ -13,7 +13,7 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
-const SERVERS: [Ipv4Addr; 3] = [
+pub(super) const SERVERS: [Ipv4Addr; 3] = [
     Ipv4Addr::new(47, 236, 156, 107),
     Ipv4Addr::new(47, 88, 30, 183),
     Ipv4Addr::new(47, 88, 30, 225),
@@ -170,7 +170,7 @@ fn handshake(
     }
     Err(err("videoPunchTimeout", "摄像机未完成远程视频握手。"))
 }
-fn rejection() -> AppError {
+pub(super) fn rejection() -> AppError {
     err("videoRelayRejected", "远程视频服务器拒绝了此摄像机的连接请求。")
 }
 #[cfg(test)]
