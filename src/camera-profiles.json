@@ -337,14 +337,19 @@
       "care": true,
       "qualities": [
         {
-          "id": "auto",
-          "label": "Auto",
-          "value": 0
+          "id": "hd",
+          "label": "2K",
+          "value": 2
         },
         {
           "id": "sd",
-          "label": "Smooth",
+          "label": "360P",
           "value": 1
+        },
+        {
+          "id": "auto",
+          "label": "Auto",
+          "value": 0
         }
       ],
       "minimumFirmware": null
