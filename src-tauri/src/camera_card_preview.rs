@@ -169,6 +169,13 @@ async fn release_matching(matches: impl Fn(&Preview) -> bool) {
     }
 }
 
+pub(crate) async fn feedback_member(app:&AppHandle, owner:&str, id:&str, target:&Target) -> Result<(Arc<crate::cloud::Cloud>,crate::models::Device)> {
+    let preview=find(owner,id)?;
+    if &preview.target!=target { return Err(AppError::stale()); }
+    validate(app,&preview).await?;
+    preview.state.device(&target.home_id,target.generation,&target.did).await
+}
+
 pub(crate) async fn decoder_admission(
     app: &AppHandle,
     owner: &str,
@@ -195,6 +202,7 @@ pub(crate) async fn camera_card_preview_open(
     target: Option<Target>,
     widget_id: Option<String>,
     all_lenses: Option<bool>,
+    manual: Option<bool>,
 ) -> Result<Opened> {
     if uuid::Uuid::parse_str(&id).is_err() {
         return Err(AppError::stale());
@@ -295,6 +303,7 @@ pub(crate) async fn camera_card_preview_open(
         }
         previews.insert(id.clone(), preview.clone());
     }
+    let admission=root.feedback_admission().await;
     let lenses = camera::profiles::device_lenses(&device);
     let main = lenses
         .iter()
@@ -322,6 +331,11 @@ pub(crate) async fn camera_card_preview_open(
                 target.generation,
                 target.did.clone(),
                 Some(quality.clone()),
+                camera::power::PlaybackIntent {
+                    manual: manual.unwrap_or(false),
+                    single_wake: manual.unwrap_or(false),
+                },
+                Arc::new(AtomicBool::new(false)),
             )
             .await?;
         preview
@@ -345,6 +359,11 @@ pub(crate) async fn camera_card_preview_open(
         Ok(opened) => opened,
         Err(error) => {
             let ended = !preview.alive.load(Ordering::Acquire);
+            if !ended && validate(app, &preview).await.is_ok() {
+                if let Ok((cloud, current)) = preview.state.device(&target.home_id, target.generation, &target.did).await {
+                    root.preview_failure(admission,&target.home_id, &cloud, &current, &error).await;
+                }
+            }
             release(&id, &preview).await;
             return Err(if ended { preview_released() } else { error });
         }

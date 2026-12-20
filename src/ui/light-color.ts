@@ -9,8 +9,8 @@ import { controlReason, numericValue } from '../panel-layout';
 import type { Property } from '../types';
 import type { ControlEnvironment } from './controls';
 import { element } from './dom';
-import { controlHeading } from './control-heading';
-import { setRangeReadout } from './adjustment-surfaces';
+import { controlHeading, type ControlHeadingAction } from './control-heading';
+import { bindRangeInteraction, setRangeReadout } from './adjustment-surfaces';
 
 export interface LightColorProps {
   property?: Property;
@@ -18,6 +18,7 @@ export interface LightColorProps {
   mode?: Property;
   tab?: LightColorTab;
   heading?: 'all'|'temperature-only';
+  headingAction?: ControlHeadingAction;
   selectTab?: (tab: LightColorTab) => void;
   preview?: (property: Property, value: number) => void;
   disabledReason?: string;
@@ -60,14 +61,16 @@ export function renderLightColor(props: LightColorProps, env: Environment): HTML
     const commonReason = (env.device.sharedReadOnly?'此共享设备只有查看权限。':undefined) ?? controlReason(property, env.device.online, env.busy) ?? props.disabledReason;
     const initialColor = rgbValue(props.property), initialTemperature = numericValue(props.temperature);
     const heading = controlHeading(tab === 'color' ? '颜色' : '色温', {
-      className: 'native-slider-heading', valueClass: 'native-slider-value',
+      className: 'native-slider-heading', valueClass: 'native-slider-value', inputCard: true,
     });
+    heading.setAction(props.headingAction);
     const swatch = element('span', 'light-color-swatch');
     const showSwatch = (value: number): void => {
       swatch.style.backgroundColor = rgbHex(value === 0xffffff ? 16770533 : value);
       heading.setValue(swatch);
     };
-    card.replaceChildren(...(props.heading==='temperature-only'&&tab==='color'?[]:[heading.root]));
+    const showHeading=props.heading!=='temperature-only'||tab==='temperature'||!!props.headingAction;
+    card.replaceChildren(...(showHeading?[heading.root]:[]));
 
     if (hasColor && hasTemperature) {
       const select=(choice:LightColorTab,focus:boolean)=>{
@@ -111,49 +114,24 @@ export function renderLightColor(props: LightColorProps, env: Environment): HTML
         setRangeReadout(slider, `${value} K`);
         slider.style.setProperty('--fill', `${(value - range[0]) / (range[1] - range[0]) * 100}%`);
       };
-      let pointer: number | undefined, cancelled = false, ended = false;
-      let observer: MutationObserver | undefined;
-      const alive = (): boolean => card.isConnected && card.contains(slider);
-      const enabled = (): boolean => !slider.disabled && !controlReason(temperature, env.device.online, env.busy) && !props.disabledReason && numericValue(temperature) !== undefined;
-      const detach = (): void => {
-        window.removeEventListener('blur', blur); window.removeEventListener('pointerup', pointerUp, true);
-        observer?.disconnect(); observer = undefined;
-      };
-      const end = (cancel: boolean, notify = true): void => {
-        if (pointer === undefined) return;
-        pointer = undefined; cancelled = cancel; detach(); delete card.dataset.interacting;
-        if (cancel && alive()) { slider.value = String(initialTemperature); update(initialTemperature); props.preview?.(temperature, initialTemperature); }
-        if (notify && !ended) {
-          ended = true;
-          // Native range change follows pointerup; let it submit before a
-          // deferred parent redraw replaces this input.
-          requestAnimationFrame(() => { if (alive()) env.interactionEnded?.(); });
-        }
-      };
-      const blur = (): void => end(true);
-      const pointerUp = (event: PointerEvent): void => { if (event.pointerId === pointer) end(false); };
-      slider.addEventListener('pointerdown', event => {
-        if (!enabled() || event.button !== 0 || !event.isPrimary || !alive() || pointer !== undefined) return;
-        pointer = event.pointerId; cancelled = false; ended = false; card.dataset.interacting = 'true';
-        window.addEventListener('blur', blur); window.addEventListener('pointerup', pointerUp, true);
-        observer = new MutationObserver(() => { if (!alive()) end(true, false); });
-        observer.observe(document.documentElement, { childList: true, subtree: true });
+      const enabled = () => !controlReason(temperature, env.device.online, env.busy)
+        && !env.device.sharedReadOnly && !props.disabledReason && numericValue(temperature) !== undefined;
+      const gesture=bindRangeInteraction(slider,card,{
+        preview:fromInput=>{
+          if(fromInput&&!enabled())return;
+          try {
+            const value=Number(coercePropertyInput(temperature,slider.value));
+            update(value);props.preview?.(temperature,value);
+          } catch(error){env.error(error);}
+        },
+        commit:()=>{
+          if(!enabled())return;
+          try {env.write(temperature,coercePropertyInput(temperature,slider.value));}
+          catch(error){env.error(error);}
+        },
+        ended:()=>env.interactionEnded?.(),
       });
-      for (const name of ['pointercancel', 'lostpointercapture']) slider.addEventListener(name, event => { if ((event as PointerEvent).pointerId === pointer) end(true); });
-      slider.addEventListener('keydown', () => { if (enabled() && alive()) cancelled = false; });
-      slider.addEventListener('input', () => {
-        if (!enabled() || cancelled || !alive()) return;
-        try {
-          const value = Number(coercePropertyInput(temperature, slider.value));
-          update(value); props.preview?.(temperature, value);
-        } catch (error) { env.error(error); }
-      });
-      slider.addEventListener('change', () => {
-        if (!enabled() || cancelled || !alive()) return;
-        try { env.write(temperature, coercePropertyInput(temperature, slider.value)); }
-        catch (error) { env.error(error); }
-      });
-      cleanup = () => end(true, false);
+      cleanup=()=>gesture.destroy();
       update(initialTemperature); return;
     }
 

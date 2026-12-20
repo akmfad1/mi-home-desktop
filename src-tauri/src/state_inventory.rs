@@ -9,6 +9,7 @@ pub(super) fn retain_matching_panels(inner: &mut Inner, devices: &[Device]) {
             &d.plugin_version,
             &d.owner_id,
             d.shared_read_only,
+            d.is_individually_shared(),
             &d.unsupported_reason,
         ))
     };
@@ -19,6 +20,13 @@ pub(super) fn retain_matching_panels(inner: &mut Inner, devices: &[Device]) {
         .filter(|(id, fp)| valid.get(*id) != Some(*fp))
         .map(|(id, _)| (*id).clone())
         .collect();
+    #[cfg(feature="desktop")]
+    if !changed.is_empty() {
+        for did in &changed {
+            inner.diagnostics.remove(did);
+        }
+        inner.feedback.retain(|_, p| !changed.contains(&p.device.did));
+    }
     inner.panels.retain(|did, _| !changed.contains(did));
     inner
         .panel_updated_at

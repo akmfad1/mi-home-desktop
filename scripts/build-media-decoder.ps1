@@ -4,9 +4,9 @@ $root=Split-Path $PSScriptRoot -Parent
 $work=Join-Path $root '.tools/media-build'
 $destination=Join-Path $root 'src-tauri/media-decoder'
 New-Item -ItemType Directory -Force -Path $work,$destination | Out-Null
-$source=Join-Path $work 'ffmpeg-9.0.2'
-$archive=Join-Path $work 'ffmpeg-source.tar.xz'
 $pin=Get-Content (Join-Path $root 'native/media-decoder.json') -Raw | ConvertFrom-Json
+$source=Join-Path $work ('ffmpeg-'+$pin.version)
+$archive=Join-Path $work 'ffmpeg-source.tar.xz'
 function Get-PinnedFile([string]$Url,[string]$Hash,[string]$Path) {
  if (!(Test-Path -LiteralPath $Path)) {
   $temporary=$Path+'.download'

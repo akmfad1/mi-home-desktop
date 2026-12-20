@@ -65,6 +65,8 @@ const secondPlugin=params.has('secondPlugin'),demoId='mock-peripheral';
 const widgetPins:{id:string;homeId:string;did:string}[]=[];
 const pluginReaders=new Set<string>(),gpuAuthorized=new Set<string>(),mockValues:Record<string,Json>={};
 let activePluginPage='';
+let releaseHomeList:(()=>void)|undefined;
+const homeListGate=params.has('holdHomes')?new Promise<void>(resolve=>{releaseHomeList=resolve;}):undefined;
 let pluggedIn=!params.has('unplugged'),keyboardId='mock-keyboard',callbackId=0,hidRevision=0,resourceRevision=1;
 let keyboardSleeping=params.has('keyboardSleeping');
 let completedOfflineProbes=0;
@@ -76,13 +78,20 @@ const callbacks=new Map<number,(event:unknown)=>void>(),listeners=new Map<string
 const signal=(event:string,payload:unknown)=>{const id=listeners.get(event);if(id!==undefined)callbacks.get(id)?.({event,id,payload});};
 const hotplug=()=>{hidRevision++;watchReply?.(hidRevision);watchReply=undefined;};
 const mockKey=(id:string,control:string)=>wled||gpu?id+':'+control:control==='battery'?id+':battery':control==='polling-rate'?id===keyboardId?'mock-keyboard':id:control;
+let route:{mode:string;address?:string;username?:string;hasPassword?:boolean}={mode:'system'};
+let routeFailure:string|undefined;
 const invoke=async(command:string,args:any={})=>{
- calls.push({command,args:structuredClone(args)});await new Promise(resolve=>setTimeout(resolve,delay));
+ const recorded=structuredClone(args);
+ if(command==='save_network_settings'&&recorded.settings?.mode==='custom'){
+  recorded.settings.hasInput=!!recorded.settings.password;
+  delete recorded.settings.password;
+ }
+ calls.push({command,args:recorded});await new Promise(resolve=>setTimeout(resolve,delay));
  switch(command){
   case'plugin:event|listen':listeners.set(args.event,args.handler);return args.handler;
   case'plugin:event|unlisten':return null;
   case'session':return {loggedIn:!params.has('loggedOut'),region:'cn',userId:'mock-account'};
-  case'list_homes':return homes;
+  case'list_homes':await homeListGate;return homes;
   case'open_app_project':if(args.page==='github')return;throw Error('Unknown project link');
   case'select_home':case'refresh_devices':return {homeId:args.homeId,generation:1,
    devices:params.has('ordinaryDevice')&&args.homeId==='mock-one'?[ordinaryDevice]:[]};
@@ -265,6 +274,14 @@ const invoke=async(command:string,args:any={})=>{
    }
    throw Error('Mock denied plugin action: '+action.type);
   }
+  case'network_settings':
+  case'save_network_settings':{
+   if(routeFailure){const kind=routeFailure;routeFailure=undefined;throw {kind};}
+   if(command==='network_settings')return structuredClone(route);
+   const {mode,address,username,password,keepPassword}=args.settings;
+   route=mode==='custom'?{mode,address,username,hasPassword:!!password||!!keepPassword}:{mode};
+   return structuredClone(route);
+  }
   case'application_settings':return structuredClone(storedData);
   case'start_app_update':return{...controller.data!.update,revision:controller.data!.update.revision+1,state:'downloading',downloadedBytes:1048576,totalBytes:2097152,message:'正在下载更新…'};
   case'change_application_settings':if(failSave){failSave=false;throw{message:'模拟保存失败'};}storedData.settings=structuredClone(args.value);if(typeof args.autostart==='boolean')storedData.autostart=args.autostart;return structuredClone(storedData);
@@ -294,7 +311,7 @@ const storedData=structuredClone(controller.data);
 const preferences:LocalPreferences={hideOffline:true,dragLocked:false,splitSwitches:false,hiddenDeviceIds:[],homeHiddenDeviceIds:[],roomOrders:{r1:['mock-device']}};
 const plugins=new PluginsController(()=>render());
 function render(){if(pluginApp)return;captureSettingsView(root,view);plugins.setView(view.category==='plugins'?'settings':undefined);root.replaceChildren(settingsPage({plugins,homeAvailable:!!controller.data?.scope,homeName:'我的家',devices:[],preferences,loading:false,pending:false,view,changed:render,back(){},retry(){},change(){},artwork(){return document.createElement('span');},application:{card:(category,panel)=>controller.card(category,panel,homes,'mock-one')}}));restoreSettingsView(root,view);}
-(window as any).settingsFixture={calls,controller,view,displays,homes,render,get qrCount(){return qrCount;},get clipboard(){return clipboard;},failNextSave(){failSave=true;},setDelay(value:number){delay=value;},select(category:SettingsCategory){captureSettingsView(root,view);view.category=category;view.focusKey=`settings-nav-${category}`;render();},async setAuth(value:string){auth=value;await(controller as any).assistant.load();},loggedOut(value=true){storedData.scope=controller.data!.scope=value?null:'mock-account';render();}};
+(window as any).settingsFixture={calls,controller,view,displays,homes,render,get qrCount(){return qrCount;},get clipboard(){return clipboard;},failNextSave(){failSave=true;},failNextRoute(kind='storage'){routeFailure=kind;},setDelay(value:number){delay=value;},select(category:SettingsCategory){captureSettingsView(root,view);view.category=category;view.focusKey=`settings-nav-${category}`;render();},async setAuth(value:string){auth=value;await(controller as any).assistant.load();},loggedOut(value=true){storedData.scope=controller.data!.scope=value?null:'mock-account';render();}};
 if(params.get('theme')==='dark')document.documentElement.dataset.theme='dark';
 if(pluginApp){
  const {App}=await import('../src/main');
@@ -308,6 +325,17 @@ if(pluginApp){
   homePreferencesChanged(){(app as unknown as {preferenceChanged():void}).preferenceChanged();},
   settingsChanged(){signal('application-settings-changed',null);},
   reloadPluginInventory(){return (app as unknown as {plugins:PluginsController}).plugins.loadInstalled();},
+  releaseHomeList(){releaseHomeList?.();releaseHomeList=undefined;},
+  pluginDiscoveryState(){
+   const {plugins,workPaused,peripheralChangesPending,homeContentLoading,deviceRoomOpen}=app as unknown as {
+    plugins:PluginsController;workPaused:boolean;peripheralChangesPending:boolean;homeContentLoading:boolean;deviceRoomOpen:boolean
+   };
+   return {ready:plugins.ready,scanned:plugins.scanned,error:plugins.error,scanError:plugins.scanError,
+    visibility:document.visibilityState,workPaused,peripheralChangesPending,homeContentLoading,deviceRoomOpen,
+    activeRoom:document.querySelector<HTMLElement>('.room-tab.active')?.dataset.roomId,
+    plugins:plugins.enabledPlugins.map(plugin=>plugin.manifest.id),endpoints:plugins.endpoints.map(device=>device.id),
+    requests:calls.filter(call=>call.command==='plugins_action').map(call=>call.args.action.type)};
+  },
 
   openPluginPin(){const pin=widgetPins[0];if(pin)signal('desktop-widget-open',{...pin,pluginId:manifest.id});},
   failPluginUpdate(){failPluginUpdate=true;},

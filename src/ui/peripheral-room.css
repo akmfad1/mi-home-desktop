@@ -1,5 +1,4 @@
 .peripheral-room-title { color:var(--on-color,white); }
-.peripheral-login-rooms { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
 .peripheral-controls { --device-stack-gap:14px; }
 .peripheral-hero,
 .peripheral-control {
@@ -131,6 +130,17 @@
  height:.42em;
  border-radius:.08em;
  background:currentColor;
+}
+.peripheral-battery-icon[data-charging] {
+ display:grid;
+ place-items:center;
+ background:none;
+}
+.peripheral-battery-icon > .peripheral-battery-bolt {
+ height:100%;
+ width:100%;
+ max-height:.85em;
+ fill:currentColor;
 }
 .peripheral-rate-bars {
  display:flex;

@@ -11,6 +11,7 @@ import {settingsCopy,settingsGroup,settingsSwitch} from './settings-content';
 import {deviceArtwork} from './device-artwork';
 import {desktopGridSettings} from './settings-desktop-grid';
 import './settings-page.css';
+import {networkSettings} from './network-settings';
 import {pluginsSettings,type PluginDeviceRooms} from './plugins-settings';
 import type {PluginsController} from '../plugins';
 import {monitorMembers,type MonitorCatalogController} from '../monitor-catalog';
@@ -34,7 +35,7 @@ interface SettingsProps{
  };
  monitorWindow?:{separate:boolean;splitLenses?:boolean;opening:boolean;saving:boolean;change:(enabled:boolean)=>void;changeSplitLenses?:(enabled:boolean)=>void};
  homeAvailable:boolean;changed:()=>void;
- homeName:string;devices:readonly Device[];preferences?:LocalPreferences;loading:boolean;pending:boolean;error?:AppError;
+ homeName:string;devices:readonly Device[];preferences?:LocalPreferences;loading:boolean;pending:boolean;error?:AppError;homeRetry?:boolean;
  hiddenRooms?:readonly Room[];restoreRoom?:(id:string)=>void;
  view:SettingsViewState;back:()=>void;retry:()=>void;change:(change:PreferenceChange)=>void;artwork:(device:Device)=>HTMLElement;
 }
@@ -75,8 +76,13 @@ export function settingsPage(props:SettingsProps):HTMLElement{
   toggle.dataset.focusKey='monitor-split-lenses';
   return element('div','settings-row',settingsCopy('Split dual lenses'),toggle);
  };
- if(!props.loading&&props.error&&(category==='monitor'||categories.find(item=>item.id===category)?.home)){const retry=button('Retry','button button-small button-secondary',props.retry);retry.dataset.focusKey='settings-preferences-retry';const error=element('div','settings-error',element('span','',props.error.message),retry);error.setAttribute('role','alert');content.append(error);}
+ if(!props.loading&&(props.homeRetry||props.error)&&(category==='monitor'||categories.find(item=>item.id===category)?.home)){
+  const retry=button('Retry','button button-small button-secondary',props.retry);
+  retry.dataset.focusKey='settings-preferences-retry';
+  content.append(retry);
+ }
  if(category==='application'||category==='mcp'||category==='about'){section(category,category==='application'?'App and startup':category==='about'?'About':'MCP',props.application?.card(category,panelView)??element('p','settings-empty','Settings are unavailable right now'));return page;}
+ if(category==='network'){section(category,'Network',networkSettings(view));return page;}
  if(category==='plugins'){
   section('plugins','Plugins',props.plugins?pluginsSettings(props.plugins,props.pluginDeviceRooms):element('p','settings-empty','Settings are unavailable right now'));
   const title=content.querySelector<HTMLElement>('.settings-section-heading');
@@ -92,7 +98,7 @@ export function settingsPage(props:SettingsProps):HTMLElement{
  if(!preferences){
   const groups=element('div','settings-groups');
   if(props.loading)groups.append(element('div','settings-card',deviceLoading('Settings',true)));
-  else if(props.homeAvailable&&!props.error)groups.append(element('div','settings-card',element('p','settings-empty','Settings are unavailable right now')));
+  else if(props.homeAvailable&&!props.error&&!props.homeRetry)groups.append(element('div','settings-card',element('p','settings-empty','Settings are unavailable right now')));
   if(category==='monitor'){
    const split=splitLensesRow();
    if(split)groups.append(element('div','settings-card',split));

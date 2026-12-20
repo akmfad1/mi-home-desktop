@@ -6,7 +6,7 @@ import type { LocalPreferences, PreferenceChange } from './local-preferences';
 import type { DeviceUiResources } from './ui-schema';
 import type {
   AccountProfile, AppError, ControlResult, DeviceContext, DevicePanel, Home, HomeSnapshot,
-  Json, LoginPoll, QrView, SessionView, SensorHistory, EnergySelection, EnergyReport,
+  Json, LoginPoll, Property, QrView, SessionView, SensorHistory, EnergySelection, EnergyReport,
 } from './types';
 
 const reads=new ReadScheduler(4);
@@ -23,7 +23,7 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
   // remain unable to reach native writes even if an API hook targets an old URL.
   if(import.meta.env.DEV){
     const guard=(window as Window&{__MIJIA_UI_TEST_GUARD?:{blocked:number}}).__MIJIA_UI_TEST_GUARD;
-    const reads=['camera_features','session','account_profile','list_homes','select_home','refresh_devices','home_cards','device_panel','device_preview','device_ui_resources','read_properties','confirm_property','sensor_history','outlet_energy','home_preferences'];
+    const reads=['camera_features','session','account_profile','list_homes','select_home','refresh_devices','home_cards','device_panel','device_preview','device_ui_resources','read_properties','read_climate_mode','confirm_property','sensor_history','outlet_energy','home_preferences'];
     reads.push('dispenser_selfcheck_records','confirm_dispenser_selfcheck','washer_config','washer_program_preview','confirm_washer_program','dispenser_reminders');
     reads.push('camera_auxiliary','camera_power','fryer','ir_remote','speaker_player','camera_care','camera_care_thumbnail','camera_care_video','vacuum','bath_heater','ceiling_fan','doorbell_cloud');
     reads.push('router_overview','scale_history');
@@ -55,8 +55,13 @@ export const api = {
   checkAppUpdate:()=>call<import('./application-settings').AppUpdateStatus>('check_app_update'),
   startAppUpdate:()=>call<import('./application-settings').AppUpdateStatus>('start_app_update'),
   appUpdateResult:()=>call<import('./application-settings').AppUpdateResult|null>('app_update_result'),
+  feedbackGuideStatus:()=>call<boolean>('feedback_guide_status'),
+  completeFeedbackGuide:()=>call<void>('complete_feedback_guide'),
   acknowledgeAppUpdate:(id:string)=>call<void>('acknowledge_app_update',{id}),
   openAppReleaseNotes:()=>call<void>('open_app_release_notes'),
+  previewFeedback:(scope:DeviceContext,previewId:string)=>call<void>('preview_device_feedback',{...scope,previewId}),
+  cancelFeedback:(previewId:string)=>call<void>('cancel_device_feedback',{previewId}),
+  sendFeedback:(payload:{homeId:string;generation:number;previewId:string;requestId:string;category:string;description:string;images:string[]})=>call<string>('send_device_feedback',payload),
   openAppProject:(page:'github'|'issues')=>call<void>('open_app_project',{page}),
   applicationSettings:()=>call<import('./application-settings').ApplicationSettingsView>('application_settings'),
   changeApplicationSettings:(value:import('./application-settings').ApplicationSettings,autostart?:boolean)=>call<import('./application-settings').ApplicationSettingsView>('change_application_settings',{value,autostart:autostart??null}),
@@ -80,6 +85,7 @@ export const api = {
   openDetachedMonitor:(target:import('./application-settings').StartupMonitorTarget,explicitTarget=false,startupTicket?:string)=>call<string|null>('open_detached_monitor',{target,explicitTarget,startupTicket}),
   detachedMonitorStatus:()=>call<string|null>('detached_monitor_status'),
   closeDetachedMonitor:(label:string)=>call<void>('close_detached_monitor',{label}),
+  returnCameraMini:(context:DeviceContext,sessionId:string)=>call<void>('return_camera_mini',{...context,sessionId}),
   focusCameraView:(context:DeviceContext)=>call<boolean>('focus_camera_view',{...context}),
   openGalleryCamera:(scope:string,context:DeviceContext)=>call<string>('camera_gallery_open',{scope,...context}),
   closeGalleryCamera:(galleryId:string)=>call<void>('camera_gallery_close',{galleryId}),
@@ -87,11 +93,11 @@ export const api = {
   monitorCatalog:(force=false,homeId?:string|null)=>call<import('./monitor-catalog').MonitorCatalog>('monitor_catalog',{force,homeId,allHomes:homeId===null}),
   changeMonitorOrder:(request:import('./monitor-catalog').MonitorOrderRequest)=>call<import('./monitor-catalog').MonitorOrderUpdate>('change_monitor_order',{request}),
   changeMonitorSelection:(scope:string,homeId:string,did:string,excluded:boolean)=>call<import('./monitor-catalog').MonitorCatalog>('change_monitor_selection',{scope,homeId,did,excluded}),
-  createMonitor:(c:import('./monitor').MonitorContext,dids:string[])=>c.allHomes
-    ?call<string>('create_monitor_all',{generation:c.generation,dids,homeId:c.displayHomeId,allHomes:c.displayHomeId===undefined,splitLenses:c.splitLenses})
-    :call<string>('create_monitor',{homeId:c.homeId,generation:c.generation,dids,splitLenses:c.splitLenses}),
+  createMonitor:(c:import('./monitor').MonitorContext,dids:string[],manual=false)=>c.allHomes
+    ?call<string>('create_monitor_all',{generation:c.generation,dids,homeId:c.displayHomeId,allHomes:c.displayHomeId===undefined,splitLenses:c.splitLenses,manual})
+    :call<string>('create_monitor',{homeId:c.homeId,generation:c.generation,dids,splitLenses:c.splitLenses,manual}),
   readMonitor:(c:import('./monitor').MonitorContext,viewerId:string)=>call<import('./monitor').MonitorRow[]>(c.allHomes?'read_monitor_all':'read_monitor',{homeId:c.homeId,generation:c.generation,viewerId}),
-  retryMonitor:(c:import('./monitor').MonitorContext,viewerId:string,did:string)=>call<void>(c.allHomes?'retry_monitor_all':'retry_monitor',{homeId:c.homeId,generation:c.generation,viewerId,did}),
+  retryMonitor:(c:import('./monitor').MonitorContext,viewerId:string,did:string,manual=false)=>call<void>(c.allHomes?'retry_monitor_all':'retry_monitor',{homeId:c.homeId,generation:c.generation,viewerId,did,manual}),
   stopMonitor:(c:import('./monitor').MonitorContext,viewerId:string)=>call<void>(c.allHomes?'stop_monitor_all':'stop_monitor',{homeId:c.homeId,generation:c.generation,viewerId}),
   monitorCommand:(c:import('./monitor').MonitorContext,viewerId:string,did:string,revision:number,operation:import('./monitor').MonitorOperation)=>call<import('./camera-types').CameraReply>('monitor_command',{target:{homeId:c.memberHomes?.[did]??c.homeId,generation:c.generation,viewerId,did,revision},operation}),
   monitorScreenshot:(c:import('./monitor').MonitorContext,viewerId:string,did:string,revision:number,png:string)=>call<import('./camera-types').SavedCameraMedia|null>('monitor_screenshot',{target:{homeId:c.memberHomes?.[did]??c.homeId,generation:c.generation,viewerId,did,revision},png}),
@@ -123,7 +129,7 @@ export const api = {
   cameraMicrophone:(c:DeviceContext,sessionId:string,packet:string)=>call<void>('camera_microphone',{...c,sessionId,packet}),
   cameraScreenshot:(c:DeviceContext,sessionId:string,png:string)=>call<import('./camera-types').SavedCameraMedia|null>('camera_screenshot',{...c,sessionId,png}),
   cameraMediaFolder:(c:DeviceContext,exportId:string)=>call<void>('camera_media_folder',{...c,exportId}),
-  startCamera:(c:DeviceContext,quality?:string)=>call<string>('start_camera',{...c,quality}),
+  startCamera:(c:DeviceContext,quality?:string,manual=false,requestId?:string,singleWake=false)=>call<string>('start_camera',{...c,quality,manual,requestId,singleWake}),
   readCamera:(c:DeviceContext,sessionId:string)=>call<import('./camera-types').CameraEvent[]>('read_camera',{...c,sessionId}),
   stopCamera:(c:DeviceContext,sessionId:string)=>call<void>('stop_camera',{...c,sessionId}),
   irRemote:(c:DeviceContext)=>call<import('./ir-remote').IrReport>('ir_remote',{...c}),
@@ -153,9 +159,9 @@ export const api = {
   pollLogin: (attemptId: string) => call<LoginPoll>('poll_login', { attemptId }),
   cancelLogin: (attemptId: string) => call<void>('cancel_login', { attemptId }),
   logout: () => call<void>('logout'),
-  listHomes: () => call<Home[]>('list_homes'),
-  selectHome: (homeId: string) => call<HomeSnapshot>('select_home', { homeId }),
-  refreshDevices: (homeId: string, generation: number) => call<HomeSnapshot>('refresh_devices', { homeId, generation }),
+  listHomes: (manual=false) => call<Home[]>('list_homes', { manual }),
+  selectHome: (homeId: string, manual=false) => call<HomeSnapshot>('select_home', { homeId, manual }),
+  refreshDevices: (homeId: string, generation: number, manual=false) => call<HomeSnapshot>('refresh_devices', { homeId, generation, manual }),
   devicePanel: (context: DeviceContext) => call<DevicePanel>('device_panel', { ...context }),
   homeCards:(homeId:string,generation:number,ids?:string[])=>call<import('./types').HomeCardReport>('home_cards',{homeId,generation,ids}),
   homeCardPresentations:(homeId:string,generation:number,ids:string[])=>call<import('./types').PresentationUpdate[]>('home_card_presentations',{homeId,generation,ids}),
@@ -170,6 +176,7 @@ export const api = {
   deviceUiResources: (context: DeviceContext) => call<DeviceUiResources>('device_ui_resources', { ...context }),
   devicePreview:(context:DeviceContext)=>call<{panel:DevicePanel;cachedAt:number|null;hasCachedState:boolean}>('device_preview',{...context}),
   readProperties: (context: DeviceContext) => call<DevicePanel>('read_properties', { ...context }),
+  readClimateMode: (context: DeviceContext) => call<Property>('read_climate_mode', { ...context }),
   observeProperties: (context: DeviceContext) => call<DevicePanel>('read_properties', { ...context, observed:true }),
   confirmWasherRuntime: (context: DeviceContext, expectedState?:string, intent?:string) => call<DevicePanel>('read_properties', { ...context, washerConfirmation:true, washerExpectedState:expectedState, washerIntent:intent }),
   sensorHistory: (context: DeviceContext) => call<SensorHistory>('sensor_history', { ...context }),
@@ -181,6 +188,6 @@ export const api = {
   setProperty: (context: DeviceContext, siid: number, piid: number, value: Json) =>
     call<ControlResult>('set_property', { ...context, siid, piid, value }),
   confirmProperty:(context:DeviceContext,siid:number,piid:number,value:Json)=>call<ControlResult>('confirm_property',{...context,siid,piid,value}),
-  runAction: (context: DeviceContext, siid: number, aiid: number, inputs: Json[], washerIntent?:string) =>
-    call<ControlResult>('run_action', { ...context, siid, aiid, inputs, washerIntent }),
+  runAction: (context: DeviceContext, siid: number, aiid: number, inputs: Json[], washerIntent?:string, cookingMode?:Json) =>
+    call<ControlResult>('run_action', { ...context, siid, aiid, inputs, washerIntent, cookingMode }),
 };

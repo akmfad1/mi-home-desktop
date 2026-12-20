@@ -43,7 +43,7 @@ async function checkAudio(MonitorWall:typeof import('../src/ui/monitor-wall').Mo
  const features={qualities:[{id:'sd',label:'流畅'}],listen:true,talk:true,talkFormat:{codec:'pcma',sampleRate:8000},ptz:false,playback:false};
  const packet:CameraEvent={state:'audio',codec:'pcm',sampleRate:8000,data:btoa('\x00\x20'.repeat(160))};
  const camera={...device('fixture-audio'),online:true};
- let audio:CameraEvent[]=[];
+ let audio:CameraEvent[]=[{state:'authenticated',evidence:{protocolId:1,tutkVersion:25,route:'lan',controls:{talk:true,ptz:false}}}];
  let connections=0,talkCommands=0,released=0,grant:((stream:MediaStream)=>void)|undefined;
  const track={stop:()=>{released++;}};
  const stream={getTracks:()=>[track]} as unknown as MediaStream;
@@ -93,6 +93,8 @@ async function checkAudio(MonitorWall:typeof import('../src/ui/monitor-wall').Mo
   finishListen!({state:'listening'});finishMute!({state:'muted'});
   rejectAudioStart=false;
   const talk=wall.root.querySelector<HTMLButtonElement>('.monitor-audio-button[aria-label="开始通话"]')!;
+  check('a TUTK 25 monitor session enables its microphone but adds no PTZ pad to the wall toolbar',
+   !talk.disabled&&!wall.root.querySelector('.monitor-tile-tools .camera-ptz-direction'));
   talk.click();await until(()=>!!grant);
   talk.click();grant!(stream);
   await until(()=>released===1);
@@ -139,7 +141,7 @@ async function checkPresets(MonitorWall:typeof import('../src/ui/monitor-wall').
  const checked=()=>options().find(option=>option.getAttribute('aria-checked')==='true')?.value;
  const page=()=>viewer.root.querySelector('.monitor-page-number')?.textContent;
  const next=()=>viewer.root.querySelectorAll<HTMLButtonElement>('.monitor-page-button')[1];
- const right=(target:Element=viewer.root)=>target.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:innerWidth-1,clientY:innerHeight-1,button:2}));
+ const right=(target:Element=viewer.root)=>target.dispatchEvent(new PointerEvent('contextmenu',{pointerType:'mouse',bubbles:true,cancelable:true,clientX:innerWidth-1,clientY:innerHeight-1,button:2}));
  const key=(target:Element,key:string,shiftKey=false)=>target.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,shiftKey}));
  root.replaceChildren(viewer.root);show(5);await wait();await wait();
  const fifth=tiles()[4],video=fifth.querySelector('video');
@@ -152,6 +154,19 @@ async function checkPresets(MonitorWall:typeof import('../src/ui/monitor-wall').
  viewer.root.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,isPrimary:true,button:0}));
  check('an outside press dismisses the split menu',!menu());
  fifth.focus();key(fifth,'F10',true);key(document.activeElement!,'ArrowUp');key(document.activeElement!,'Enter');await wait();await wait();
+ const swipePage=async(dx:number,kind:'touch'|'pen'='touch')=>{
+  const target=tiles()[0];
+  for(const [type,x] of [['pointerdown',340],['pointermove',340+dx],['pointerup',340+dx]] as const)
+   target.dispatchEvent(new PointerEvent(type,{pointerType:kind,pointerId:71,isPrimary:true,button:0,
+      clientX:x,clientY:120,bubbles:true,cancelable:true}));
+  await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));await wait();
+ };
+ await swipePage(-155);
+ check('touch swipe shows one new page without reopening the group',page()==='2 / 2'&&opened.length===1&&!fifth.inert&&!menu());
+ await swipePage(-155);
+ check('last page refuses wraparound',page()==='2 / 2');
+ await swipePage(155,'pen');
+ check('pen swipe restores first page without reconnecting',page()==='1 / 2'&&opened.length===1&&stops===0);
  check('keyboard selects the 4 preset without reconnecting any camera',!menu()&&members.join()===names.slice(0,5).join()&&page()==='1 / 2'&&viewer.root.dataset.columns==='2'&&fifth.isConnected&&fifth.inert);
  next().click();await wait();await wait();
  check('page two reveals the original fifth camera with three vacant cells',opened.length===1&&stops===0&&page()==='2 / 2'&&blanks()===3&&tiles()[0]===fifth&&fifth.querySelector('video')===video&&!fifth.inert);
@@ -159,7 +174,7 @@ async function checkPresets(MonitorWall:typeof import('../src/ui/monitor-wall').
  check('changing capacity around the same page anchor keeps the viewer',page()==='5 / 5'&&opened.length===1&&stops===0);
  raiseRecording=true;await new Promise(resolve=>setTimeout(resolve,160));right(tiles()[0]);
  check('recording blocks split selections that change the visible cameras',value(6).disabled&&!value(4).disabled&&!value(1).disabled);
- key(document.activeElement!,'Escape');check('Escape dismisses the menu and restores tile focus',!menu()&&tiles()[0]===document.activeElement);
+ key(document.activeElement!,'Escape');await swipePage(160);check('recording blocks swipe navigation',page()==='5 / 5');check('Escape dismisses the menu and restores tile focus',!menu()&&tiles()[0]===document.activeElement);
  raiseRecording=false;await new Promise(resolve=>setTimeout(resolve,160));
  viewer.close();await wait();show(5,account,2);await wait();await wait();
  check('reopening restores the saved preset and connects the whole roster on page one',page()==='1 / 5'&&members.join()===names.slice(0,5).join()&&viewer.root.dataset.columns==='1');

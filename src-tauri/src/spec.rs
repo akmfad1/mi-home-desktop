@@ -38,11 +38,19 @@ impl SpecRepository {
         }
         self.metadata.get(Key::Instance(typ.to_owned())).await
     }
-    pub async fn cached_revision(&self, device: &Device) -> Option<String> {
-        self.metadata
-            .revision(Key::Instance(device.spec_type.clone()?))
-            .await
+    /// Feedback must never fetch a description or poll the device on selection.
+    #[cfg(feature = "desktop")]
+    pub(crate) async fn feedback_spec(&self, device: &Device) -> Option<Arc<Value>> {
+        let typ = match &device.spec_type {
+            Some(typ) => typ.clone(),
+            None => {
+                let registry = self.metadata.peek(&Key::Registry).await?;
+                released_models(&registry).ok()?.remove(&device.model)?.1
+            }
+        };
+        self.metadata.peek(&Key::Instance(typ)).await
     }
+
     pub async fn panel(&self, device: &Device) -> Result<DevicePanel> {
         crate::mcp_core::metrics::count("specAccesses");
         if let Some(reason) = &device.unsupported_reason {
@@ -369,6 +377,7 @@ pub fn parse_panel(device: &Device, spec: &Value) -> Result<DevicePanel> {
             .as_ref()
             .map(|route| route.parent_did.clone()),
     };
+    crate::router::apply_published_rate_units(&mut panel);
     panel.capabilities = Some(crate::capabilities::resolve_device_capabilities(&panel));
     Ok(panel)
 }
@@ -408,8 +417,18 @@ fn management_reason(name: &str) -> Option<String> {
     }
 }
 
-pub fn validate_value(property: &Property, value: &Value) -> Result<()> {
-    let valid = match property.format.as_str() {
+pub(crate) fn unique_action_inputs(service: &crate::models::Service, action: &crate::models::Action) -> bool {
+    let mut seen = std::collections::HashSet::new();
+    action.inputs.iter().all(|&iid| {
+        let mut matches = service.properties.iter().filter(|p| p.piid == iid);
+        iid > 0 && seen.insert(iid)
+            && matches.next().is_some_and(|p| p.siid == service.siid && p.unsupported_reason.is_none())
+            && matches.next().is_none()
+    })
+}
+
+pub(crate) fn valid_scalar(format: &str, value: &Value) -> bool {
+    match format {
         "bool" => value.is_boolean(),
         "string" => value.as_str().is_some_and(|s| s.len() <= 16384),
         "uint8" => value.as_u64().is_some_and(|v| v <= u8::MAX as u64),
@@ -424,8 +443,11 @@ pub fn validate_value(property: &Property, value: &Value) -> Result<()> {
             .is_some_and(|v| v.unsigned_abs() <= 9_007_199_254_740_991),
         "float" | "double" => value.as_f64().is_some_and(|v| v.is_finite()),
         _ => false,
-    };
-    if !valid {
+    }
+}
+
+pub fn validate_value(property: &Property, value: &Value) -> Result<()> {
+    if !valid_scalar(&property.format, value) {
         return Err(AppError::invalid("The property value does not match the MIoT data type."));
     }
     if let Some(list) = &property.value_list {
@@ -613,6 +635,22 @@ mod tests {
             unsupported_reason: None,
         }
     }
+    #[test]
+    fn action_input_ids_must_be_unique_and_belong_to_the_same_service() {
+        let service: crate::models::Service = serde_json::from_value(json!({
+            "siid":3, "name":"air-fryer","description":"Fryer","actions":[],
+            "properties":[{"siid":3,"piid":7,"name":"target-time","description":"Time","format":"uint8","access":["read","write"]}]
+        })).unwrap();
+        let mut action: crate::models::Action = serde_json::from_value(json!({
+            "siid":3,"aiid":1,"name":"start-cook","description":"Start","in":[7],"out":[]
+        })).unwrap();
+        assert!(unique_action_inputs(&service, &action));
+        action.inputs.push(7);
+        assert!(!unique_action_inputs(&service, &action));
+        action.inputs = vec![8];
+        assert!(!unique_action_inputs(&service, &action));
+    }
+
     #[test]
     fn validates_type_bounds_and_step() {
         assert!(validate_value(&p(), &json!(25)).is_ok());

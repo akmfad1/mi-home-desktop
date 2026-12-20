@@ -7,8 +7,13 @@ pub mod app_settings;
 #[cfg(feature = "desktop")]
 pub mod app_update;
 pub mod auth;
+mod client_identity;
+mod cloud_backoff;
 pub mod bath_heater;
 mod bathroom;
+mod bed;
+mod kettle;
+mod network;
 pub mod camera;
 #[cfg(feature = "desktop")]
 pub mod camera_decode;
@@ -21,12 +26,16 @@ pub mod ceiling_fan;
 pub mod cloud;
 mod cooking;
 mod observed_properties;
+#[cfg(feature = "desktop")]
+mod onboarding;
 pub mod cloud_assistant;
 pub mod crypto;
 #[cfg(feature = "desktop")]
 mod desktop_idle;
 #[cfg(feature = "desktop")]
 mod detached_monitor;
+#[cfg(feature="desktop")]
+mod camera_mini;
 mod device_artwork;
 pub mod dispenser;
 pub mod dispenser_config;
@@ -40,6 +49,7 @@ pub mod fridge;
 pub mod fryer;
 pub mod fryer_control;
 pub mod history;
+mod reading_units;
 pub mod home_cards;
 pub mod home_scenes;
 pub mod idle_policy;
@@ -63,6 +73,8 @@ pub mod monitor;
 pub mod monitor_catalog;
 #[cfg(feature = "desktop")]
 mod monitor_window;
+#[cfg(feature = "desktop")]
+mod touch_window;
 pub mod order;
 mod platform_paths;
 #[cfg(feature = "desktop")]
@@ -361,7 +373,7 @@ mod desktop {
             }))
             .await
     }
-    async fn camera_save_destination(kind: MediaKind) -> Result<std::path::PathBuf> {
+    pub(crate) async fn camera_save_destination(kind: MediaKind) -> Result<std::path::PathBuf> {
         tauri::async_runtime::spawn_blocking(move || {
             crate::media_storage::destination(kind)
         })
@@ -452,9 +464,15 @@ mod desktop {
         generation: u64,
         did: String,
         quality: Option<String>,
+        manual: Option<bool>,
+        single_wake: Option<bool>,
+        request_id: Option<String>,
     ) -> Result<String> {
         let state = crate::camera_gallery::camera_state(window.app_handle(), window.label(), gallery_id.as_deref()).await?;
-        state.start_camera(home_id, generation, did, quality).await
+        state.start_camera(home_id, generation, did, quality, crate::camera::power::PlaybackIntent {
+            single_wake: single_wake.unwrap_or(false) && request_id.is_some(),
+            manual: manual.unwrap_or(false),
+        }, request_id).await
     }
 
     #[tauri::command]
@@ -557,20 +575,26 @@ mod desktop {
     #[tauri::command]
     async fn change_monitor_selection(state:tauri::State<'_,AppState>,scope:String,home_id:String,did:String,excluded:bool)->Result<crate::monitor_catalog::View>{state.change_monitor_selection(scope,home_id,did,excluded).await}
     #[tauri::command]
-    async fn create_monitor_all(window: tauri::WebviewWindow, generation: u64, dids: Vec<String>, home_id: Option<String>, all_homes: Option<bool>, split_lenses: Option<bool>) -> Result<String> {
+    async fn create_monitor_all(window: tauri::WebviewWindow, generation: u64, dids: Vec<String>, home_id: Option<String>, all_homes: Option<bool>, split_lenses: Option<bool>, manual: Option<bool>) -> Result<String> {
         let app = window.app_handle();
         let state = media_state(app, window.label()).await?;
         let rt = app.state::<crate::app_runtime::Runtime>();
-        let split_lenses = split_lenses.unwrap_or_else(|| rt.settings.desktop_options().monitor_split_lenses);
+        let options = rt.settings.desktop_options();
+        let split_lenses = split_lenses.unwrap_or(options.monitor_split_lenses);
+        let mut intent = crate::camera::power::PlaybackIntent {
+            single_wake: false,
+            manual: manual.unwrap_or(false),
+        };
         if DetachedMonitor::is_label(window.label()) {
             let viewer = rt.detached_monitor.viewer(window.label())?;
             let home = viewer.catalog_home(home_id.as_deref(), all_homes.unwrap_or(false));
-            return Box::pin(state.create_monitor_for(generation, dids, home, split_lenses)).await;
+            intent.manual = viewer.take_manual_first_open();
+            return Box::pin(state.create_monitor_for(generation, dids, home, split_lenses, intent)).await;
         }
         rt.detached_monitor.check_inline(&rt)?;
         match home_id.as_deref() {
-            Some(home) => Box::pin(state.create_monitor_for(generation, dids, Some(home), split_lenses)).await,
-            None => Box::pin(state.create_monitor_all(generation, dids, split_lenses)).await,
+            Some(home) => Box::pin(state.create_monitor_for(generation, dids, Some(home), split_lenses, intent)).await,
+            None => Box::pin(state.create_monitor_all(generation, dids, split_lenses, intent)).await,
         }
     }
     #[tauri::command]
@@ -578,8 +602,9 @@ mod desktop {
         media_state(window.app_handle(), window.label()).await?.read_monitor_all(viewer_id, generation).await
     }
     #[tauri::command]
-    async fn retry_monitor_all(window: tauri::WebviewWindow, generation: u64, viewer_id: String, did: String) -> Result<()> {
-        media_state(window.app_handle(), window.label()).await?.retry_monitor_all(viewer_id, generation, did).await
+    async fn retry_monitor_all(window: tauri::WebviewWindow, generation: u64, viewer_id: String, did: String, manual: Option<bool>) -> Result<()> {
+        media_state(window.app_handle(), window.label()).await?.retry_monitor_all(viewer_id, generation, did,
+            crate::camera::power::PlaybackIntent { manual: manual.unwrap_or(false), single_wake: manual.unwrap_or(false) }).await
     }
     #[tauri::command]
     async fn stop_monitor_all(window: tauri::WebviewWindow, generation: u64, viewer_id: String) -> Result<()> {
@@ -593,11 +618,16 @@ mod desktop {
         generation: u64,
         dids: Vec<String>,
         split_lenses: Option<bool>,
+        manual: Option<bool>,
     ) -> Result<String> {
         let runtime = window.state::<crate::app_runtime::Runtime>();
         runtime.detached_monitor.check_inline(&runtime)?;
-        let split_lenses = split_lenses.unwrap_or_else(|| runtime.settings.desktop_options().monitor_split_lenses);
-        state.create_monitor(home_id, generation, dids, split_lenses).await
+        let options = runtime.settings.desktop_options();
+        let split_lenses = split_lenses.unwrap_or(options.monitor_split_lenses);
+        state.create_monitor(home_id, generation, dids, split_lenses, crate::camera::power::PlaybackIntent {
+            single_wake: false,
+            manual: manual.unwrap_or(false),
+        }).await
     }
     #[tauri::command]
     async fn monitor_command(
@@ -641,10 +671,12 @@ mod desktop {
         generation: u64,
         viewer_id: String,
         did: String,
+        manual: Option<bool>,
     ) -> Result<()> {
-        state
-            .retry_monitor(home_id, generation, viewer_id, did)
-            .await
+        state.retry_monitor(home_id, generation, viewer_id, did, crate::camera::power::PlaybackIntent {
+            single_wake: manual.unwrap_or(false),
+            manual: manual.unwrap_or(false),
+        }).await
     }
     #[tauri::command]
     async fn stop_monitor(
@@ -798,16 +830,17 @@ mod desktop {
         result
     }
     #[tauri::command]
-    async fn list_homes(state: tauri::State<'_, AppState>) -> Result<Vec<Home>> {
-        state.list_homes().await
+    async fn list_homes(state: tauri::State<'_, AppState>, manual: Option<bool>) -> Result<Vec<Home>> {
+        crate::cloud_backoff::inventory(manual, state.list_homes()).await
     }
     #[tauri::command]
     async fn select_home(
         state: tauri::State<'_, AppState>,
         app: tauri::AppHandle,
         home_id: String,
+        manual: Option<bool>,
     ) -> Result<HomeSnapshot> {
-        let snapshot = state.select_home(home_id).await?;
+        let snapshot = crate::cloud_backoff::inventory(manual, state.select_home(home_id)).await?;
         app.state::<std::sync::Arc<crate::desktop_widgets::Widgets>>().wake();
         Ok(snapshot)
     }
@@ -816,8 +849,9 @@ mod desktop {
         state: tauri::State<'_, AppState>,
         home_id: String,
         generation: u64,
+        manual: Option<bool>,
     ) -> Result<HomeSnapshot> {
-        state.refresh_devices(home_id, generation).await
+        crate::cloud_backoff::inventory(manual, state.refresh_devices(home_id, generation)).await
     }
     #[tauri::command]
     async fn home_scenes(
@@ -1235,6 +1269,15 @@ mod desktop {
             .await
     }
     #[tauri::command]
+    async fn read_climate_mode(
+        state: tauri::State<'_, AppState>,
+        home_id: String,
+        generation: u64,
+        did: String,
+    ) -> Result<Property> {
+        Box::pin(state.read_climate_mode(home_id, generation, did)).await
+    }
+    #[tauri::command]
     async fn set_property(
         state: tauri::State<'_, AppState>,
         home_id: String,
@@ -1283,11 +1326,12 @@ mod desktop {
         aiid: u32,
         inputs: Vec<Value>,
         washer_intent: Option<String>,
+        cooking_mode: Option<Value>,
     ) -> Result<ControlResult> {
         state
             .with_ui_control(&home_id.clone(), generation, &did.clone(), Box::pin(async {
                 state
-                    .run_action(home_id, generation, did, siid, aiid, inputs, washer_intent)
+                    .run_action(home_id, generation, did, siid, aiid, inputs, washer_intent, cooking_mode)
                     .await
             }))
             .await
@@ -1314,6 +1358,7 @@ mod desktop {
                     crate::app_runtime::Runtime::show(app, "open");
                 }
             }))
+            .plugin(crate::camera_decode::playback_options())
             .plugin(tauri_plugin_autostart::init(
                 tauri_plugin_autostart::MacosLauncher::LaunchAgent,
                 Some(vec!["--autostart"]),
@@ -1364,9 +1409,20 @@ mod desktop {
                 }
                 Ok(())
             })
-            .invoke_handler(crate::desktop_widgets::guard(detached_monitor::guard(tauri::generate_handler![
+            .invoke_handler(crate::camera_mini::guard(crate::desktop_widgets::guard(detached_monitor::guard(tauri::generate_handler![
                 crate::plugins::plugins_action,
                 crate::plugins::plugin_image,
+                crate::camera_mini::open_camera_mini,
+                crate::camera_mini::return_camera_mini,
+                crate::camera_mini::camera_mini_info,
+                crate::camera_mini::camera_mini_ready,
+                crate::camera_mini::camera_mini_read,
+                crate::camera_mini::camera_mini_action,
+                crate::camera_mini::camera_mini_microphone,
+                crate::camera_mini::camera_mini_shot,
+                crate::camera_mini::camera_mini_window,
+                crate::touch_window::touch_window_move,
+                crate::camera_mini::camera_mini_retry,
                 crate::camera_decode::camera_decode_open,
                 crate::camera_decode::camera_decode_viewport,
                 crate::camera_decode::camera_decode_feed,
@@ -1399,6 +1455,10 @@ mod desktop {
                 crate::desktop_widgets::desktop_widget_viewport,
                 crate::desktop_widgets::desktop_widget_menu,
                 crate::app_runtime::application_settings,
+                crate::network::network_settings,
+                crate::network::save_network_settings,
+                crate::onboarding::feedback_guide_status,
+                crate::onboarding::complete_feedback_guide,
                 crate::app_runtime::desktop_bootstrap,
                 crate::app_runtime::desktop_claim_startup_monitor,
                 crate::app_runtime::desktop_cancel_startup_monitor,
@@ -1475,6 +1535,10 @@ mod desktop {
                 cancel_assistant_authorization,
                 revoke_assistant_authorization,
                 logout,
+                crate::state::feedback::observations::feedback_observation,
+                crate::state::feedback::preview_device_feedback,
+                crate::state::feedback::send_device_feedback,
+                crate::state::feedback::cancel_device_feedback,
                 list_homes,
                 select_home,
                 refresh_devices,
@@ -1515,8 +1579,9 @@ mod desktop {
                 change_ceiling_fan,
                 set_property,
                 confirm_property,
+                read_climate_mode,
                 run_action
-            ])))
+            ]))))
             .run(context)
             .expect("Failed to run the client");
     }

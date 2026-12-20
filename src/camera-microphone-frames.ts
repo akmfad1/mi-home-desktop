@@ -1,7 +1,7 @@
-/** Streaming mono resampling into exact 20ms frames. No growing capture buffer. */
+/** Streaming mono resampling into fixed-duration frames with a bounded buffer. */
 export class CameraMicrophoneFrames{
  private previous=0;private samples=0;private next=0;private offset=0;private frame:Float32Array;private inputRate=0;
- constructor(private outputRate:number,private emit:(frame:Float32Array)=>void){this.frame=new Float32Array(outputRate/50);}
+ constructor(private outputRate:number,private emit:(frame:Float32Array)=>void,frameDurationMs=20){this.frame=new Float32Array(outputRate*frameDurationMs/1000);}
  push(input:Float32Array,inputRate:number):void{
   if(!Number.isFinite(inputRate)||inputRate<8000||inputRate>192000)throw Error('The microphone returned an unsupported sample rate.');
   if(this.inputRate&&this.inputRate!==inputRate)throw Error('The microphone sample rate changed during the call. Please start the call again.');this.inputRate=inputRate;

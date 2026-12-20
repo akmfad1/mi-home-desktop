@@ -3,6 +3,7 @@ import type {AppError} from './types';
 const interruptions = new Set([
  'videoLensDisconnected','videoDisconnected','videoNetwork','videoPacketLoss',
  'videoFrameTimeout','videoInputTimeout','videoPresentationTimeout','videoConnectTimeout','videoCloudNetwork','videoCloudService','videoAuthTimeout','cameraTimeout','videoQualityRestore',
+ 'videoRelayDiscovery','videoRelayRegistration','videoRelayAllocation','videoRelayJoin','videoRelayTimeout','videoPunchTimeout','cameraSessionClosed',
 ]);
 const delays=[1500,4000,10000];
 

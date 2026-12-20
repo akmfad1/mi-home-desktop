@@ -2,7 +2,7 @@
 //! Config and Spec are public metadata; device values never enter that cache.
 //! APK evidence and deliberate unsupported cases: research/home-quick-control-apk.md.
 use crate::{
-    cloud::Cloud,
+    cloud::{Cloud, CompatibleRead},
     error::{AppError, Result},
     models::{epoch_secs, id, Device, DevicePanel, Property, Service},
     spec::SpecRepository,
@@ -118,7 +118,7 @@ pub struct HomeCardRepository {
     reading_flight: Mutex<()>,
     invalidated_readings: Mutex<HashSet<String>>,
     display_plans: Mutex<HashMap<String, CachedDisplayPlan>>,
-    client: std::sync::OnceLock<reqwest::Client>,
+    client: crate::network::Pool,
     config: Mutex<Option<Arc<ConfigBundle>>>,
     config_flight: Mutex<()>,
     config_retry_after: Mutex<Option<std::time::Instant>>,
@@ -151,25 +151,20 @@ impl HomeCardRepository {
             reading_flight: Mutex::new(()),
             invalidated_readings: Default::default(),
             display_plans: Default::default(),
-            client: std::sync::OnceLock::new(),
+            client: Default::default(),
             config: Mutex::new(config),
             config_flight: Mutex::new(()),
             config_retry_after: Default::default(),
             cache_path,
         })
     }
-    fn client(&self) -> Result<&reqwest::Client> {
-        if let Some(client) = self.client.get() {
-            return Ok(client);
-        }
-        let built = reqwest::Client::builder()
+    fn client(&self) -> Result<reqwest::Client> {
+        self.client.get(|builder| builder
             .connect_timeout(Duration::from_secs(8))
             .timeout(Duration::from_secs(15))
             .redirect(reqwest::redirect::Policy::none())
             .build()
-            .map_err(AppError::network)?;
-        let _ = self.client.set(built);
-        Ok(self.client.get().unwrap())
+            .map_err(AppError::network))
     }
     async fn fetch_config(&self, name: &str, version: &str, lang: &str) -> Result<Value> {
         // AppConfigHelper.OooO00o: this is an unsigned public GET, not Cloud RC4.
@@ -370,7 +365,7 @@ impl HomeCardRepository {
                         }
                         plans.push(plan);
                     }
-                    Err(error) if error.kind == "authExpired" => return Err(error),
+                    Err(error) if error.kind == "authExpired" || crate::cloud_backoff::limited(&error) => return Err(error),
                     Err(_) => {}
                 }
             }
@@ -460,9 +455,11 @@ impl HomeCardRepository {
     pub async fn prepare_write(
         &self,
         cloud: &Cloud,
+        home: &str,
         specs: &SpecRepository,
         device: &Device,
         intent: &str,
+        confirm_only: bool,
     ) -> Result<HomeCardWrite> {
         if (device.hidden_on_home && !device.split_display_available) || !device.online {
             return Err(AppError::new("offline", "The device is offline or not on the home screen.", false));
@@ -478,15 +475,16 @@ impl HomeCardRepository {
         let plan = compile_device(specs, &config, device)
             .await?
             .ok_or_else(|| AppError::new("unsupported", "This device has no home screen quick control.", false))?;
-        let values = read_plans(cloud, std::slice::from_ref(&plan)).await?;
-        let card = describe(&plan, &values);
-        if !card.enabled {
-            return Err(AppError::new(
-                "unavailable",
-                card.reason
-                    .unwrap_or_else(|| "The quick control cannot be used right now.".into()),
-                false,
-            ));
+        if !confirm_only {
+            let values = Box::pin(read_plans(cloud, home, std::slice::from_ref(&plan))).await?;
+            let card = describe(&plan, &values);
+            if !card.enabled {
+                return Err(AppError::new(
+                    "unavailable",
+                    card.reason.unwrap_or_else(|| "The quick control cannot be used right now.".into()),
+                    false,
+                ));
+            }
         }
         let value = if plan.kind == "power" {
             let desired = match intent {
@@ -846,6 +844,9 @@ async fn compile_device(
     {
         return Ok(None);
     }
+    if crate::capabilities::climate_partner(&device.model,device.spec_type.as_deref()) {
+        return compile_panel(config,device,&specs.panel(device).await?);
+    }
     // p49.OooO0oO gives exact legacy model profiles priority. Its RPC methods
     // are not compatible with MIoT set_property; do not synthesize a substitute.
     if config
@@ -899,7 +900,7 @@ fn cleaner_battery(panel: &DevicePanel) -> Option<&Property> {
                 && s.properties.iter().filter(|other| other.piid == p.piid).count() == 1))
             .filter(|p| p.unsupported_reason.is_none() && p.access.iter().any(|a| a == "read")
                 && matches!(p.format.as_str(), "uint8"|"uint16"|"uint32"|"int8"|"int16"|"int32"|"float"|"double")
-                && (p.unit.as_deref() == Some("percentage") || p.value_range.as_deref().is_some_and(|r| r.starts_with(&[0.,100.]))));
+                && (matches!(p.unit.as_deref(), Some("percentage"|"percent"|"%"))));
         if let Some(p) = matches.next() { return matches.next().is_none().then_some(p); }
     }
     None
@@ -919,6 +920,24 @@ fn compile_panel(
     let Some(urn) = panel.spec_type.as_deref() else {
         return Ok(None);
     };
+    if device.model=="njcuk.enstor.ap01" || urn_name(urn)==Some("kettle") { return Ok(None); }
+    if crate::capabilities::climate_partner(&device.model,Some(urn)) {
+        if device.model!=panel.model || device.did!=panel.did || panel.route_did.is_some()
+            || device.split_route.is_some() || device.spec_type.as_deref().is_some_and(|v| v!=urn) {
+            return Ok(None);
+        }
+        let mut targets=panel.services.iter().filter(|s|s.name=="air-conditioner")
+            .flat_map(|s| s.properties.iter().filter(move |p|p.siid==s.siid && p.name=="on"));
+        let Some(on)=targets.next() else {return Ok(None)};
+        if targets.next().is_some() || on.format!="bool" || on.unsupported_reason.is_some()
+            || !on.access.iter().any(|v|v=="read") || !on.access.iter().any(|v|v=="write")
+            || device.control_service_id.is_some_and(|id|id!=on.siid)
+            || !crate::capabilities::property_write_allowed(panel,on.siid,on.piid) {
+            return Ok(None);
+        }
+        return Ok(Some(CardPlan {device:device.clone(),kind:"power",card_type:1,primary:on.clone(),
+            target:on.clone(),operations:vec![],dependencies:vec![],unresolved_dependency:false,urn:urn.into()}));
+    }
     let entry = urn_name(urn).and_then(|name| category_entry(config, name));
     if entry.is_some_and(|entry| contains_urn(&entry["disable_type"], urn)) {
         return Ok(None);
@@ -1128,12 +1147,18 @@ type Values = HashMap<(String, u32, u32), Value>;
 fn key(device: &Device, property: &Property) -> (String, u32, u32) {
     (device.control_did().into(), property.siid, property.piid)
 }
-async fn read_plans(cloud: &Cloud, plans: &[CardPlan]) -> Result<Values> {
+fn compatible_plan_reads(plan: &CardPlan) -> Vec<CompatibleRead> {
+    std::iter::once(&plan.primary).chain(plan.dependencies.iter().map(|dependency| &dependency.property))
+        .filter_map(|property| CompatibleRead::for_device(&plan.device, &plan.urn, property)).collect()
+}
+
+async fn read_plans(cloud: &Cloud, home: &str, plans: &[CardPlan]) -> Result<Values> {
     let (seen, params) = plan_read_params(plans);
     if params.is_empty() { return Ok(Values::new()); }
-    match cloud.read(params).await {
+    let compatible = plans.iter().flat_map(compatible_plan_reads).collect();
+    match cloud.read_card_preflight(home, params, compatible).await {
         Ok(rows) => Ok(plan_values(&seen, &rows)),
-        Err(error) if error.kind == "authExpired" => Err(error),
+        Err(error) if error.kind == "authExpired" || crate::cloud_backoff::limited(&error) => Err(error),
         Err(_) => Ok(Values::new()),
     }
 }

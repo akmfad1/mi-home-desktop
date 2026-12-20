@@ -15,5 +15,5 @@ export function assistantAuthorization(controller:AssistantAuthorizationControll
  if(controller.qr){const box=element('div','settings-assistant-qr',qrImage(controller.qr.qrDataUrl,'Cloud assistant authorization QR code'),element('p','settings-assistant-caption','Scan and confirm with the same Xiaomi account used in Mi Home.'));box.append(button('Cancel scan','settings-action settings-mcp-button',()=>{void controller.cancel();}));card.append(box);}
  if(actions.childElementCount)card.append(actions);
 
- if(controller.message){const error=element('p','settings-assistant-caption',controller.message);error.setAttribute('role','alert');card.append(error);}return card;
+ return card;
 }

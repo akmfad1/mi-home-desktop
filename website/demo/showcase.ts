@@ -43,7 +43,7 @@ function reportSize(){
  if(sizeFrame)return;sizeFrame=requestAnimationFrame(()=>{sizeFrame=0;if(document.fullscreenElement||parentFullscreen)return;const height=Math.ceil(root.getBoundingClientRect().height);if(height<120||(height===lastReportedHeight&&mode===lastReportedMode))return;lastReportedHeight=height;lastReportedMode=mode;window.parent.postMessage({type:'mijia-demo:resize',instance,mode,height},location.origin);});
 }
 const sizeObserver=new ResizeObserver(reportSize);sizeObserver.observe(root);document.fonts.ready.then(reportSize);document.addEventListener('fullscreenchange',reportSize);
-function artwork(device:Device,className='',_switchCount=3,product=false):HTMLElement {const art=element('span',`device-artwork ${className}`),image=element('img','device-product-image'),selected=demoDevice(device.did),kind=selected?.kind??'switch';art.dataset.artworkSource='selected-product-image';art.dataset.productKind=kind;image.src='../devices/'+(selected?.artworkId??kind)+'.png';image.alt='';image.loading=product||className==='switch-key-artwork'?'eager':'lazy';image.referrerPolicy='no-referrer';image.decoding='async';art.append(image);return art;}
+function artwork(device:Device,className='',_switchCount=3,product=false):HTMLElement {const art=element('span',`device-artwork ${className}`),image=element('img','device-product-image'),selected=demoDevice(device.did),kind=selected?.kind??'switch';art.setAttribute('aria-hidden','true');art.dataset.artworkSource='selected-product-image';art.dataset.productKind=kind;image.src='../devices/'+(selected?.artworkId??kind)+'.png';image.alt=device.name+'示意图';image.loading=product||className==='switch-key-artwork'?'eager':'lazy';image.referrerPolicy='no-referrer';image.decoding='async';art.append(image);return art;}
 const cardGrid=new DemoCards(grid,store,artwork,openDetail,reportSize);
 function selectRoom(room:RoomId|'all'){
  if(room===currentRoom)return;roomScroll.set(currentRoom,home.scrollTop);currentRoom=room;
@@ -58,7 +58,6 @@ function createHost():views.DevicePresenterHost {
   panel:store.panel(id),get context(){return selected?{homeId:'demo-home',generation:1,did:selected}:undefined;},get panelEpoch(){return epoch;},controlBusy:false,panelIsCached:false,linkedPanels:new Map(),sensorHistory:store.history(id),historyLoading:false,energyLoading:false,
   control:(node,d)=>renderControl(node,{device:d,busy:false,write,error:()=>{},interactionEnded:()=>{}}),deviceArtwork:artwork,
   nativeSlider:(p,label,unit,d,disabled,theme)=>host.control({name:'Slider',props:{property:p,label,unit,theme,disabledReason:disabled?'设备开启后可调节。':undefined}},d),
-  nativeTemperatureControl:(...args)=>views.nativeTemperatureControl.call(host,...args),
   nativeClimateChoices:(...args)=>views.nativeClimateChoices.call(host,...args),
   render:()=>renderDetail(true),setBoundProperty:async(p,value)=>write(p,value),setProperty:async(p,value)=>write(p,value),
  };return host;

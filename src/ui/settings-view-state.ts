@@ -6,6 +6,7 @@ export const settingsCategories=[
  {id:'display',title:'Display and arrangement',home:true},
  {id:'desktop',title:'Desktop cards',home:false},
  {id:'monitor',title:'Monitor settings',home:false},
+ {id:'network',title:'Network',home:false},
  {id:'mcp',title:'MCP',home:false},
  {id:'plugins',title:'Plugins',home:false},
  {id:'hidden',title:'Hidden',home:true},

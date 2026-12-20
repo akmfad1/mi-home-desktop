@@ -1,20 +1,23 @@
 import type {CardControl,HomeCardPresentation,HomeCardStatus,Json} from '../types';
 import {icon} from '../icons';
+import {reportCardLayout} from './card-metrics';
 import {updateCardControls as paint,type CardReading} from '../ui-kit/cards/card-controls';
-export {fitCardControls,cancelCardControls} from '../ui-kit/cards/card-controls';
+export {fitCardControls,cancelCardControls,expectCardTemplate,settleCardTemplate} from '../ui-kit/cards/card-controls';
 
 function cardReading(control:CardControl,status?:HomeCardStatus|null):CardReading|undefined{
  if(control.kind!=='reading')return;
  const unit=control.readingUnit;
  if(control.appearance!=='sensor-reading'||unit===undefined)return control.state?{text:control.state}:undefined;
  const {value,hourlyReading}=control;
- if(typeof value==='number'&&Number.isFinite(value))return {text:`${value.toFixed(1)}${unit}`};
- if(hourlyReading){
+ const valid=(n:unknown):n is number=>typeof n==='number' && Number.isFinite(n) && (unit!=='%' || n>=0 && n<=100);
+ if(valid(value))return {text:`${value.toFixed(1)}${unit}`};
+ if(hourlyReading && valid(hourlyReading.low) && valid(hourlyReading.high) && hourlyReading.low<=hourlyReading.high){
   const low=hourlyReading.low.toFixed(1),high=hourlyReading.high.toFixed(1);
   return {text:low===high?`${high}${unit}`:`${low}–${high}${unit}`};
  }
  const field=status?.fields?.find(field=>field.id===control.fieldId&&field.visible&&!field.writable);
- if(field?.text&&typeof field.value==='number'&&Number.isFinite(field.value)){
+ if(field?.text && field.format?.unit?.trim()===unit.trim() && field.format.divisor==null &&
+    valid(field.value)){
   return {text:`${field.value.toFixed(1)}${unit}`,source:field.live||field.liveAt!=null?'Last reading':'Cloud record'};
  }
 }
@@ -23,4 +26,5 @@ export function updateCardControls(card:HTMLElement,presentation:HomeCardPresent
  const status=reported?.did===presentation?.did?reported:undefined;
  const readings=new Map(presentation?.controls.filter(control=>control.kind==='reading').map(control=>[control.id,cardReading(control,status)]));
  paint(card,presentation,activate,icon,interactive,id=>readings.get(id));
+ reportCardLayout(card);
 }

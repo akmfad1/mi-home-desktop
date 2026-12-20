@@ -1,6 +1,7 @@
+import {bindRangeInteraction} from '../ui-kit/controls/adjustment-surfaces';
 import type {Device, Json, Property} from '../types';
 import {SpecVacuumState, vacuumSettingEnabled, vacuumSettingsLocked, type VacuumState, type VacuumChange, type VacuumReport} from '../vacuum';
-import {vacuumAtStation, vacuumPhaseLabels, vacuumPrimaryAction, vacuumSettingTitles, vacuumStartModes, vacuumStationChoices, type VacuumActionRole, type VacuumSetting} from '../vacuum-spec';
+import {vacuumDockChoices, vacuumAtStation, vacuumPhaseLabels, vacuumPrimaryAction, vacuumStopAction, vacuumSettingTitles, vacuumStartModes, vacuumStationChoices, type VacuumActionRole, type VacuumSetting} from '../vacuum-spec';
 import {vacuumIcon, vacuumModeIcon} from '../vacuum-icons';
 import {icon} from '../icons';
 import {button, element} from './dom';
@@ -23,7 +24,7 @@ interface PickerView {
   update: (value: number) => void; close: () => void; save: (value: number) => void;
 }
 interface VacuumView {
-  status?: string; disabled: boolean; cleaning?: ActionView; station?: ActionView;
+  status?: string; disabled: boolean; cleaning?: ActionView; stop?: ActionView; station?: ActionView;
   stationActions: ActionView[]; settings: SettingView[]; locked: boolean; picker?: PickerView;
 }
 type NativeVacuumViewState = Pick<VacuumState, 'report' | 'change' | 'showManual' | 'manualOpen' | 'manualWater' | 'setManualWater'
@@ -88,6 +89,7 @@ function standardView(state: SpecVacuumState): VacuumView | undefined {
   const report = state.report;
   if (!report) return;
   const clean = vacuumPrimaryAction(report);
+  const stop = vacuumStopAction(report);
   const paused = report.phase === 'paused';
   const settings: SettingView[] = [];
   for (const key of Object.keys(vacuumSettingTitles) as VacuumSetting[]) {
@@ -113,13 +115,16 @@ function standardView(state: SpecVacuumState): VacuumView | undefined {
     const [label,art] = stationLabels[binding.role]!;
     return {key:binding.role,label,art,disabled:!binding.enabled,run:() => void state.run(binding)};
   });
+  const [dock] = vacuumDockChoices(report);
   const atStation = vacuumAtStation(report);
   const stationWorking = report.stationPhase && ['washing','drying','collecting'].includes(report.stationPhase);
   return {status:stationWorking ? vacuumPhaseLabels[report.stationPhase!] : report.status ?? vacuumPhaseLabels[report.phase],disabled:report.blocked || !report.phaseRead,locked:report.phase === 'cleaning',
+    stop:stop ? {key:'stop',label:'停止清洁',art:'stop',run:() => void state.run(stop)} : undefined,
     cleaning:clean ? {key:clean.role, label:clean.role === 'pause' ? '暂停' : clean.role === 'stop' ? '停止清洁' : paused ? '继续清洁' : '开始清洁',
-      art:clean.role === 'start' ? paused ? 'continue_clean' : 'start_clean' : 'pause',run:() => void state.run(clean)} : undefined,
+      art:clean.role === 'start' ? paused ? 'continue_clean' : 'start_clean' : clean.role,run:() => void state.run(clean)} : undefined,
     station:report.station ? {key:'base',label:'基站',art:atStation ? 'icon_left_station' : 'icon_left_back_station',
-      disabled:!stationActions.length,run:() => state.showStation(true)} : undefined,
+      disabled:!stationActions.length,run:() => state.showStation(true)}
+      : dock ? {key:'dock',label:'回充',art:'icon_left_back_station',disabled:!dock.enabled,run:() => void state.run(dock)} : undefined,
     stationActions,settings};
 }
 
@@ -165,19 +170,22 @@ export function vacuumPage(o: {device: Device; state: NativeVacuumViewState | Sp
   const disabled = !device.online || !!device.sharedReadOnly || view.disabled || state.loading || !!state.error;
   const renderAction = (action: ActionView, station = false) => {
     const b = button('',station ? 'vacuum-main-action vacuum-station-action' : 'vacuum-main-action',() => {if (!b.disabled) action.run();});
-    b.append(vacuumIcon(action.art),element('span','',action.label));
+    const glyph = action.art === 'stop' ? element('span','vacuum-icon vacuum-stop-icon') : vacuumIcon(action.art);
+    glyph.setAttribute('aria-hidden','true');
+    b.append(glyph,element('span','',action.label));
     b.disabled = disabled || !!action.disabled;
     b.dataset.vacuumAction = action.key;
-    b.dataset.focusKey = station ? 'vacuum-station-' + action.key : action.key === 'base' ? 'vacuum-base' : 'vacuum-cleaning';
+    b.dataset.focusKey = station ? 'vacuum-station-' + action.key : action.key === 'stop' ? 'vacuum-stop' : action.key === 'dock' ? 'vacuum-dock' : action.key === 'base' ? 'vacuum-base' : 'vacuum-cleaning';
     return b;
   };
   const actions = element('div','vacuum-main-actions');
   if (view.station) {
     const base = renderAction(view.station);
-    base.append(icon('chevron','vacuum-base-arrow'));
+    if (view.station.key === 'base') base.append(icon('chevron','vacuum-base-arrow'));
     actions.append(base);
   }
   if (view.cleaning) actions.append(renderAction(view.cleaning));
+  if (view.stop) actions.append(renderAction(view.stop));
   if (actions.childElementCount) body.append(actions);
 
   if (view.settings.length) {
@@ -235,19 +243,15 @@ export function vacuumPage(o: {device: Device; state: NativeVacuumViewState | Sp
     slider.disabled = disabled;
     const paint=()=>{slider.style.setProperty('--fill',`${(Number(slider.value)-picker.min)/(picker.max-picker.min)*100}%`);};
     paint();
-    slider.addEventListener('input',() => {paint();value.value = slider.value + picker.unit;picker.update(Number(slider.value));});
     const save = button('确定','button button-primary',() => {if (!save.disabled) picker.save(Number(slider.value));});
     save.disabled = disabled;
     const section = dialog(picker.title,picker.close,[element('h3','',picker.title,value),brightnessSurface(slider,'white',['droplet','droplet']),
       element('div','vacuum-water-scale',picker.min + picker.unit,element('span','',picker.max + picker.unit)),
       element('footer','',button('取消','button button-secondary',picker.close),save)]);
-    slider.addEventListener('pointerdown',event => {
-      if (slider.disabled || event.button !== 0) return;
-      slider.setPointerCapture(event.pointerId);
-      section.dataset.interacting = 'true';
-    });
-    for (const event of ['pointerup','pointercancel','lostpointercapture']) slider.addEventListener(event,() => {
-      if (section.dataset.interacting) {delete section.dataset.interacting;state.redraw();}
+    bindRangeInteraction(slider,section,{
+      preview:()=>{paint();value.value=slider.value+picker.unit;picker.update(Number(slider.value));},
+      commit:()=>{}, // Only the explicit confirmation applies the water level.
+      ended:()=>state.redraw(),
     });
   }
 

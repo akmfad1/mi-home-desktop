@@ -21,8 +21,8 @@ const STAR_DISMISSAL_KEY = 'mijia.about.star-dismissed.';
 
 export class ApplicationSettingsController{
  data?:ApplicationSettingsView;private queue=Promise.resolve();private version=0;private pending=0;private error='';
-  constructor(private changed:()=>void){}
- private readonly assistant=new AssistantAuthorizationController(api,()=>this.changed());
+  constructor(private changed:()=>void,_feedback?:()=>void){void _feedback;}
+ private readonly assistant=new AssistantAuthorizationController(api,()=>this.changed(),message=>showToast(document.body,message,false));
  private updateBusy=false;private updateError='';private aboutNotesOpen=false;
  private disposed=false;
  private automaticCheck?:ReturnType<typeof setInterval>;
@@ -125,7 +125,9 @@ export class ApplicationSettingsController{
    card.append(element('div','settings-about-update',updateRow.childElementCount>0&&updateRow,!result.hidden&&result,notes));
   }
   const links=element('div','settings-about-links');
-  for(const [label,page,glyph]of [['GitHub','github','github'],['Feedback','issues','info']]as const){const action=button(label,'settings-action settings-about-link',()=>{void this.updateAction(()=>api.openAppProject(page));});action.prepend(icon(glyph));links.append(action);}
+  const github=button('GitHub','settings-action settings-about-link',()=>{void this.updateAction(()=>api.openAppProject('github'));},'github');
+  const feedback=button('Feedback','settings-action settings-about-link',()=>{void this.updateAction(()=>api.openAppProject('issues'));},'info');
+  links.append(github,feedback);
   const history=button('Release notes','settings-action settings-about-link',()=>{void this.updateAction(()=>api.openAppReleaseNotes());});history.prepend(icon('records'));history.dataset.focusKey='app-update-history';links.append(history);
   const autoCheck=settingsSwitch('Check for updates automatically',this.data!.desktopOptions.autoCheckUpdates,value=>this.changeDesktopOption('autoCheckUpdates',value));
   autoCheck.dataset.focusKey='app-update-auto';

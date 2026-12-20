@@ -79,7 +79,6 @@ impl Key {
 struct Entry {
     value: Arc<Value>,
     fetched_at: u64,
-    digest: String,
 }
 #[derive(Serialize, Deserialize, schemars::JsonSchema)]
 struct Envelope {
@@ -89,7 +88,7 @@ struct Envelope {
     value: Value,
 }
 struct Inner {
-    client: std::sync::OnceLock<Client>,
+    client: crate::network::Pool,
     base: String,
     directory: Option<PathBuf>,
     memory: Mutex<HashMap<String, Entry>>,
@@ -97,17 +96,12 @@ struct Inner {
     failures: Mutex<HashMap<String, (u64, AppError)>>,
 }
 impl Inner {
-    fn client(&self) -> Result<&Client> {
-        if let Some(client) = self.client.get() {
-            return Ok(client);
-        }
-        let built = Client::builder()
+    fn client(&self) -> Result<Client> {
+        self.client.get(|builder| builder
             .connect_timeout(Duration::from_secs(8))
             .timeout(Duration::from_secs(15))
             .build()
-            .map_err(AppError::network)?;
-        let _ = self.client.set(built);
-        Ok(self.client.get().unwrap())
+            .map_err(AppError::network))
     }
 }
 #[derive(Clone)]
@@ -120,7 +114,6 @@ impl MetadataCache {
         assert!(key.valid(&value));
         let cache = Self::configured("http://127.0.0.1:1/".into(), None).unwrap();
         cache.remember(key.identity(), Entry {
-            digest: crate::mcp_core::fingerprint(&value),
             value: Arc::new(value),
             fetched_at: epoch_secs(),
         }).await;
@@ -138,7 +131,7 @@ impl MetadataCache {
     fn configured(base: String, directory: Option<PathBuf>) -> Result<Self> {
         Ok(Self {
             inner: Arc::new(Inner {
-                client: std::sync::OnceLock::new(),
+                client: Default::default(),
                 base,
                 directory,
                 memory: Mutex::new(HashMap::new()),
@@ -155,6 +148,11 @@ impl MetadataCache {
             ))
         })
     }
+    #[cfg(feature = "desktop")]
+    pub(crate) async fn peek(&self, key: &Key) -> Option<Arc<Value>> {
+        self.cached(key).await.map(|entry| entry.value)
+    }
+
     async fn cached(&self, key: &Key) -> Option<Entry> {
         let identity = key.identity();
         let now = epoch_secs();
@@ -186,7 +184,6 @@ impl MetadataCache {
                 return None;
             }
             Some(Entry {
-                digest: crate::mcp_core::fingerprint(&envelope.value),
                 value: Arc::new(envelope.value),
                 fetched_at: envelope.fetched_at,
             })
@@ -209,10 +206,6 @@ impl MetadataCache {
             }
         }
         memory.insert(key, entry);
-    }
-    /// Local memory/disk only; never starts a network request.
-    pub async fn revision(&self, key: Key) -> Option<String> {
-        self.cached(&key).await.map(|entry| entry.digest)
     }
     pub async fn get(&self, key: Key) -> Result<Arc<Value>> {
         if let Some(entry) = self.cached(&key).await {
@@ -291,7 +284,6 @@ impl MetadataCache {
                 return Err(AppError::protocol());
             }
             let entry = Entry {
-                digest: crate::mcp_core::fingerprint(&value),
                 value: Arc::new(value),
                 fetched_at: epoch_secs(),
             };

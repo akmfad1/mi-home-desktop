@@ -41,11 +41,13 @@ Mi Home Desktop supports **Windows 10 and 11 (x64)** and requires Microsoft Edge
 
 After launching the app, scan the QR code with the Xiaomi Home mobile app, confirm sign-in, and choose a home. Available controls depend on the device model, firmware, and account permissions. [Platform support and data](docs/PLATFORMS.md) · [In-app updates](docs/APP_UPDATES.md) · [Device coverage](docs/DEVICE_COVERAGE.md)
 
+On restricted networks, open **Settings → Network** to configure Xiaomi Home sign-in and cloud requests. **System** and **Direct** take effect immediately. For **Custom proxy**, enter an HTTP or HTTPS proxy address with a port, add a username and password if needed, and select **Save** next to the address. The app stores proxy credentials in the system credential manager. Switching away from the custom proxy clears its settings, so you’ll need to re-enter them to use it again. Local devices still connect directly. You can open Settings from the system tray before signing in.
+
 ## Features
 
 - **Device control.** Browse homes and rooms, check readings and control supported devices from their cards. Drag cards to reorder them. Models with extra shortcuts or readings can use a larger card.
 - **Desktop widgets.** Pin device cards to the Windows desktop and configure the grid, spacing and layout separately for each monitor. [Desktop widgets guide](docs/DESKTOP_WIDGETS.md)
-- **Multi-camera monitoring.** View cameras from one or more homes together in full screen. Supported models also offer playback, two-way audio, snapshots and recording. [Video playback and compatibility](docs/VIDEO_PLAYBACK.md)
+- **Multi-camera monitoring.** View cameras from one or more homes together in full screen. Supported models also offer playback, two-way audio, snapshots and recording. If playback fails, open **Diagnostics** and select **Copy JSON**. [Video playback and compatibility](docs/VIDEO_PLAYBACK.md)
 - **MCP integration.** Ask a compatible AI assistant to control devices, read sensors or run scenes. Xiaomi Home's cloud service matches devices and processes commands. [MCP setup](docs/MCP.md)
 - **Plugin store.** Find, install and manage independent plugins.
 

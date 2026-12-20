@@ -16,6 +16,9 @@ try {
     const loggedIn = params.has('signed-in'), noHomes = params.has('no-homes');
     const listeners = new Map(), callbacks = new Map();
     const snapshot = { homeId: 'fixture-home', generation: 1, devices: [] };
+    if (params.has('refresh-failure')) snapshot.devices.push({
+      did:'light',name:'测试灯',model:'yeelink.light.wyra01',roomId:'empty-room',roomName:'客厅',online:true,
+    });
     const mocks = {
       session: { loggedIn, region: 'cn', userId: loggedIn ? 'fixture-account' : null },
       list_homes: noHomes ? [] : [{ id: snapshot.homeId, name: '回归家庭', rooms: [{ id: 'empty-room', name: '客厅' }] }],
@@ -42,6 +45,21 @@ try {
       async invoke(command, args = {}) {
         checkReleaseCalls.push(command);
         if (command === 'plugin:event|listen') { listeners.set(args.event, args.handler); return args.handler; }
+        if (command === 'start_login' && params.has('qr-error')) {
+          throw { kind:'clientWithdrawn', message:'模拟客户端拒绝', retryAfterSeconds:60, retryable:false };
+        }
+        if (command === 'start_login' && (params.has('qr-expired') || params.has('qr-exchange'))) {
+          return { attemptId:'mock',qrDataUrl:'',expiresAt:Date.now()+(params.has('qr-expired')?500:60_000) };
+        }
+        if (command === 'poll_login' && params.has('qr-exchange')) {
+          throw { kind:'clientWithdrawn', message:'模拟会话换取失败', retryAfterSeconds:60, retryable:false };
+        }
+        if (command === 'refresh_devices' && params.has('refresh-failure')) {
+          if (!args.manual) throw Error('Expected explicit retry');
+          if (checkReleaseCalls.filter(c=>c==='refresh_devices').length===1) {
+            throw { kind:'clientWithdrawn', message:'模拟刷新失败',retryAfterSeconds:0,retryable:false };
+          }
+        }
         if (command === 'select_home' && params.has('recover-home')) {
           const attempts = checkReleaseCalls.filter(call => call === 'select_home').length;
           if (attempts <= 2) await new Promise((resolve,reject) => {
@@ -95,6 +113,36 @@ try {
     check(loggedIn ? 'Signed-in settings have no development UI' : 'Signed-out settings have no development UI', !await browser.evaluate(developerUi));
     check('No development IPC is invoked by the production entry points', await browser.evaluate('checkReleaseCalls.every(command=>!command.startsWith("developer_"))'));
   }
+  for(const [flag,message] of [['qr-error','模拟客户端拒绝'],['qr-expired','二维码已失效'],['qr-exchange','模拟会话换取失败']]){
+    await browser.call('Page.navigate',{url:'http://127.0.0.1:1421/?'+flag});
+    await until(browser,'location.search.includes("'+flag+'")&&!!document.querySelector(".login-action")');
+    await browser.evaluate('document.querySelector(".login-action").click()');
+    await until(browser,'document.querySelector(".camera-media-toast")?.textContent.includes("'+message+'")');
+    check(flag+' appears only in the global toast',await browser.evaluate(
+      '!document.querySelector(".account-error")&&!document.querySelector(".login-screen").textContent.includes("'+message+'")&&document.querySelectorAll(".camera-media-toast").length===1'));
+    if(flag==='qr-error'){
+      await browser.evaluate('document.querySelector(".login-action").click()');
+      check('Retrying during cooldown makes no login request',await browser.evaluate('checkReleaseCalls.filter(c=>c==="start_login").length===1'));
+    }else{
+      await until(browser,'!document.querySelector(".camera-media-toast")');
+      if(flag==='qr-exchange')check('Refused session exchange stops polling and cancels its QR once',await browser.evaluate(
+        '["start_login","poll_login","cancel_login"].every(key=>checkReleaseCalls.filter(c=>c===key).length===1)'));
+      check(flag+' toast disappears with no inline error',await browser.evaluate(
+        '!document.body.textContent.includes("'+message+'")&&!!document.querySelector(".login-action:not(:disabled)")'));
+    }
+  }
+  await browser.call('Page.navigate',{url:'http://127.0.0.1:1421/?signed-in&refresh-failure'});
+  await until(browser,'!!document.querySelector(".home-content .device-card[data-device-id=light]")');
+  await browser.evaluate('document.querySelector("[data-room-id=empty-room]").click();document.querySelector(".home-title").click()');
+  await until(browser,'!!document.querySelector(".home-choice")');
+  await browser.evaluate('document.querySelector(".home-choice").click()');
+  await until(browser,'!!document.querySelector(".home-retry")');
+  check('Same-home failure preserves the device and active room without an inline error',await browser.evaluate(
+    'document.querySelector(".camera-media-toast")?.textContent.includes("模拟刷新失败")&&!document.querySelector("#app").textContent.includes("模拟刷新失败")&&!!document.querySelector(".device-card[data-device-id=light]")&&!!document.querySelector("[data-room-id=empty-room][aria-current=true]")&&checkReleaseCalls.filter(c=>c==="select_home").length===1'));
+  await browser.evaluate('window.keptCard=document.querySelector(".device-card[data-device-id=light]");document.querySelector(".home-retry").click()');
+  await until(browser,'!document.querySelector(".home-retry")&&checkReleaseCalls.filter(c=>c==="refresh_devices").length===2');
+  check('Successful retry keeps unchanged cards mounted without reselecting the home',await browser.evaluate(
+    'keptCard.isConnected&&checkReleaseCalls.filter(c=>c==="select_home").length===1'));
   await browser.call('Page.navigate', { url: 'http://127.0.0.1:1421/?signed-in&recover-home' });
   await until(browser, 'typeof rejectHome==="function"');
   await browser.evaluate('openReleaseSettings()');
@@ -103,10 +151,10 @@ try {
   check('Family settings show a loading state while household selection is pending', await browser.evaluate(
     '!!document.querySelector("#settings-panel-display .device-loading")&&!document.querySelector("#settings-panel-display .settings-empty")'));
   await browser.evaluate('rejectHome()');
-  await until(browser, '!!document.querySelector("#settings-panel-display .settings-error button")');
+  await until(browser, '!!document.querySelector("#settings-panel-display [data-focus-key=settings-preferences-retry]")');
   check('A failed household selection can be retried before preferences exist', await browser.evaluate(
-    'document.querySelector("#settings-panel-display .settings-error").textContent.includes("模拟家庭读取失败")&&!checkReleaseCalls.includes("home_preferences")'));
-  await browser.evaluate('document.querySelector("#settings-panel-display .settings-error button").click()');
+    'document.querySelector(".camera-media-toast")?.textContent.includes("模拟家庭读取失败")&&!document.querySelector("#app").textContent.includes("模拟家庭读取失败")&&!checkReleaseCalls.includes("home_preferences")'));
+  await browser.evaluate('document.querySelector("#settings-panel-display [data-focus-key=settings-preferences-retry]").click()');
   await until(browser, 'checkReleaseCalls.filter(call=>call==="select_home").length===2&&!!document.querySelector("#settings-panel-display .device-loading")');
   await browser.evaluate('finishHome()');
   await until(browser, '!!document.querySelector("#settings-panel-display [data-focus-key=hide-offline]")');
@@ -118,6 +166,38 @@ try {
   await until(browser, '!!document.querySelector("[data-focus-key=app-autostart]")');
   check('Zero homes hide household categories and retain application settings', await browser.evaluate(
     '!document.querySelector("#settings-nav-display,#settings-nav-hidden")&&["application","desktop","monitor","plugins","mcp","about"].every(id=>document.querySelector("#settings-nav-"+id)?.matches(":enabled"))'));
+  const readings = await browser.evaluate(`(async()=>{
+    const {energyEntrance}=await import('/src/ui/energy-page.ts');
+    const {HomeScenesView}=await import('/src/ui/home-scenes-page.ts');
+    const {historyChart}=await import('/src/ui/history-chart.ts');
+    const {sensorHistorySlots}=await import('/src/history.ts');
+    const device={did:'test',name:'温湿度计',roomName:'客厅',model:'fixture',specType:'urn:miot-spec-v2:device:temperature-humidity-sensor:fixture'};
+    const end=1700006400;
+    const points=[[-4,-2],[0,0],null,[3,4],[6,7]].flatMap((pair,i)=>pair?[{time:end-3600*(4-i),gateway:false,low:pair[0],high:pair[1]}]:[]);
+    const history={did:device.did,model:device.model,start:end-86400,end,channels:[{name:'temperature',unit:'℃',points}]};
+    const environment=new Map([[device.did,{device,history,temperature:0,humidity:null}]]);
+    const view=new HomeScenesView();
+    const scene=view.render({devices:[device],cards:[],rooms:[],state:{environment,environmentRevision:1}});
+    const chart=historyChart(sensorHistorySlots(history).temperature,'℃',1);
+    chart.style.cssText='width:540px;height:240px';
+    const root=document.createElement('div');
+    root.style.cssText='position:fixed;inset:0;background:white';
+    root.append(scene,chart);document.body.append(root);
+    try {
+      const panel={did:'fixture',model:'test',services:[{siid:4,name:'power-consumption',properties:
+        [['electric-power','watt',0],['power-consumption','W',55],['electric-current','mA',120]].map(([name,unit,value],i)=>
+          ({siid:4,piid:i+1,format:'uint16',access:['read'],name,unit,value,code:0}))}]};
+      const meters=[...energyEntrance(undefined,panel,false,false).querySelectorAll('.energy-metric strong')].map(el=>el.textContent);
+      const dashed=el=>!!el.querySelector('svg path[stroke-dasharray]:not([stroke-width="1"])');
+      for(let i=0;i<80 && (!dashed(chart)||!dashed(scene));i++)await new Promise(r=>setTimeout(r,50));
+      return {meters,detail:dashed(chart),scene:dashed(scene),min:chart.dataset.minimum,max:chart.dataset.maximum,
+        count:chart.dataset.points,legend:[...scene.querySelectorAll('.scene-legend-item strong')].map(el=>el.textContent)};
+    } finally {view.dispose();root.remove();}
+  })()`);
+  check('One unresolved meter keeps its row without changing zero or current', readings.meters.join('|')==='0.0|—|0.12');
+  check('Both sensor curves distinguish carried hours and retain the measured extrema',
+    readings.scene && readings.detail && readings.min==='-4' && readings.max==='7' && readings.count==='4');
+  check('Scene legend keeps zero separate from a missing humidity',readings.legend.join('|')==='0.0°|—');
 } finally {
   browser.close();
   await writeFile(process.argv[2], JSON.stringify({ checks, mockOnly: true }, null, 2));

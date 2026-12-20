@@ -1,6 +1,7 @@
-import {monitorGridView,monitorHomePicker,monitorPager,monitorSplitMenu,sizeMonitorGrid} from './camera-control-view';
+import {monitorGridView,monitorHomePicker,monitorPager,monitorSplitMenu,monitorTool,sizeMonitorGrid} from './camera-control-view';
 import {api} from '../api';
-import {nativeFullscreen} from '../desktop-fullscreen';
+import {nativeFullscreen,setNativeFullscreen} from '../desktop-fullscreen';
+import {bindHorizontalSwipe} from './touch-swipe';
 import {isTauri} from '@tauri-apps/api/core';
 import {MonitorConnection,monitorEligible,type MonitorContext,type MonitorRow,type MonitorTransport} from '../monitor';
 import {monitorPresets,monitorPresetKey,monitorPresetLimit,readMonitorPreset,writeMonitorPreset,type MonitorPreset} from '../monitor-layout';
@@ -53,6 +54,7 @@ export class MonitorWall {
   },
   ignore:'button,.monitor-tile-tools,.monitor-quality-menu,.monitor-retry,.camera-lens-swap,.monitor-pagination,.monitor-split-menu',
  });
+ private cancelSwipe:()=>void;
  private page=0;private pageCount=0;
  private presetKey?:string;private preferredPreset?:MonitorPreset;private maxPreset:MonitorPreset=1;private preset:MonitorPreset=1;
  private deferredRoster=false;
@@ -64,13 +66,28 @@ export class MonitorWall {
  private splitLenses=false;
  private preferSplitLenses=false;
  private startupTicket?:string;
+ private manualStart=false;
  private pager=monitorPager(delta=>this.showPage(this.page+delta));
  constructor(private exit:()=>void,private error:(error:unknown)=>void,transport:MonitorTransport={create:api.createMonitor,read:api.readMonitor,retry:api.retryMonitor,stop:api.stopMonitor,command:api.monitorCommand,screenshot:api.monitorScreenshot,detailOpen:api.monitorDetailOpen,detailCommand:api.monitorDetailCommand,microphone:api.monitorMicrophone,detailClose:api.monitorDetailClose},private surface:'inline'|'window'='inline'){
   this.connection=new MonitorConnection(transport,rows=>this.apply(rows),error=>this.connectionError(error),row=>{
    const detail=this.detail;
    return detail?.tile.device.did===row.did&&detail.revision===row.revision&&detail.tile.page.acceleratedReplay;
   });
-  this.root.append(this.grid,this.empty,this.pager.root);this.root.setAttribute('aria-label','Monitor mode');
+  const leave=monitorTool('Exit monitor fullscreen','fullscreen',()=>{
+   if(this.fullscreenTile||!nativeFullscreen()||this.detail||this.detailOpening)return;
+   for(const tile of this.tiles.values())tile.clearTools();
+   void setNativeFullscreen(false).catch(this.error);
+  });
+  leave.classList.add('monitor-wall-exit');
+  this.cancelSwipe=bindHorizontalSwipe(this.grid,()=>{
+   if(!this.canSwipe())return;
+   const key=this.key,page=this.page,preset=this.preset;
+   return delta=>{
+    if(this.key!==key||this.page!==page||this.preset!==preset||!this.canSwipe())return;
+    this.showPage(page+delta);
+   };
+  });
+  this.root.append(this.grid,this.empty,this.pager.root,leave);this.root.setAttribute('aria-label','Monitor mode');
   this.root.tabIndex=0;
   this.root.addEventListener('contextmenu',event=>{
    if((event.target as Element).closest('.monitor-detail'))return;
@@ -85,7 +102,7 @@ export class MonitorWall {
   this.observer=new ResizeObserver(()=>this.layout());
  }
  get active():boolean{return this.enabled;}
- setStartupTicket(ticket?:string):void{this.startupTicket=ticket;}
+ setStartupTicket(ticket?:string):void{this.startupTicket=ticket;this.manualStart=ticket===undefined;}
  get canSwitchHome():boolean{return !this.paused&&!this.reorder.engaged&&!this.pageBusy();}
  cancelOrderGesture():boolean{return this.reorder.cancel();}
  private canReorder():boolean {
@@ -172,6 +189,7 @@ export class MonitorWall {
    return [did,device.model,!!device.sharedReadOnly,scope?.memberHomes?.[did]];
   });
   const key=JSON.stringify([groupKey,members]);
+  if(this.key!==key)this.cancelSwipe();
   if(this.reorder.engaged){
    if(this.key===key){this.reorderDeferred=true;return;}
    this.reorderDeferred=false;this.reorder.cancel();
@@ -209,7 +227,8 @@ export class MonitorWall {
   this.setPageLayout(preset,page);
   if(rosterChanged&&devices.length){
    this.connection.setPollingPaused(this.paused);
-   this.connection.open(this.context!,deviceIds);
+   const manual=this.manualStart;this.manualStart=false;
+   this.connection.open(this.context!,deviceIds,0,manual);
   }
  }
  private pageBusy():boolean{return !!this.detailOpening||!!this.detail||[...this.tiles.values()].some(tile=>tile.protectedWork);}
@@ -282,6 +301,13 @@ export class MonitorWall {
   if(restoreFocus)(menu.returnTo.isConnected&&!menu.returnTo.inert?menu.returnTo:this.root).focus({preventScroll:true});
   return true;
  }
+ private canSwipe():boolean {
+  return this.enabled&&!this.paused&&!this.presentationHidden&&this.pageCount>1&&!this.switchingHome&&
+   !this.fullscreenTile&&!this.splitMenu&&!this.pageBusy()&&!this.reorder.engaged&&
+   (!document.fullscreenElement||document.fullscreenElement.contains(this.root))&&
+   !this.grid.querySelector('.monitor-quality-menu:not([hidden])')&&
+   !document.querySelector('.monitor-home-menu,dialog[open]');
+ }
  private showPage(page:number):void{
   if(!this.enabled||this.paused||this.reorder.engaged||this.fullscreenTile||this.pageBusy()||page<0||page>=this.pageCount||page===this.page)return;
   const focus=this.root.contains(document.activeElement);
@@ -349,10 +375,12 @@ export class MonitorWall {
   this.scopeTileFocus();fullscreen.tile.setWallFullscreen(fullscreen.view,false);this.updatePagination();return true;
  }
  private addTile(device:Device):void {
-  const tile:Tile=new Tile(device,()=>this.connection.retry(device.did),issue=>this.connection.decoderFailed(device.did,issue),{
+  const tile:Tile=new Tile(device,()=>this.connection.retry(device.did,true),issue=>this.connection.decoderFailed(device.did,issue),{
+   split:(view,e)=>this.openSplitMenu(e.clientX,e.clientY,view),
    fullscreenInWall:view=>this.toggleFullscreenInWall(tile,view),
    command:(revision,operation)=>this.connection.command(device.did,revision,operation),
    screenshot:(revision,png)=>this.connection.screenshot(device.did,revision,png),
+   viewerId:()=>this.connection.viewerId,
    context:this.context?{homeId:this.context.memberHomes?.[device.did]??this.context.homeId,generation:this.context.generation,did:device.did}:undefined,
    label:this.context?.homeNames?`${device.name} · ${this.context.homeNames[this.context.memberHomes?.[device.did]??'']} · ${device.roomName||'No room'}`:undefined,
    open:view=>{if(this.detail?.tile===tile)void this.closeDetail();else void this.openDetail(tile,view);},
@@ -447,6 +475,7 @@ export class MonitorWall {
 
  setPaused(paused:boolean,presentationHidden=false):void {
   if(!paused&&!this.paused&&presentationHidden===this.presentationHidden)return;
+  if(paused||presentationHidden)this.cancelSwipe();
   this.paused=paused;this.presentationHidden=presentationHidden;if(!this.enabled)return;
   if(paused){
    this.reorder.cancel();this.closeSplitMenu();
@@ -465,7 +494,7 @@ export class MonitorWall {
  dismissPopup():boolean{return !!this.homePicker?.dismiss(true)||this.closeSplitMenu(true)||(this.detail?this.detail.tile.page.dismissPopup():[...this.tiles.values()].some(tile=>tile.dismissOverlay()));}
  handleEscape():void {if(this.cancelOrderGesture()||this.dismissPopup()||this.leaveTileFullscreen())return;if(document.fullscreenElement){void document.exitFullscreen().catch(this.error);}else if(this.detail||this.detailOpening?.root.open){void this.closeDetail();}else this.exit();}
  close():void {
-  this.reorderDeferred=false;this.reorder.cancel();
+  this.cancelSwipe();this.reorderDeferred=false;this.reorder.cancel();
   this.closeSplitMenu();this.leaveTileFullscreen();this.deferredRoster=false;
   if(this.layoutFrame!==undefined)cancelAnimationFrame(this.layoutFrame);this.layoutFrame=undefined;
   if(this.enabled&&this.surface==='inline')monitorWindow(false,this.error);this.enabled=false;void this.closeDetail(true);this.connection.close();for(const tile of this.tiles.values())tile.dispose();this.tiles.clear();this.grid.replaceChildren();this.observer.disconnect();this.key='';this.context=undefined;

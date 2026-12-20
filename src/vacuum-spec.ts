@@ -1,3 +1,4 @@
+import mapProfiles from './vacuum-map-profiles.json';
 import {capabilityActionBinding, capabilityBinding, capabilityCategory, resolveDeviceCapabilities} from './device-capabilities';
 import type {Action, Device, DevicePanel, Json, Property} from './types';
 
@@ -37,8 +38,22 @@ export function isVacuumPanel(panel: DevicePanel): boolean {
   return !panel.unsupportedReason && capabilityCategory(panel.specType) === 'vacuum' && panel.services.some(s => s.name === 'vacuum');
 }
 
+export function usesObjectMap(model:string):boolean {
+  return Object.hasOwn(mapProfiles, model);
+}
+
 export function specVacuumMapEligible(panel: DevicePanel): boolean {
-  if (!isVacuumPanel(panel) || !(panel.model === 'xiaomi.vacuum.d110ch' || panel.model.startsWith('dreame.vacuum.'))) return false;
+  if (!isVacuumPanel(panel)) return false;
+  const id = (mapProfiles as Record<string,number>)[panel.model];
+  if (typeof id === 'number') {
+    const maps = panel.services.filter(s => s.name === 'vacuum-map' || s.siid === id);
+    const props = maps[0]?.properties.filter(p => p.name === 'map-obj-name' || p.piid === 1);
+    const p = props?.[0];
+    return maps.length === 1 && maps[0].name === 'vacuum-map' && maps[0].siid === id &&
+      props.length === 1 && p.siid === id && p.piid === 1 && p.name === 'map-obj-name' &&
+      p.format === 'string' && p.access.includes('read') && !p.unsupportedReason;
+  }
+  if (!(panel.model === 'xiaomi.vacuum.d110ch' || panel.model.startsWith('dreame.vacuum.'))) return false;
   const maps = panel.services.filter(service => service.name === 'map');
   if (maps.length !== 1) return false;
   const [service] = maps;
@@ -81,6 +96,7 @@ const phaseAliases: Record<string, VacuumPhase> = {
   washing: 'washing', inthewash: 'washing', themoppadisbeingcleaned: 'washing', '清洗中': 'washing', '正在清洗拖布': 'washing', '洗拖布中': 'washing',
   drying: 'drying', inthedry: 'drying', themoppadisbeingdried: 'drying', '烘干中': 'drying', '风干中': 'drying', '正在烘干拖布': 'drying',
   dusting: 'collecting', dustcollecting: 'collecting', inthedust: 'collecting', '集尘中': 'collecting', '正在集尘': 'collecting',
+  remote: 'blocked', mappingpause: 'mapping', gochargebuildingmap: 'mapping', multitaskrecharge: 'returning', gochargeinstationassistingcleaning: 'returning',
   error: 'blocked', fault: 'blocked', updating: 'blocked', upgrading: 'blocked', shutdown: 'blocked', '异常': 'blocked', '故障': 'blocked', '升级中': 'blocked', '关机': 'blocked',
 };
 
@@ -223,23 +239,9 @@ export function vacuumSpecReport(panel: DevicePanel): VacuumSpecReport {
   const batteryDocked = !!batteryState && ['charging','charged'].includes(vacuumPhase(batteryState));
   const station = !!(stationStatus || actions['vacuum.start-dry'] || actions['vacuum.start-mop-wash'] || actions['vacuum.start-dust-arrest'] || actions['custom.start-dust']);
   const report: VacuumSpecReport = { did: panel.did, model: panel.model, phase, status: current && chinese(current.localizedDescription) && phase !== 'blocked' ? current.localizedDescription : undefined,
-    phaseRead: !declares('status') || phase !== 'unknown',
+    phaseRead: phase !== 'unknown',
     blocked: declares('fault') && !noFault || ['mapping','blocked'].includes(phase), settings, actions, station, stationPhase, batteryDocked };
   return {...report,startMode:vacuumStartModes(report)[0]?.value};
-}
-
-/** Starting values for a healthy catalog simulation. Real panels keep live readings. */
-export function vacuumPreviewChoices(report: VacuumSpecReport): [Property, Json][] {
-  const {mode,suction,water} = report.settings;
-  const preferred = [
-    [mode, mode?.choices.find(choice=>choice.mode==='both') ?? mode?.choices.find(choice=>choice.mode==='sweep') ?? mode?.choices[0]],
-    [suction, suction?.choices.find(choice=>choice.label==='标准') ?? suction?.choices.find(choice=>choice.label==='自动')
-      ?? suction?.choices.find(choice=>choice.label!=='关闭')],
-    [water, water?.choices.find(choice=>choice.label==='标准')
-      ?? (water?.choices.length ? water.choices[Math.floor(water.choices.length / 2)] : undefined)],
-  ] as const;
-  return preferred.flatMap(([binding,choice]) =>
-    binding?.property.code===0 && choice ? [[binding.property,choice.value]] : []);
 }
 
 export function selectedVacuumMode(report: VacuumSpecReport): VacuumChoice['mode'] {
@@ -258,6 +260,7 @@ export function vacuumStartModes(report: VacuumSpecReport): (VacuumChoice & {val
 
 export function vacuumPrimaryAction(report: VacuumSpecReport): VacuumActionBinding | undefined {
   const { actions, phase } = report;
+  if (!report.phaseRead || report.blocked) return;
   if (report.stationPhase && ['washing','drying','collecting'].includes(report.stationPhase)) return;
   if (phase === 'cleaning') {
     const pause = actions['vacuum.pause-sweeping'] ?? actions['vacuum.pause'];
@@ -265,7 +268,7 @@ export function vacuumPrimaryAction(report: VacuumSpecReport): VacuumActionBindi
     const stop = actions['vacuum.stop-sweeping'];
     return stop ? { role: 'stop', action: stop, target: 'idle' } : undefined;
   }
-  if (!['idle','paused','charging','charged','unknown'].includes(phase)) return;
+  if (!['idle','paused','charging','charged'].includes(phase)) return;
   const selected = vacuumStartModes(report).find(choice => choice.value === report.startMode);
   const mode = selectedVacuumMode(report);
   const modeAction = mode && ({ mop: 'start-mop', both: 'start-sweep-mop', sweep: 'start-only-sweep', after: 'start-sweep-before-mopping' })[mode];
@@ -276,7 +279,8 @@ export function vacuumPrimaryAction(report: VacuumSpecReport): VacuumActionBindi
 
 export function vacuumActionMatches(report: VacuumSpecReport, action: VacuumActionBinding): boolean {
   const primary = vacuumPrimaryAction(report);
-  const candidates = [primary, ...vacuumStationActions(report)];
+  const candidates = [primary, vacuumStopAction(report), ...vacuumStationActions(report)];
+  if (!report.station) candidates.push(...vacuumDockChoices(report).filter(c => c.enabled));
   if (primary?.role === 'start' && !(report.phase === 'paused' && report.actions['vacuum.continue-sweep'])) {
     candidates.push(...vacuumStartModes(report).map(choice => ({role:'start',action:choice.action,target:'cleaning'} as const)));
   }
@@ -295,16 +299,30 @@ export function vacuumAtStation(report: VacuumSpecReport): boolean {
     || report.batteryDocked && ['idle','unknown'].includes(report.phase);
 }
 
+// Stopping a cleaning job is independent of the dock and of mop washing.
+export function vacuumStopAction(report: VacuumSpecReport): VacuumActionBinding | undefined {
+  const stop = report.actions['vacuum.stop-sweeping'];
+  if (!stop || !report.phaseRead || report.blocked || !['cleaning','paused'].includes(report.phase)
+      || stationWork.includes(report.stationPhase ?? 'unknown') || vacuumPrimaryAction(report)?.role === 'stop') return;
+  return {role:'stop', action:stop, target:'idle'};
+}
+
+export function vacuumDockChoices(report: VacuumSpecReport): VacuumStationChoice[] {
+  const { actions, phase } = report;
+  const dock = actions['battery.start-charge'] ?? actions['vacuum.start-charge'] ?? actions['vacuum.stop-and-gocharge'];
+  if (!dock || vacuumAtStation(report)) return [];
+  return [{role:'dock',action:dock,target:'returning',enabled:report.phaseRead && !report.blocked && ['idle','cleaning','paused'].includes(phase)}];
+}
+
 export function vacuumStationChoices(report: VacuumSpecReport): VacuumStationChoice[] {
   if (!report.station) return [];
-  const { actions, phase } = report;
+  const { actions } = report;
   const current = vacuumStationPhase(report);
   const atStation = vacuumAtStation(report);
   const canRun = report.phaseRead && !report.blocked;
   const ready = canRun && atStation && (current === undefined || current === 'idle');
   const available: [VacuumActionRole, Action | undefined, VacuumPhase, boolean][] = [];
-  const dock = actions['battery.start-charge'] ?? actions['vacuum.start-charge'];
-  if (!atStation) available.push(['dock',dock,'returning',canRun && ['idle','cleaning','paused'].includes(phase)]);
+  for (const d of vacuumDockChoices(report)) available.push([d.role,d.action,d.target,d.enabled]);
   available.push(
     current === 'washing' && actions['vacuum.stop-mop-wash']
       ? ['stopWash',actions['vacuum.stop-mop-wash'],'idle',canRun] : ['wash',actions['vacuum.start-mop-wash'],'washing',ready],
@@ -317,11 +335,4 @@ export function vacuumStationChoices(report: VacuumSpecReport): VacuumStationCho
 
 export function vacuumStationActions(report: VacuumSpecReport): VacuumActionBinding[] {
   return vacuumStationChoices(report).filter(choice => choice.enabled);
-}
-
-export function vacuumPreviewStatus(panel: DevicePanel, phase: VacuumPhase, source: 'status'|'base-station-working-status' = 'status'): { property: Property; value: Json } | undefined {
-  const property = panel.services.find(service => service.name === 'vacuum')?.properties.find(property => property.name === source);
-  const choice = (phase === 'idle' ? property?.valueList?.find(choice => /^idle$/i.test(choice.description.trim())) : undefined)
-    ?? property?.valueList?.find(choice => vacuumPhase(choice) === phase);
-  return property && choice ? { property, value: choice.value } : undefined;
 }

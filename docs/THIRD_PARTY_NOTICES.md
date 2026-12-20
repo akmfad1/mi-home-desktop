@@ -25,7 +25,7 @@ MCHOSE HUB 插件标识使用 M HUB 1.0.0 自带的 `resources/icon.ico` 中原�
 认证和 MIoT 协议由 Rust 编写，开发中参考公开实现核对协议，不是隔离式 clean-room 开发：
 
 - Xiaomi-cloud-tokens-extractor，MIT，固定提交 `c4db715dace9806e905153c2977608873e8ab7c9`，参考二维码、STS 和 RC4 云信封；许可见 `licenses/references/xiaomi-cloud-tokens-extractor/`。
-- go2rtc，MIT，固定提交 `7c05066c90ab6ad1fccb506d5f0408aa31ebe60f`，参考签名顺序、认证及摄像机协议；许可见 `licenses/references/go2rtc/` 和 `licenses/camera/`。
+- go2rtc，MIT，固定提交 `7c05066c90ab6ad1fccb506d5f0408aa31ebe60f`，参考签名顺序、认证及摄像机协议。MISS/TUTK 会话和封装另参考 go2rtc v1.10.0；许可见 `licenses/references/go2rtc/` 和 `licenses/camera/`。
 - hass-xiaomi-miot，Apache-2.0，固定提交 `f78158257e19a21902adaf6bcc8440c3ba172a91`，参考家庭设备查询和 MIoT 接口；许可见 `licenses/references/hass-xiaomi-miot/`。该固定版本没有独立 NOTICE。
 - 摄像机 CS2/MISS 还参考 MIT 的 Xiaomi Camera Viewer；许可见 `licenses/camera/`。不分发 Go 或 Java 运行时。
 
@@ -33,7 +33,7 @@ MCHOSE HUB 插件标识使用 M HUB 1.0.0 自带的 `resources/icon.ico` 中原�
 
 ## 依赖
 
-项目使用官方 Rust MCP SDK（rmcp，Apache-2.0）、Tauri 自启与单实例插件，以及 Axum、rustls、image 等依赖。MCP 仅提供本机连接，已移除局域网服务器及证书生成依赖。相应版本及许可原文随依赖清单更新。视频优先使用系统播放路径，失败时使用随包的最小 FFmpeg 9.0.2 动态库（LGPL-2.1-or-later），不启用 GPL、nonfree 或网络协议。对应源码、许可、构建命令和哈希在 media-decoder 目录中提供；本项目未修改 FFmpeg 源码。详见 [VIDEO_PLAYBACK.md](VIDEO_PLAYBACK.md)。
+项目使用官方 Rust MCP SDK（rmcp，Apache-2.0）、Tauri 自启与单实例插件，以及 Axum、rustls、image 等依赖。MCP 仅提供本机连接，已移除局域网服务器及证书生成依赖。相应版本及许可原文随依赖清单更新。视频优先使用系统播放路径，失败时使用随包的最小 FFmpeg 9.0.3 动态库（LGPL-2.1-or-later），不启用 GPL、nonfree 或网络协议。对应源码、许可、构建命令和哈希在 media-decoder 目录中提供；本项目未修改 FFmpeg 源码。详见 [VIDEO_PLAYBACK.md](VIDEO_PLAYBACK.md)。
 
 锁定依赖清单、许可原文和声明见 [DEPENDENCY_LICENSES.md](DEPENDENCY_LICENSES.md) 与 `licenses/`。许可证表达式来自对应版本，不同平台可选依赖也在清单中披露。MPL-2.0 单一许可依赖的同版本原始源码归档保存在 `licenses/sources/cargo/`，未修改这些第三方源码。更新依赖后应同步许可和来源记录。
 

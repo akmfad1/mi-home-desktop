@@ -1,5 +1,6 @@
 use crate::{
-    auth::{Credentials, USER_AGENT},
+    auth::Credentials,
+    client_identity, cloud_backoff,
     crypto,
     error::{AppError, Result},
     models::{id, optional_list, optional_page, AccountProfile, Device, DevicePanel, Home, HomeOrder, Room, SplitRoute},
@@ -9,19 +10,28 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
     collections::{HashMap, HashSet},
+    future::Future,
     io::Read,
+    pin::Pin,
     time::Duration,
 };
 
 mod shared_devices;
+mod panel_reads;
+pub(crate) use panel_reads::display_cache_params;
+mod compatible_reads;
+pub(crate) use compatible_reads::CompatibleRead;
+type PropertyReadFuture<'a> = Pin<Box<dyn Future<Output = Result<Vec<Value>>> + Send + 'a>>;
 
 pub struct Cloud {
     pub credentials: Credentials,
-    client: Client,
+    client: crate::network::Pool,
+    pub(crate) backoff: std::sync::Arc<cloud_backoff::Gate>,
     artwork: tokio::sync::Mutex<HashMap<String, (u64, Option<String>)>>,
     device_artwork: tokio::sync::Mutex<crate::device_artwork::Catalog>,
     profile: tokio::sync::Mutex<Option<AccountProfile>>,
     observed: crate::observed_properties::ObservedProperties,
+    compatible_reads: compatible_reads::Routes,
     shared_directory: shared_devices::Directory,
     pub(crate) camera_event_cache: tokio::sync::Mutex<crate::camera::events::EventCache>,
     #[cfg(test)]
@@ -170,10 +180,11 @@ impl Cloud {
         *cached = Some(profile.clone());
         Ok(profile)
     }
-    pub fn new(credentials: Credentials) -> Result<Self> {
-        credentials.validate()?;
-        let client = Client::builder()
-            .user_agent(USER_AGENT)
+    fn http(&self)->Result<Client>{
+        self.client.get(|builder|builder
+            // This pool also serves signed CDN URLs. Attach the installation
+            // identity only to first-party authenticated API requests.
+            .user_agent(client_identity::PRODUCT)
             // Mutations are tracked and independently confirmed by AppState.
             // Never let transport policy replay them outside that state machine.
             .retry(reqwest::retry::never())
@@ -181,14 +192,39 @@ impl Cloud {
             .timeout(Duration::from_secs(35))
             .redirect(reqwest::redirect::Policy::none())
             .build()
-            .map_err(AppError::network)?;
+            .map_err(AppError::network))
+    }
+    // Only call this for the first-party API, never for arbitrary media URLs.
+    fn authenticated_request(&self, request: reqwest::RequestBuilder) -> Result<reqwest::RequestBuilder> {
+        let c = &self.credentials;
+        let mut cookie = format!(
+            "userId={}; cUserId={}; serviceToken={}; yetAnotherServiceToken={}; locale=zh_CN; timezone=GMT%2B08%3A00; is_daylight=0; dst_offset=0; channel=MI_APP_STORE; deviceId={}",
+            c.user_id, c.c_user_id, c.service_token, c.service_token, c.device_id
+        );
+        if c.service_id == "mijia" {
+            cookie.push_str("; PassportDeviceId=");
+            cookie.push_str(&c.device_id);
+        }
+        let mut header = reqwest::header::HeaderValue::from_str(&cookie)
+            .map_err(|_| AppError::protocol())?;
+        header.set_sensitive(true);
+        Ok(request
+            .header(reqwest::header::USER_AGENT, client_identity::user_agent(&c.device_id))
+            .header(reqwest::header::COOKIE, header))
+    }
+
+    pub fn new(credentials: Credentials) -> Result<Self> {
+        credentials.validate()?;
+        let client = crate::network::Pool::default();
         Ok(Self {
             credentials,
             client,
+            backoff: Default::default(),
             artwork: tokio::sync::Mutex::new(HashMap::new()),
             device_artwork: tokio::sync::Mutex::new(Default::default()),
             profile: tokio::sync::Mutex::new(None),
             observed: Default::default(),
+            compatible_reads: Default::default(),
             shared_directory: Default::default(),
             camera_event_cache: tokio::sync::Mutex::new(Default::default()),
             #[cfg(test)]
@@ -223,8 +259,8 @@ impl Cloud {
         self.request_method(Method::GET, path, data, None).await
     }
 
-    pub async fn request_router_read(&self, path: &str, data: Value) -> Result<Value> {
-        if !crate::router::is_read_path(path) {
+    pub(crate) async fn request_router_read(&self, model: &str, path: &str, data: Value) -> Result<Value> {
+        if !crate::router::is_miwifi_model(model) || !crate::router::is_read_path(path) {
             return Err(AppError::invalid("不支持的路由器读取接口。"));
         }
         let expected = if path == crate::router::INIT {
@@ -235,8 +271,26 @@ impl Cloud {
         if data["method"] != expected {
             return Err(AppError::invalid("路由器只读请求的方法无效。"));
         }
-        self.request_method(Method::POST, path, data, Some(crate::router::MODEL))
+        self.request_method(Method::POST, path, data, Some(model))
             .await
+    }
+
+    pub(crate) async fn read_router_rates(
+        &self,
+        panel: &DevicePanel,
+        params: Vec<Value>,
+    ) -> Result<Vec<Value>> {
+        Box::pin(panel_reads::read_display(panel, params, |batch: Vec<Value>| async move {
+            let size = batch.len();
+            self.read_source(batch, 2, size).await
+        })).await
+    }
+
+    pub(crate) fn read_washer_preflight<'a>(&'a self, panel: &'a DevicePanel, params: Vec<Value>) -> PropertyReadFuture<'a> {
+        Box::pin(panel_reads::read_display(panel, params, move |batch: Vec<Value>| async move {
+            let size = batch.len();
+            self.read_source(batch, 2, size).await
+        }))
     }
 
     pub(crate) async fn request_washer_config(
@@ -314,6 +368,7 @@ impl Cloud {
         {
             return Err(AppError::invalid("No verified cloud recording binding."));
         }
+        let permit = self.backoff.enter(false)?;
         let role = if path.ends_with("/img") {
             "processor"
         } else {
@@ -347,8 +402,9 @@ impl Cloud {
             self.credentials.service_token
         );
         let response = self
-            .client
+            .http()?
             .get(format!("https://{host}{path}"))
+            .header(reqwest::header::USER_AGENT, client_identity::user_agent(&self.credentials.device_id))
             .query(&fields)
             .header(reqwest::header::COOKIE, cookie)
             .header("MIOT-REQUEST-MODEL", &device.model)
@@ -356,6 +412,7 @@ impl Cloud {
             .send()
             .await
             .map_err(AppError::network)?;
+        let response = permit.finish(cloud_backoff::check_response(response).await)?;
         if !response.status().is_success() {
             return Err(cloud_http_error(response).await);
         }
@@ -378,7 +435,7 @@ impl Cloud {
             key,
         )?;
         let response = self
-            .client
+            .http()?
             .get(url)
             .header("Accept-Encoding", "identity")
             .send()
@@ -420,6 +477,18 @@ impl Cloud {
         .await
     }
     async fn request_scoped_method(
+        &self,
+        method: Method,
+        path: &str,
+        data: Option<Value>,
+        model: Option<&str>,
+        camera: bool,
+    ) -> Result<Value> {
+        let permit = self.backoff.enter(cloud_backoff::manual_inventory())?;
+        permit.finish(self.send_once(method, path, data, model, camera).await)
+    }
+
+    async fn send_once(
         &self,
         method: Method,
         path: &str,
@@ -498,17 +567,14 @@ impl Cloud {
             &nonce,
             self.credentials.service_id == "mijia",
         )?;
-        let cookie = format!("userId={}; cUserId={}; serviceToken={}; yetAnotherServiceToken={}; locale=zh_CN; timezone=GMT%2B08%3A00; is_daylight=0; dst_offset=0; channel=MI_APP_STORE; deviceId={}", self.credentials.user_id,self.credentials.c_user_id, self.credentials.service_token, self.credentials.service_token, self.credentials.device_id);
-        let request = self
-            .client
-            .request(
-                method.clone(),
-                format!("https://{host}{}{path}", if camera { "" } else { "/app" }),
-            )
+        let request = self.http()?.request(
+            method.clone(),
+            format!("https://{host}{}{path}", if camera { "" } else { "/app" }),
+        );
+        let request = self.authenticated_request(request)?
             .header("MIOT-ENCRYPT-ALGORITHM", "ENCRYPT-RC4")
             .header("x-xiaomi-protocal-flag-cli", "PROTOCAL-HTTP2")
-            .header("Accept-Encoding", "identity")
-            .header(reqwest::header::COOKIE, cookie);
+            .header("Accept-Encoding", "identity");
         let request = if let Some(model) = model {
             request.header("MIOT-REQUEST-MODEL", model)
         } else {
@@ -520,6 +586,7 @@ impl Cloud {
             request.form(&fields)
         };
         let response = request.send().await.map_err(AppError::network)?;
+        let response = cloud_backoff::check_response(response).await?;
         let status = response.status();
         if !status.is_success() {
             return Err(cloud_http_error(response).await);
@@ -550,6 +617,7 @@ impl Cloud {
             };
             serde_json::from_slice(&bytes).map_err(|_| AppError::protocol())?
         };
+        cloud_backoff::check_code(&body)?;
         if camera {
             let code = body
                 .get("code")
@@ -1123,15 +1191,57 @@ impl Cloud {
     pub(crate) async fn read_observed(&self, home:&str, params:Vec<Value>) -> Result<Vec<Value>> {
         self.observed.read(home,params,|params|self.read_source_with_partial(params, 2, 90, true)).await
     }
+    pub(crate) fn read_observed_card_controls<'a>(
+        &'a self, home: &'a str, params: Vec<Value>, compatible: Vec<CompatibleRead>,
+    ) -> PropertyReadFuture<'a> {
+        Box::pin(self.observed.read(home, params, move |params| -> PropertyReadFuture<'a> {
+            let compatible = compatible.clone();
+            Box::pin(async move {
+                let mut rows = self.read_source_with_partial(params.clone(), 2, 90, true).await?;
+                if params.len() > 1 {
+                    Box::pin(panel_reads::recover_card_reads(params, &mut rows, |batch| {
+                        self.read_source(batch, 2, 5)
+                    })).await?;
+                }
+                Box::pin(self.recover_compatible_reads(home, compatible, &mut rows)).await?;
+                Ok(rows)
+            })
+        }))
+    }
     pub(crate) fn invalidate_observed(&self,home:Option<&str>,did:Option<&str>){
         self.observed.invalidate(home,did);
     }
-    pub(crate) async fn read_observed_panel(&self,home:&str,panel:&DevicePanel)->Result<Vec<Value>>{
-        if panel.model==crate::dispenser::MODEL||panel.model==crate::fryer::MODEL||crate::purifier::is_water_purifier(panel)||
-            panel_read_batch_size(&panel.model)!=90||outlet_read_batches(panel).is_some(){
+    pub(crate) async fn read_display_panel(
+        &self,
+        panel: &DevicePanel,
+        home: &str,
+        observed: bool,
+        allow_compatible: bool,
+    ) -> Result<Vec<Value>> {
+        if panel.model == crate::dispenser::MODEL
+            || panel.model == crate::fryer::MODEL
+            || (panel_read_batch_size(&panel.model) != 90 && panel.model != "cuco.plug.v3")
+        {
             return self.read_panel_properties(panel).await;
         }
-        self.read_observed(home,crate::spec::read_params(panel)).await
+        let params = panel_reads::display_params(panel);
+        let read_panel = |params: Vec<Value>| Box::pin(async move {
+            let mut rows = Box::pin(panel_reads::read_display(panel, params, |params: Vec<Value>| async move {
+                let size = params.len();
+                self.read_source(params, 2, size).await
+            })).await?;
+            if allow_compatible {
+                let bindings = panel.services.iter().flat_map(|service| &service.properties)
+                    .filter_map(|property| CompatibleRead::for_panel(panel, property)).collect();
+                Box::pin(self.recover_compatible_reads(home, bindings, &mut rows)).await?;
+            }
+            Ok(rows)
+        });
+        if observed && !crate::purifier::is_water_purifier(panel) {
+            Box::pin(self.observed.read(home, params, read_panel)).await
+        } else {
+            read_panel(params).await
+        }
     }
     /// Read the authenticated schema using the verified transport and request
     /// scope. Server admission (90) is not a device firmware guarantee.
@@ -1156,12 +1266,20 @@ impl Cloud {
             }
             return Ok(rows);
         }
-        self.read_source(
-            crate::spec::read_params(panel),
-            2,
-            panel_read_batch_size(&panel.model),
-        )
-        .await
+        let params = crate::spec::read_params(panel);
+        if matches!(crate::capabilities::category(panel.spec_type.as_deref()).as_deref(), Some("air-fryer" | "washer"))
+            && panel_read_batch_size(&panel.model) == 90
+            || matches!(panel.model.as_str(), "xiaomi.airer.pro3" | "lumi.curtain.acn006")
+        {
+            // Safety preflights and washer confirmation read the live transport
+            // once, with smaller groups for these firmware profiles.
+            let size = panel_reads::core_batch_size(panel);
+            let (core, extra) = panel_reads::partition(panel, params);
+            let mut rows = self.read_source(core, 2, size).await?;
+            rows.extend(self.read_source(extra, 2, size).await?);
+            return Ok(rows);
+        }
+        self.read_source(params, 2, panel_read_batch_size(&panel.model)).await
     }
     pub async fn read_panel_property(
         &self,
@@ -1250,6 +1368,8 @@ impl Cloud {
         let mut values = Vec::new();
         // APK ho4 explicitly admits at most 90 properties per request.
         for batch in params.chunks(batch_size) {
+            #[cfg(feature = "desktop")]
+            if datasource == 2 { crate::state::feedback::note_batch(batch); }
             let result = match self
                 .request(
                     "/miotspec/prop/get",
@@ -1260,6 +1380,8 @@ impl Cloud {
                 Err(error) if partial && error.retryable && error.kind != "protocol" => continue,
                 Err(error) => return Err(error),
             };
+            #[cfg(feature = "desktop")]
+            if datasource == 2 { crate::state::feedback::note_result(batch, &result); }
             values.extend(
                 result
                     .as_array()
@@ -1346,7 +1468,9 @@ impl Cloud {
         if code == 0 || code == 1 {
             Ok(result)
         } else {
-            Err(AppError::device(code))
+            let mut error = AppError::device(code);
+            error.cloud_business_code = Some(code);
+            Err(error)
         }
     }
 }
@@ -1968,6 +2092,34 @@ mod tests {
         assert_eq!(crate::camera::profiles::device_lenses(&device).len(), 2);
         assert!(serde_json::to_value(device).unwrap().get("cameraProfileEligible").is_none());
     }
+    #[test]
+    fn first_party_requests_reuse_the_login_identity_but_cdn_requests_do_not() {
+        use reqwest::header::{COOKIE, USER_AGENT};
+        for sid in ["mijia", "xiaomiio"] {
+            let cloud = Cloud::new(Credentials {
+                user_id: "1".into(),
+                security: "AAECAwQFBgcICQoLDA0ODw==".into(),
+                service_token: "mock-only".into(),
+                region: "cn".into(),
+                device_id: "fixture-instance".into(),
+                service_id: sid.into(),
+                c_user_id: "fixture".into(),
+            }).unwrap();
+            let client = Client::builder().no_proxy().build().unwrap();
+            let request = cloud.authenticated_request(client.post("https://api.invalid/"))
+                .unwrap().build().unwrap();
+            let cookie = &request.headers()[COOKIE];
+            assert!(cookie.is_sensitive());
+            let fields: Vec<_> = cookie.to_str().unwrap().split("; ").collect();
+            assert!(fields.contains(&"deviceId=fixture-instance"));
+            assert_eq!(fields.contains(&"PassportDeviceId=fixture-instance"), sid == "mijia");
+            assert_eq!(request.headers()[USER_AGENT], client_identity::user_agent("fixture-instance"));
+            let asset = client.get("https://cdn.invalid/").build().unwrap();
+            assert!(!asset.headers().contains_key(COOKIE));
+            assert!(!asset.headers().contains_key(USER_AGENT));
+        }
+    }
+
     #[tokio::test]
     async fn final_empty_device_pages_do_not_depend_on_previous_home_membership() {
         let cloud = Cloud::new(Credentials {

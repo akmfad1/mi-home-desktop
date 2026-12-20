@@ -18,7 +18,7 @@ use std::{
     net::{Ipv4Addr, SocketAddr, TcpStream},
     sync::{
         atomic::{AtomicBool, Ordering},
-        mpsc,
+        mpsc, Arc,
     },
     time::{Duration, Instant},
 };
@@ -136,70 +136,42 @@ fn request(stream: &TcpStream, uid: &[u8; 20], nonce: [u8; 8], flag: u8) -> Opti
     frame(&pack(0x53, &body), true).ok()
 }
 fn open(server: SocketAddr, timeout: Duration) -> Option<TcpStream> {
-    let stream = TcpStream::connect_timeout(&server, Duration::from_secs(3)).ok()?;
+    let stream = TcpStream::connect_timeout(&server, Duration::from_secs(5)).ok()?;
+    let _ = stream.set_nodelay(true);
     stream.set_read_timeout(Some(timeout)).ok()?;
-    stream.set_write_timeout(Some(Duration::from_secs(2))).ok()?;
+    stream.set_write_timeout(Some(Duration::from_secs(5))).ok()?;
     Some(stream)
 }
 /// One rendezvous server: returns the stream and its 0x55 result byte.
-fn ask(server: SocketAddr, uid: [u8; 20], deadline: Instant) -> Option<(TcpStream, Vec<u8>, u8)> {
+fn ask(
+    server: SocketAddr,
+    uid: [u8; 20],
+    deadline: Instant,
+    cancel: Arc<AtomicBool>,
+) -> Option<(TcpStream, Vec<u8>, u8)> {
+    if cancel.load(Ordering::Acquire) {
+        return None;
+    }
     let mut stream = open(server, Duration::from_millis(200))?;
+    if cancel.load(Ordering::Acquire) {
+        return None;
+    }
     stream.write_all(&request(&stream, &uid, [0; 8], 0)?).ok()?;
     let mut buffer = Vec::new();
     loop {
-        let (kind, body) = receive(&mut stream, &mut buffer, deadline, &AtomicBool::new(false))?;
+        let (kind, body) = receive(&mut stream, &mut buffer, deadline, &cancel)?;
         if kind == 0x55 && !body.is_empty() {
             return Some((stream, buffer, body[0]));
         }
     }
 }
-pub(super) fn connect(id: &str, provisioned: &[Ipv4Addr], stop: &AtomicBool) -> Result<TcpStream> {
-    if stop.load(Ordering::Acquire) {
-        return Err(AppError::stale());
-    }
-    let uid = uid(id)?;
-    let servers = if provisioned.is_empty() {
-        &SERVERS[..]
-    } else {
-        provisioned
-    };
-    let servers: Vec<_> = servers.iter().map(|ip| SocketAddr::new((*ip).into(), 443)).collect();
-    handshake(&servers, &uid, global, stop)
-}
-fn handshake(
-    servers: &[SocketAddr],
+fn complete_relay(
+    mut stream: TcpStream,
+    mut buffer: Vec<u8>,
     uid: &[u8; 20],
     allow: fn(Ipv4Addr) -> bool,
     stop: &AtomicBool,
 ) -> Result<TcpStream> {
-    let deadline = Instant::now() + Duration::from_secs(8);
-    let (tx, rx) = mpsc::channel();
-    for server in servers {
-        let (tx, server, uid) = (tx.clone(), *server, *uid);
-        std::thread::spawn(move || {
-            let _ = tx.send(ask(server, uid, deadline));
-        });
-    }
-    drop(tx);
-    let (mut refused, mut accepted) = (false, None);
-    while accepted.is_none() {
-        if stop.load(Ordering::Acquire) {
-            return Err(AppError::stale());
-        }
-        match rx.recv_timeout(Duration::from_millis(100)) {
-            Ok(Some((stream, buffer, 0))) => accepted = Some((stream, buffer)),
-            Ok(Some(_)) => refused = true,
-            Ok(None) | Err(mpsc::RecvTimeoutError::Timeout) => {}
-            Err(mpsc::RecvTimeoutError::Disconnected) => break,
-        }
-    }
-    let Some((mut stream, mut buffer)) = accepted else {
-        return Err(if refused {
-            rejection()
-        } else {
-            err("videoRelayDiscovery", "The Xiaomi remote video server returned no camera connection details.")
-        });
-    };
     let mut nonce = [0u8; 8];
     rand::rngs::OsRng.fill_bytes(&mut nonce);
     let ask_relay = request(&stream, uid, nonce, 1).ok_or_else(AppError::protocol)?;
@@ -250,6 +222,77 @@ fn handshake(
         }
     }
     Ok(relay)
+}
+pub(super) fn connect(id: &str, provisioned: &[Ipv4Addr], stop: &AtomicBool) -> Result<TcpStream> {
+    if stop.load(Ordering::Acquire) {
+        return Err(AppError::stale());
+    }
+    let uid = uid(id)?;
+    let servers = if provisioned.is_empty() {
+        &SERVERS[..]
+    } else {
+        provisioned
+    };
+    let servers: Vec<_> = servers.iter().map(|ip| SocketAddr::new((*ip).into(), 443)).collect();
+    handshake(&servers, &uid, global, stop)
+}
+fn handshake(
+    servers: &[SocketAddr],
+    uid: &[u8; 20],
+    allow: fn(Ipv4Addr) -> bool,
+    stop: &AtomicBool,
+) -> Result<TcpStream> {
+    let deadline = Instant::now() + Duration::from_secs(8);
+    let cancel = Arc::new(AtomicBool::new(false));
+    let (tx, rx) = mpsc::channel();
+    for server in servers {
+        let (tx, server, uid, cancel) = (tx.clone(), *server, *uid, cancel.clone());
+        std::thread::spawn(move || {
+            let _ = tx.send(ask(server, uid, deadline, cancel));
+        });
+    }
+    drop(tx);
+    let mut refused = false;
+    let mut last_error = None;
+    loop {
+        if stop.load(Ordering::Acquire) {
+            cancel.store(true, Ordering::Release);
+            return Err(AppError::stale());
+        }
+        match rx.recv_timeout(Duration::from_millis(100)) {
+            Ok(Some((stream, buffer, 0))) => {
+                match complete_relay(stream, buffer, uid, allow, stop) {
+                    Ok(relay) => {
+                        cancel.store(true, Ordering::Release);
+                        return Ok(relay);
+                    }
+                    Err(error) => {
+                        if stop.load(Ordering::Acquire) {
+                            cancel.store(true, Ordering::Release);
+                            return Err(AppError::stale());
+                        }
+                        last_error = Some(error);
+                    }
+                }
+            }
+            Ok(Some(_)) => refused = true,
+            Ok(None) | Err(mpsc::RecvTimeoutError::Timeout) => {
+                if Instant::now() >= deadline {
+                    break;
+                }
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+        }
+    }
+    cancel.store(true, Ordering::Release);
+    if let Some(error) = last_error {
+        return Err(error);
+    }
+    Err(if refused {
+        rejection()
+    } else {
+        err("videoRelayDiscovery", "The Xiaomi remote video server returned no camera connection details.")
+    })
 }
 #[cfg(test)]
 mod tests {

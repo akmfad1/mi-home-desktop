@@ -198,6 +198,8 @@ pub struct HomeSnapshot {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub order: Option<HomeOrder>,
     pub order_notice: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cloud_pause: Option<crate::error::AppError>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -267,6 +269,8 @@ pub enum EnergyPeriod {
     Week,
     Month,
     Year,
+    #[serde(rename = "currentMonth")]
+    CurrentMonth,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

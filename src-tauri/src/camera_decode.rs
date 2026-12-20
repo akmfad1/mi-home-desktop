@@ -5,6 +5,15 @@ use serde::{Deserialize,Serialize};
 use std::{collections::HashMap,io::{Read,Write},process::{Child,Command,Stdio},sync::{Arc,Condvar,Mutex,OnceLock,atomic::{AtomicBool,AtomicU64,Ordering},mpsc::{sync_channel,SyncSender}},time::Duration};
 use tauri::{Emitter,Manager};
 
+// Process-local diagnostic launch option. No preferences, credentials or session IDs.
+pub(crate) fn playback_options<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+ let mut builder=tauri::plugin::Builder::new("camera-playback");
+ if std::env::args_os().skip(1).any(|arg|arg=="--camera-force-software"){
+  builder=builder.js_init_script("Object.defineProperty(globalThis,'__MIJIA_CAMERA_FORCE_SOFTWARE__',{value:true});");
+ }
+ builder.build()
+}
+
 #[derive(Clone,Deserialize)]
 #[serde(rename_all="camelCase",deny_unknown_fields)]
 pub struct Context{home_id:String,generation:u64,did:String,preview_lease_id:Option<String>,gallery_id:Option<String>}
@@ -65,6 +74,10 @@ fn registry()->&'static Registry{static MAP:OnceLock<Registry>=OnceLock::new();M
 fn error(kind:&str)->AppError{AppError::new(kind,"The compatibility video player is unavailable. Please try again.",true)}
 fn lease(window:&tauri::WebviewWindow,id:&str)->Result<Arc<Lease>>{registry().lock().unwrap().get(id).filter(|l|l.owner==window.label()&&!l.stop.load(Ordering::Acquire)).cloned().ok_or_else(AppError::stale)}
 async fn identity(app:&tauri::AppHandle,owner:&str,c:&Context)->Result<(usize,usize)>{
+ if crate::camera_mini::is_mini(owner) {
+  if c.preview_lease_id.is_some()||c.gallery_id.is_some(){return Err(AppError::stale());}
+  return crate::camera_mini::decoder(owner,&c.home_id,c.generation,&c.did).await;
+ }
  if let Some(id)=&c.preview_lease_id{
   let target=camera_card_preview::Target{home_id:c.home_id.clone(),generation:c.generation,did:c.did.clone(),gallery_id:c.gallery_id.clone()};
   return camera_card_preview::decoder_admission(app,owner,id,&target).await;
@@ -245,6 +258,7 @@ pub async fn camera_decode_open(window:tauri::WebviewWindow,id:String,context:Co
  let low_power=low_power.unwrap_or(false);
  let replay=replay.unwrap_or(false);
  if uuid::Uuid::parse_str(&id).is_err()||!matches!(format.as_str(),"mpegts"|"mp4")||!offset.is_finite()||!(0.0..=600.0).contains(&offset)||size>48*1024*1024||transport&&size!=0||!transport&&(size==0||preserve_source||low_power||replay)||preserve_source&&(low_power||replay){return Err(AppError::invalid("Invalid video decoder parameters."));}
+ if crate::camera_mini::is_mini(window.label())&&(!transport||replay){return Err(AppError::stale());}
  if context.preview_lease_id.is_some()&&(!transport||preserve_source||replay){return Err(AppError::stale());}
  let realtime=transport&&!replay;
  let viewport=Viewport::checked(width.unwrap_or(1280),height.unwrap_or(1080))?;
@@ -263,13 +277,16 @@ pub async fn camera_decode_open(window:tauri::WebviewWindow,id:String,context:Co
  let preview_at_capacity=context.preview_lease_id.as_ref().is_some_and(|id|
   map.values().filter(|l|l.context.preview_lease_id.as_ref()==Some(id)).count()>=preview_limit
  );
- if map.len()>=MAX_WORKERS||preview_at_capacity{return Err(error("decodeCapacity"));}
+ let mini_at_capacity=crate::camera_mini::is_mini(window.label())&&map.values().filter(|l|l.owner==window.label()).count()>=preview_limit;
+ if map.len()>=MAX_WORKERS||preview_at_capacity||mini_at_capacity{return Err(error("decodeCapacity"));}
  let mut child=command.spawn().map_err(|_|error("decodeMissing"))?;
  if let Err(e)=contain(&child){let _=child.kill();let _=child.wait();return Err(e);}
  let mut input=child.stdin.take().unwrap();let mut output=child.stdout.take().unwrap();let(tx,rx)=sync_channel::<Vec<u8>>(8);
  let viewport=admit_viewport(&map,&id,viewport);
  let l=Arc::new(Lease{app:window.app_handle().clone(),owner:window.label().into(),context,identity:validated,child:Mutex::new(child),input:Mutex::new(Some(tx)),viewport:Mutex::new((transport&&!preserve_source).then_some(viewport)),pressure:AtomicU64::new(0),remaining:AtomicU64::new(if transport{u64::MAX}else{size as u64}),posted:AtomicU64::new(0),ack:Mutex::new(0),ack_changed:Condvar::new(),stop:AtomicBool::new(false)});map.insert(id.clone(),l.clone());drop(map);
+ let input_id=id.clone();
  let writer=l.clone();std::thread::Builder::new().name("preview-input".into()).spawn(move||{
+  let mut input_seen=false;
   let mut sent=None;
   let mut sent_pressure=0;
   while let Ok(bytes)=rx.recv(){
@@ -302,14 +319,23 @@ pub async fn camera_decode_open(window:tauri::WebviewWindow,id:String,context:Co
     if input.write_all(&(bytes.len() as u32).to_le_bytes()).is_err(){break;}
    }
    if input.write_all(&bytes).is_err(){break;}
+   if !input_seen&&!bytes.is_empty(){
+    input_seen=true;
+    let _=writer.app.emit_to(&writer.owner,"camera-decoder-progress",serde_json::json!({"id":&input_id,"stage":"input"}));
+   }
   }
  }).map_err(|_|{remove(&id,&l);error("decodeWorker")})?;
  let app=window.app_handle().clone();let reader=l.clone();let task_id=id.clone();
  std::thread::Builder::new().name("preview-output".into()).spawn(move||{
+  let mut frame_seen=false;
   let mut sequence=0u64;let mut finished=false;let mut dropped=0;let mut missed=0;let mut good=0;let mut posted_at=std::time::Instant::now();let mut pixels=Vec::new();
   while !reader.stop.load(Ordering::Acquire){
    let mut header=[0;40];if output.read_exact(&mut header).is_err(){break;}
    let Some(mut frame)=parse_header(&header) else{break;};pixels.resize(frame.bytes as usize,0);if output.read_exact(&mut pixels).is_err(){break;}
+   if !frame_seen&&frame.kind==1{
+    frame_seen=true;
+    let _=app.emit_to(&reader.owner,"camera-decoder-progress",serde_json::json!({"id":&task_id,"stage":"frame"}));
+   }
    if realtime&&frame.kind==1&&*reader.ack.lock().unwrap()<sequence{
     if posted_at.elapsed()>Duration::from_secs(10){break;}
     dropped+=1;missed+=1;good=0;

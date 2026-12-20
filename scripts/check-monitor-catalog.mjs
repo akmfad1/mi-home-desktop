@@ -4,7 +4,7 @@ import {connect, delay, pages, until} from './perf/cdp.mjs';
 
 const address='http://127.0.0.1:1421';
 const out=process.argv[2]??'.cache/monitor-catalog-browser.json';
-const client=await connect((await pages(9444))[0]);
+const client=await connect((await pages(Number(process.env.FEEDBACK_CDP??9444)))[0]);
 
 function cameraPackets(bytes,lensId){
  const packets=[],chunkSize=188*200;
@@ -192,10 +192,17 @@ function monitorFixture(label) {
       const member=gallery.get(args.target.galleryId);
       if(args.target.galleryId&&!member||args.target.homeId!==(member?.homeId??home)||args.target.generation!==(member?.generation??generation)||args.target.did!==device(args.target.homeId).did)throw Error('Wrong preview scope');
       const quality=savedQualities.get(args.target.did)??'sd';
+      if(member)fixture.galleryAuthId=args.id;
       fixture.previewStarts.push({did:args.target.did,quality});
       return {context:args.target,model:device(args.target.homeId).model,lensIds:args.allLenses&&args.target.homeId==='b'?[0,10]:[0],listen:true,qualities,quality};
      }
-     case 'camera_card_preview_read':return fixture.previewPackets?.splice(0,1)??[];
+     case 'camera_card_preview_read':{
+      if(args.id&&fixture.galleryAuthId===args.id){
+       delete fixture.galleryAuthId;
+       return [{state:'authenticated',evidence:{protocolId:4,route:'relay',controls:{talk:false,ptz:true}}}];
+      }
+      return fixture.previewPackets?.splice(0,1)??[];
+     }
      case 'camera_card_preview_listen':case 'camera_card_preview_close':return;
      case 'camera_card_preview_quality':{
       const opened=fixture.calls.findLast(call=>call.command==='camera_card_preview_open'&&call.args.id===args.id);
@@ -221,7 +228,9 @@ function monitorFixture(label) {
      }
      case 'camera_power':return {awake:true,supported:false,writable:false};
      case 'camera_auxiliary':return {alarm:{supported:false},light:{supported:false}};
-     case 'start_camera':return 'fixture-new-session';
+     case 'start_camera':
+      if(args.galleryId)fixture.detailPackets=[{state:'authenticated',evidence:{protocolId:4,route:'relay',controls:{talk:false,ptz:true}}},...(fixture.detailPackets??[])];
+      return 'fixture-new-session';
      case 'read_camera':return fixture.detailPackets?.splice(0,fixture.detailReadBatch??1)??[];
      case 'stop_camera':return;
      case 'home_cards':return {homeId:home,generation,statuses:[],cards:home==='a'&&(!args.ids||args.ids.includes(airer.did))?[
@@ -353,6 +362,39 @@ async function checkWindows(checks){
   return getComputedStyle(bar).display==='none'&&top===0&&bottom===innerHeight;
  })()`;
  const enterMonitorFullscreen=peer=>peer.evaluate('[...document.querySelectorAll(".desktop-monitor-action")].find(button=>button.textContent==="全屏").click()');
+ const contact=async(peer,type,x,y)=>{
+  await peer.call('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints:type==='End'?[]:[{x,y,id:1}]});
+  await delay(32);
+ };
+ const gesture=async(peer,selector,dx=0)=>{
+  const [x,y]=await peer.evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+   return [Math.round(r.left+r.width*.5),Math.round(r.top+r.height*.5)];})()`);
+  await contact(peer,'Start',x,y);
+  if(dx)for(let i=1;i<=4;i++)await contact(peer,'Move',x+dx*i/4,y);
+  await contact(peer,'End');
+ };
+ const touchWall=async(peer,label)=>{
+  await peer.call('Page.bringToFront');
+  await peer.call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:3});
+  const tile='.monitor-tile:not([data-off-page])';
+  await gesture(peer,tile);await gesture(peer,tile);
+  await until(peer,'!!document.querySelector("[data-wall-fullscreen]")',15);
+  await check(label+' double tap enters clean single fullscreen',peer,
+    '!document.querySelector("[data-touch-tools],[data-wall-fullscreen][data-tools-active]")&&!document.querySelector(".monitor-wall-exit").offsetWidth');
+  await gesture(peer,'[data-wall-fullscreen]');
+  const exitTile='[data-wall-fullscreen] [aria-label="退出画面全屏"]';
+  await until(peer,'!!document.querySelector("[data-wall-fullscreen][data-touch-tools]")',15);
+  await delay(240);
+  await gesture(peer,exitTile);
+  await until(peer,'!document.querySelector("[data-wall-fullscreen]")',15);
+  await gesture(peer,tile);await delay(580);
+  await check(label+' full wall exposes touch exit after leaving one tile',peer,
+    'document.querySelector(".monitor-wall-exit").offsetWidth>=40&&!!document.querySelector("[data-touch-tools]")');
+  await gesture(peer,'.monitor-wall-exit');
+  await until(peer,'!document.body.classList.contains("desktop-native-fullscreen")',15);
+  await check(label+' touch exit restores window without closing the wall',peer,windowedMonitorTitle);
+  await peer.call('Emulation.setTouchEmulationEnabled',{enabled:false});
+ };
  const escapeMonitor=peer=>peer.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
  await client.evaluate(`localStorage.removeItem('mijia.last-home.v1:'+JSON.stringify(['cn','monitor-fixture-user']));
   for(const id of ['first','new','deferred','inline'])sessionStorage.removeItem('fixture-monitor-boot:'+id);`);
@@ -361,6 +403,18 @@ async function checkWindows(checks){
  await client.call('Page.navigate',{url:address});
  await until(client,'document.querySelector(".home-title")?.textContent.includes("测试家庭 a")');
  await until(client,'!!document.querySelector(".home-monitor-card")');
+ await client.call('Page.bringToFront');
+ await client.call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:3});
+ await delay(280);
+ const room=await client.evaluate('document.querySelector(".room-tab.active")?.nextElementSibling?.dataset.roomId');
+ await gesture(client,'.device-grid > .device-card .device-card-open',-144);
+ await delay(290);
+ await check('swiping across a card selects the next tab without opening details',client,
+   `!!${JSON.stringify(room)}&&document.querySelector(".room-tab.active").dataset.roomId===${JSON.stringify(room)}&&!document.querySelector(".device-page")`);
+ await gesture(client,'.home-content',144);await delay(300);
+ await check('swiping back restores whole home without a new household or control',client,
+   'document.querySelector(".room-tab.active").dataset.roomId==="*"&&!monitorFixture.calls.some(c=>["set_property","do_action","change_monitor_order"].includes(c.command))');
+ await client.call('Emulation.setTouchEmulationEnabled',{enabled:false});
  await check('the first shortcut shows the current home camera count',client,
   'document.querySelector(".device-grid").firstElementChild.matches(".home-monitor-card")&&document.querySelector(".home-monitor-card").textContent==="摄像机全部摄像机(1)"');
  const shortcutSurface=await client.evaluate(`(async () => {
@@ -638,12 +692,13 @@ async function checkWindows(checks){
   'monitorFixture.calls.some(c=>c.command==="open_detached_monitor"&&c.args.target.homeId==="a")&&!monitorFixture.calls.some(c=>c.command==="monitor_window")&&!!document.querySelector(".settings-page")');
 
  const {targetId}=await client.call('Target.createTarget',{url:'about:blank'});
- const child=await connect((await pages(9444)).find(page=>page.id===targetId));
+ const child=await connect((await pages(Number(process.env.FEEDBACK_CDP??9444))).find(page=>page.id===targetId));
  try{
   await child.call('Page.enable');
   const viewport=(...dimensions)=>setViewport(child,...dimensions);
   await viewport(1120,670);
   await prepare(child,'monitor-fixture');
+  await child.call('Page.bringToFront');
   await child.call('Page.navigate',{url:address+'/monitor.html'});
   await until(child,'document.querySelector(".monitor-tile")?.dataset.did==="camera-a"&&monitorFixture.calls.some(c=>c.command==="read_monitor_all")');
   await check('a separate entry loads the same camera wall without booting the main application',child,
@@ -791,6 +846,9 @@ async function checkWindows(checks){
   await until(child,'document.body.classList.contains("desktop-native-fullscreen")');
   await moveOverMonitorTitle(child,12);
   await check('detached fullscreen hides the entire title bar and fills the window',child,fullscreenMonitorTitle);
+  await touchWall(child,'detached');
+  await enterMonitorFullscreen(child);
+  await until(child,'document.body.classList.contains("desktop-native-fullscreen")');
   await child.evaluate('document.querySelector(".monitor-secondary-tile button[aria-label=画面全屏]").click()');
   await check('secondary lens can fill the fullscreen wall independently',child,`(() => {
    const secondary=document.querySelector('.monitor-secondary-tile[data-wall-fullscreen]'),box=secondary?.getBoundingClientRect();
@@ -1020,6 +1078,9 @@ async function checkWindows(checks){
  await enterMonitorFullscreen(client);
  await until(client,'document.body.classList.contains("desktop-native-fullscreen")');
  await check('inline fullscreen hides the entire title bar and fills the window',client,fullscreenMonitorTitle);
+ await touchWall(client,'inline');
+ await enterMonitorFullscreen(client);
+ await until(client,'document.body.classList.contains("desktop-native-fullscreen")');
  await escapeMonitor(client);
  await until(client,'!document.body.classList.contains("desktop-native-fullscreen")');
  await check('Escape restores the inline monitor title bar',client,windowedMonitorTitle);
@@ -1033,7 +1094,7 @@ async function checkWindows(checks){
  })()`);
 
  const widgetTab=(await client.call('Target.createTarget',{url:'about:blank'})).targetId;
- const widget=await connect((await pages(9444)).find(page=>page.id===widgetTab));
+ const widget=await connect((await pages(Number(process.env.FEEDBACK_CDP??9444))).find(page=>page.id===widgetTab));
  try{
   await widget.call('Page.enable');
   await widget.call('Page.bringToFront');
@@ -1428,8 +1489,23 @@ async function checkWindows(checks){
  })()`);
  if(packets.length){
   await client.evaluate('monitorFixture.detailPackets='+JSON.stringify(secondaryPackets));
-  await until(client,`document.querySelector('.camera-gallery-shell .camera-secondary-viewport video')?.readyState>=2
-   &&document.querySelector('.camera-gallery-shell .camera-secondary-state').hidden`,70);
+  try{
+   await until(client,`document.querySelector('.camera-gallery-shell .camera-secondary-viewport video')?.readyState>=2
+    &&document.querySelector('.camera-gallery-shell .camera-secondary-state').hidden`,70);
+  }catch(error){
+   const state=await client.evaluate(`(() => {
+    const lens=document.querySelector('.camera-gallery-shell .camera-secondary-viewport'),video=lens?.querySelector('video');
+    return {remaining:monitorFixture.detailPackets.length,
+     detailReads:monitorFixture.calls.slice(monitorFixture.coldDetail).filter(call=>call.command==='read_camera').length,
+     lensState:lens?.dataset.videoState,display:lens?.checkVisibility(),decodedFrames:lens?.dataset.decodedFrames,
+     message:lens?.querySelector('[role=status]')?.textContent,
+     canvas:!!lens?.querySelector('canvas'),state:video?.readyState,paused:video?.paused,time:video?.currentTime,
+     dimensions:video?[video.videoWidth,video.videoHeight]:undefined,
+     ranges:video?Array.from({length:video.buffered.length},(_,i)=>[video.buffered.start(i),video.buffered.end(i)]):[],
+     presented:video?.getVideoPlaybackQuality().totalVideoFrames};
+   })()`);
+   throw Error('Cold fixed-lens fixture timed out: '+JSON.stringify(state),{cause:error});
+  }
   await check('the fixed lens can display its first frame while the pan-and-tilt lens is still loading',client,`(() => {
    const deck=document.querySelector('.camera-gallery-shell .camera-lens-deck');
    return deck.querySelector('.camera-secondary-viewport').dataset.primary==='true'
@@ -1531,14 +1607,25 @@ async function checkWindows(checks){
    &&!calls.some(c=>c.args.change?.operation==='setMonitorAllHomes');
  })()`);
  await client.evaluate('localStorage.removeItem("mijia-monitor-order-browser-fixture")');
+ // The camera preview tests have focused several simulated windows. Give
+ // the main document foreground ownership before booting the ordering case.
+ await client.call('Page.bringToFront');
  await client.call('Page.navigate',{url:address+'/?order-test'});
- await until(client,'!!document.querySelector(".home-account")');
+ try{
+  await until(client,'!!document.querySelector(".home-account")');
+ }catch(error){
+  const state=await client.evaluate(`({fixture:typeof monitorFixture,
+   hidden:document.hidden,ready:document.readyState,body:document.body?.className,
+   status:document.querySelector('#app')?.textContent?.slice(0,100),
+   commands:typeof monitorFixture==='object'?monitorFixture.calls.slice(-20).map(c=>c.command):[]})`);
+  throw Error(error.message+'; ordering fixture: '+JSON.stringify(state),{cause:error});
+ }
  await openSettings();
  const settingsOrder='[...document.querySelectorAll(".settings-monitor-device")].map(row=>row.dataset.monitorOrderId).join()';
  const wallOrder='[...document.querySelectorAll(".monitor-tile:not(.monitor-secondary-tile)")].sort((a,b)=>Number(a.style.order)-Number(b.style.order)).map(tile=>tile.dataset.did).join()';
  await until(client,settingsOrder+'==="camera-a,camera-b"');
  const {targetId:orderTab}=await client.call('Target.createTarget',{url:'about:blank'});
- const orderWindow=await connect((await pages(9444)).find(page=>page.id===orderTab));
+ const orderWindow=await connect((await pages(Number(process.env.FEEDBACK_CDP??9444))).find(page=>page.id===orderTab));
  const holdAndDrag=async(peer,source,target,refresh=false)=>{
   await peer.call('Page.bringToFront');
   const points=await peer.evaluate(`(()=> {
@@ -1640,6 +1727,9 @@ try{
  await client.call('Page.enable');
  await client.call('Page.bringToFront');
  await client.call('Emulation.setFocusEmulationEnabled',{enabled:true});
+ // The list-edge fixture explicitly uses an entirely visible settings list.
+ // Reset the narrow device emulation left by the preceding scenarios.
+ await client.call('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});
  await client.call('Page.navigate',{url:address+'/scripts/monitor-catalog-fixture.html'});
  await until(client,'typeof runMonitorChecks==="function"',600);
  const focused=process.env.MIJIA_DUAL_CAMERA_ONLY==='1';

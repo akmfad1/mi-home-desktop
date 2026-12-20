@@ -1,6 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
+import {vacuumStopAction} from './vacuum-spec';
 import {SpecVacuumState, vacuumSettingEnabled} from './vacuum';
-import {specVacuumMapEligible, vacuumPreviewChoices, vacuumPrimaryAction, vacuumSpecReport, vacuumStartModes, vacuumStationActions, vacuumStationChoices} from './vacuum-spec';
+import {vacuumDockChoices, vacuumActionMatches, specVacuumMapEligible, vacuumPrimaryAction, vacuumSpecReport, vacuumStartModes, vacuumStationActions, vacuumStationChoices} from './vacuum-spec';
 import type {Action, DevicePanel, Json, Property} from './types';
 import lambotSpec from '../src-tauri/src/fixtures/catalog/vacuum--lambot.vacuum.lambot.json';
 
@@ -74,11 +75,10 @@ describe('vacuum model bindings', () => {
     expect(choices()).toEqual([['wash',false],['dry',false]]);
   });
 
-  it('picks supported preview defaults and still locks a confirmed fault', () => {
+  it('keeps the reported mode and locks a confirmed fault', () => {
     const panel = fixture(1,0);
-    const [status, fault, suction, mode, water] = panel.services[0].properties;
+    const [status, fault] = panel.services[0].properties;
     panel.services[0].properties[1] = property(2,2,'fault',[[0,'Err0','无故障'],[1,'Err1','请装回尘盒']],0,false);
-    expect(vacuumPreviewChoices(vacuumSpecReport(panel))).toEqual([[mode,1],[suction,1],[water,1]]);
     expect(vacuumSpecReport(panel).settings.mode?.value).toBe(0);
     expect(vacuumSpecReport(panel).blocked).toBe(false);
     panel.services[0].properties[1].value=1;
@@ -175,5 +175,99 @@ describe('vacuum model bindings', () => {
       expect(state.report?.settings.mode?.value).toBeUndefined();
       expect(send).toHaveBeenCalledTimes(2);
     } finally { state.close();vi.useRealTimers(); }
+  });
+});
+
+it.each([2,3])('offers stop separately from pause or resume with a plain dock in state %i', status=>{
+  const p=fixture(status);
+  p.services[0].actions.push(action(2,2,'stop-sweeping'),action(2,9,'continue-sweep'));
+  const report=vacuumSpecReport(p);
+  expect(report.station).toBe(false);
+  expect(vacuumPrimaryAction(report)?.action.name).toBe(status===3?'pause':'continue-sweep');
+  const stop=vacuumStopAction(report)!;
+  expect(stop).toMatchObject({role:'stop',target:'idle',action:{siid:2,aiid:2}});
+  expect(vacuumActionMatches(report,stop)).toBe(true);
+  expect(vacuumActionMatches({...report,phase:'idle'},stop)).toBe(false);
+  expect(vacuumStopAction({...report,blocked:true})).toBeUndefined();
+  expect(vacuumStopAction({...report,phaseRead:false})).toBeUndefined();
+  expect(vacuumStopAction({...report,stationPhase:'washing'})).toBeUndefined();
+  p.services[0].actions=p.services[0].actions.filter(a=>a.name!=='pause');
+  if(status===3){
+    expect(vacuumPrimaryAction(vacuumSpecReport(p))?.role).toBe('stop');
+    expect(vacuumStopAction(vacuumSpecReport(p))).toBeUndefined();
+  }
+});
+
+it('keeps plain docking without station features and refuses an unknown state',()=>{
+  const report=vacuumSpecReport(fixture());
+  const [dock]=vacuumDockChoices(report);
+  expect(dock.enabled && vacuumActionMatches(report,dock)).toBe(true);
+  const unknown=fixture();
+  unknown.services[0].properties.shift();
+  const unread=vacuumSpecReport(unknown);
+  expect(unread.phaseRead).toBe(false);
+  expect(vacuumPrimaryAction(unread)).toBeUndefined();
+  expect(vacuumActionMatches(unread,dock)).toBe(false);
+});
+
+it.each([1,2])('binds ov81cn v%i actions independently of object map availability',version=>{
+  const p=fixture(2);
+  p.model='xiaomi.vacuum.ov81cn';
+  p.specType='urn:miot-spec-v2:device:vacuum:0000A006:xiaomi-ov81cn:'+version;
+  p.services[0].actions.push(action(2,8,'continue-sweep'),action(2,2,'stop-sweeping'));
+  p.services[0].actions[2].aiid=5;
+  expect(vacuumPrimaryAction(vacuumSpecReport(p))?.action.name).toBe('continue-sweep');
+  expect(specVacuumMapEligible(p)).toBe(false);
+  p.services.push({siid:10,name:'vacuum-map',description:'',actions:[],properties:[
+    {siid:10,piid:1,description:'',name:'map-obj-name',format:'string',access:['read']},
+  ]});
+  expect(specVacuumMapEligible(p)).toBe(true);
+  p.services.push(p.services[2]);
+  expect(specVacuumMapEligible(p)).toBe(false);
+});
+
+describe('object-map live motion',()=>{
+  const panel=(status:number)=>({...fixture(status), model:'xiaomi.vacuum.ov81cn',
+    specType:'urn:miot-spec-v2:device:vacuum:0000A006:xiaomi-ov81cn:2'});
+  const frame={width:1,height:1,cells:'AA==',rooms:[],path:[{x:0,y:0,isLine:false}],
+    robot:{x:0,y:0,angle:0},gridSize:50,origin:[0,0] as [number,number],floorId:4294967295,rotation:0};
+  it.each([5,1,99])('clears motion but keeps the base when status becomes %i',async status=>{
+    const state=new SpecVacuumState({read:async()=>panel(status),readMap:async()=>frame,send:vi.fn()},()=>{},()=>{});
+    try{
+      state.bind(context,'a',panel(3),true);
+      await vi.waitFor(()=>expect(state.displayedMap?.path).toHaveLength(1));
+      await state.read();
+      expect(state.displayedMap).toMatchObject({floorId:4294967295,path:[],robot:null});
+      expect(frame.path).toHaveLength(1);
+    }finally{state.close();}
+  });
+  it('clears the remaining base when an idle vacuum reports an empty map',async()=>{
+    vi.useFakeTimers();
+    const readMap=vi.fn().mockResolvedValueOnce(frame).mockResolvedValue({...frame,empty:true});
+    const state=new SpecVacuumState({read:async()=>panel(5),readMap,send:vi.fn()},()=>{},()=>{});
+    try{
+      state.bind(context,'a',panel(3),true);
+      await vi.advanceTimersByTimeAsync(0);
+      await state.read();
+      expect(state.displayedMap?.robot).toBeNull();
+      await vi.advanceTimersByTimeAsync(15001);
+      expect(state.displayedMap).toBeUndefined();
+    }finally{state.close();vi.useRealTimers();}
+  });
+  it('rejects motion from the previous job and clears a switched floor',async()=>{
+    vi.useFakeTimers();
+    let resolve!:(value:typeof frame)=>void;
+    const readMap=vi.fn().mockImplementationOnce(()=>new Promise(done=>{resolve=done})).mockRejectedValue({kind:'vacuumMapChanged'});
+    const read=vi.fn().mockResolvedValueOnce(panel(5)).mockResolvedValue(panel(3));
+    const state=new SpecVacuumState({read,readMap,send:vi.fn()},()=>{},()=>{});
+    try{
+      state.bind(context,'a',panel(3),true);
+      await state.read();await state.read();
+      resolve(frame);await vi.advanceTimersByTimeAsync(0);
+      expect(state.displayedMap).toMatchObject({path:[],robot:null});
+      await vi.advanceTimersByTimeAsync(15001);
+      expect(state.displayedMap).toBeUndefined();
+      expect(state.report?.phase).toBe('cleaning');
+    }finally{state.close();vi.useRealTimers();}
   });
 });

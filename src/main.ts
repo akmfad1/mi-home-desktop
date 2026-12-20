@@ -1,3 +1,4 @@
+import './ui/input-modality';
 import {rememberDialogTrigger} from './ui-kit/overlays/dialog-focus';
 import {dropdownMenu,hasOpenDropdown} from './ui/dropdown';
 import {propertyEditorInput} from './ui/property-editor';
@@ -7,11 +8,11 @@ import {showToast} from './ui/toast';
 import {listenResourceState} from './resource-events';
 import {IdentityIndex} from './identity-index';
 import {notice,type Notice} from './ui/notice';
-import {deviceCardView} from './ui/device-card-view';
+import {deviceCardView,updateDeviceCaption} from './ui/device-card-view';
 import {CameraCard,type CameraCardHandoff} from './ui/camera-card';
 import {CameraGallery,type GalleryCamera} from './ui/camera-gallery';
 import {liveCameraDriver} from './camera-card-source';
-import {updateCardControls} from './ui/card-controls';
+import {expectCardTemplate,settleCardTemplate,updateCardControls} from './ui/card-controls';
 import {CardControlSession} from './card-control-session';
 import {SwitchGroupSession} from './switch-group-session';
 import {confirmGroupCaption,projectCardStatus,retainConfirmedStatus} from './home-card-display';
@@ -26,9 +27,11 @@ import {monitorEligible} from './monitor';
 import {MonitorCatalogController,MonitorOrdering,adoptCatalogOrder,cameraGroupMembers,catalogOrderContext,readMonitorCatalog,selectedMonitorMembers,snapshotOrderContext,type MonitorCatalog,type MonitorOrderContext,type MonitorOrderUpdate} from './monitor-catalog';
 import {monitorCameraSelected} from './monitor-panes';
 import type {MonitorReorder} from './ui/monitor-reorder';
+import {clearFeedbackCamera,observeFeedback} from './feedback-camera';
 import {ApplicationSettingsController} from './ui/application-settings';
 import type {StartupMonitorTarget} from './application-settings';
 import {showAppUpdateResult} from './ui/app-update-result';
+import type {FeedbackGuideController} from './ui/feedback-guide';
 import {isTauri,invoke} from '@tauri-apps/api/core';
 import {listen} from '@tauri-apps/api/event';
 import {nativeFullscreen,adoptFullscreen,setNativeFullscreen} from './desktop-fullscreen';
@@ -44,7 +47,9 @@ import {televisionPageEligible,type TelevisionCommand} from './television';
 import {SpecVacuumState,VacuumState,vacuumModel} from './vacuum';
 import {specVacuumMapEligible,vacuumPageEligible} from './vacuum-spec';
 import {CurtainMotion} from './curtain-motion';
-import {dailyActionLabel,dailyPanel,desktopActionShortcut} from './daily-scope';
+import {dailyPanel} from './daily-scope';
+import {actionFooter,footerButton} from './ui-kit/layout/action-footer';
+import {cardStack,controlRegion} from './ui-kit/layout/detail';
 import { capabilityCategory,resolveDeviceCapabilities,hasCapabilityCategory,validChoices } from './device-capabilities';
 import {audioBindings,audioDetailEligible,playbackBinding,speakerMetadataSupported,SpeakerState} from './speaker';
 import {BathHeaterState,bathHeaterModel} from './bath-heater';
@@ -62,7 +67,7 @@ import './ui/quiet-feedback.css';
 import { api } from './api';
 import { PropertyOperations,type PropertyReply } from './property-operations';
 import {cardActive,cardCaption,cardDisplay,cardReportedIntent} from './home-cards';
-import {RouterState,routerModel,routerPageEligible} from './router';
+import {RouterState,routerPageEligible,routerRefreshInterval} from './router';
 import {updateHomeShortcut} from './ui/home-shortcut';
 import type {HomeCardEntry,HomeCardIntent,HomeCardReport} from './types';
 import { icon, officialIcon } from './icons';
@@ -78,6 +83,7 @@ import {WasherCommands} from './washer-commands';
 import {WasherRuntimeCommands,washerHomeStatus,washerProgramsLocked,washerRuntimeHasDetail,type WasherRuntimeControl} from './washer-runtime';
 import { changeWasherDraft, isDryerPanel, newWasherDraft, washerDrums, washerProgramCatalog, type WasherConfigReport, type WasherDraft, type WasherProgram } from './washer';
 import { DeviceDrag } from './ui/device-drag';
+import {bindHorizontalSwipe} from './ui/touch-swipe';
 import { CardPress } from './ui/card-press';
 import { deviceGridCardId, deviceGridCardSelector, homeMonitorCardId, sizeDeviceGrid } from './ui/device-grid';
 import {cardSizeMenu,cardMenuKeys,showLargeCardChoice} from './ui/card-size-menu';
@@ -92,10 +98,10 @@ import {sensorDetailCategory,sensorDetailReadings} from './sensor-presentation';
 import {ScaleHistoryState} from './scale-history';
 import {FridgeCommands,fridgeModel,fridgeProfile,fridgeCurrent} from './fridge';
 import {applianceDetailCategory,cardSwitchPower,matchingPanel,simpleLivingDetail,unavailableApplianceDetail} from './appliance-details';
-import {curtainBindings,curtainExplicitlyPaused,curtainFeedback,curtainJourney,curtainMotorMeaning,curtainOpeningChoices,curtainOpeningLabels,curtainStatus} from './curtain-detail';
+import {curtainBindings,curtainExplicitlyPaused,curtainFeedback,curtainJourney,curtainMotorMeaning,curtainOpeningChoices,curtainOpeningLabels,curtainReportedTarget,curtainStatus} from './curtain-detail';
 import {windowOpenerRails} from './window-opener';
 import {clothesDryerPower} from './living-details';
-import {cookingCategory,cookingCommandAllowed,cookingPanel,type CookingCommand,type CookingView} from './cooking';
+import {cookingCategory,cookingCommandAllowed,cookingPanel,steamFryerModel,type CookingCommand,type CookingView} from './cooking';
 import type { CookingEditor } from './ui/cooking-page';
 import type { KitchenCycleView } from './ui/kitchen-page';
 import {kitchenCycleBindings,kitchenFanBindings} from './kitchen-controls';
@@ -104,30 +110,30 @@ import {DispenserCommands,dispenserModel,dispenserProfile,type DispenserView} fr
 import {DispenserReminders,type ReminderView} from './dispenser-reminders';
 import {DispenserSelfCheck} from './dispenser-selfcheck';
 import {DispenserSterilization,sterilizationState} from './dispenser-sterilization';
-import { dateKey } from './history';
 import { coercePropertyInput, displayValue, isSessionError, missingReadingText, normalizeError, reportedValueText, sameContext, writeUnsupportedReason } from './logic';
-import { climateBindings, controlReason, findProperty, isReadableValue, numericValue, hasObservedDeviceLayout, miotCategory, panelLayout, propertyReading, splitChildren } from './panel-layout';
+import { climateBindings, controlReason, findProperty, isReadableValue, numericValue, hasObservedDeviceLayout, panelLayout, propertyReading, splitChildren } from './panel-layout';
 import {airPurifierBindings,environmentCategory,fanDetailBindings,simpleClimateBindings,simpleClimateCategory} from './environment-controls';
 import {HomeScenesState,sceneRooms} from './home-scenes';
-import { readHomeInventory } from './home-inventory-read';
+import { cloudPaused, readHomeInventory } from './home-inventory-read';
 import {HomeScenesView,sceneShortcuts,sizeSceneShortcuts} from './ui/home-scenes-page';
 import {visibleSceneShortcuts,addSceneShortcuts,removeSceneShortcuts,type SceneShortcutLayout} from './scene-shortcut-preferences';
 import {sceneShortcutPicker,updateSceneShortcutPicker} from './ui/scene-shortcut-picker';
-import type { Action, AppError, Device, DeviceContext, DevicePanel, Home, HomeSnapshot, Json, Property, QrView, Service, SessionView, SensorHistory } from './types';
+import type { DirectCommand, AppError, Device, DeviceContext, DevicePanel, Home, HomeSnapshot, Json, Property, QrView, Service, SessionView, SensorHistory } from './types';
 
+import {chargingStationPage,isChargingStation} from './ui/charging-station';
 import { button, element, emptyState } from './ui/dom';
 import {enter,leave} from './ui/motion';
 import { deviceLoading,deviceOpeningStage,deviceUnavailableStage } from './ui/device-loading';
 import { preserveDeviceArtwork } from './ui/preserve-device-artwork';
 import {type LightColorTab} from './light-color';
-import {lightChannelBindings,lightingCategory} from './light-bindings';
+import {lightChannelBindings,lightPowerWithoutReading,lightingCategory} from './light-bindings';
 import type {AccountProfile} from './types';
 import { renderControl, type ControlNode } from './ui/controls';
-import { compilePanelDocument as compileFullPanelDocument, type ComponentNode, type DeviceUiResources, type PanelDocument } from './ui-schema';
+import { compilePanelDocument as compileFullPanelDocument, type DeviceUiResources, type PanelDocument } from './ui-schema';
 import type { PanelLayout } from './panel-layout';
 import { disposeHistoryCharts } from './ui/history-chart';
 import {setCurveMotionScope} from './ui/curve-motion';
-import { energySupported } from './energy';
+import { detailEnergySelection, hasMeter, meterOnlyCandidate } from './energy';
 import type { EnergyReport,EnergySelection } from './types';
 type LoginState = 'idle' | 'loading' | 'ready' | 'expired' | 'error';
 interface CardArrangement { sizes:Record<string,CardSize>; homeId: string; generation: number; roomId: string; original: string[]; order: string[]; all: string[]; selected: Set<string>; sceneOriginal:string[];sceneOrder:string[];sceneHidden:string[];sceneSelected:Set<string>;localOrderKey?:string }
@@ -207,6 +213,15 @@ function panelDisplayEqual(a: DevicePanel | undefined, b: DevicePanel | undefine
   }
   return true;
 }
+function updateClimateMode(panel: DevicePanel, mode: Property): DevicePanel {
+  return {
+    ...panel,
+    services: panel.services.map(service => service.siid !== mode.siid ? service : ({
+      ...service,
+      properties: service.properties.map(property => property.piid !== mode.piid ? property : mode),
+    })),
+  };
+}
 function parseOperationKey(key: string): [string, number, number] {
   const second = key.lastIndexOf('\n');
   const first = key.lastIndexOf('\n', second - 1);
@@ -227,9 +242,20 @@ export class App {
     });
   }
 
+  private readonly reportedPages=new WeakSet<HTMLElement>();
   constructor() {
     this.transport = api;
     this.root = document.querySelector<HTMLDivElement>('#app')!;
+    this.root.addEventListener('rendered-large-card',event=>{
+      const card=event.target as HTMLElement;
+      const did=card.dataset.deviceId;
+      const snapshot=this.snapshot;
+      if(snapshot&&did&&card.closest('.home-screen')){
+        const {homeId,generation}=snapshot;
+        void observeFeedback({target:{homeId,generation,did},layout:(event as CustomEvent).detail});
+      }
+    });
+
     this.scenes = new HomeScenesState({list:this.transport.homeScenes,run:this.transport.runHomeScene,panel:this.transport.devicePanel,history:this.transport.sensorHistory,write:(device,intent)=>this.writeSceneDevice(device,intent),refresh:()=>this.refreshVisibleState()},()=>this.updateHomeScenes(),error=>this.handleSessionError(error));
   }
 
@@ -262,6 +288,7 @@ export class App {
   private cameraCards=new Map<string,CameraCard>();
   private cameraGallery?:CameraGallery;
   private cameraHandoff?:CameraCardHandoff;
+  private cameraOpenGesture=false;
   private prepareOpeningCameraHandoff?:()=>CameraCardHandoff|undefined;
   private cameraCardsScheduled=false;
   private scheduleCameraCards():void {
@@ -309,10 +336,17 @@ export class App {
     if(this.templateCards!==state||this.disposed)return;
     for(const card of state.observed)if(!card.isConnected){state.observer?.unobserve(card);state.observed.delete(card);state.visible.delete(card);}
     const ids=this.context||this.settingsOpen||this.accountOpen||this.workPaused||!this.root.querySelector('.home-screen .device-grid')?[]:[...new Set([...state.visible].filter(c=>c.isConnected&&c.dataset.cardSize==='large'&&!c.querySelector('.camera-card-preview')).map(c=>c.dataset.deviceId!))].sort();
-    for(const [did,session]of state.sessions){session.setActive(ids.includes(did)&&!this.arrangement&&!this.drag.active);if(![...state.observed].some(c=>c.dataset.deviceId===did)&&!session.pendingCount){session.dispose();state.sessions.delete(did);}}
-    for(const[did,session]of this.switchGroups??[])session.setActive(!this.workPaused&&!this.context&&!this.settingsOpen&&[...state.visible].some(c=>c.isConnected&&c.dataset.deviceId===did));
+    const observed=new Set([...state.observed].map(c=>c.dataset.deviceId));
+    const visible=new Set([...state.visible].map(c=>c.dataset.deviceId));
+    const requested=new Set(ids);
+    const changed=new Set<string>();
+    for(const [did,session]of state.sessions){
+      if(session.setActive(requested.has(did)&&!this.arrangement&&!this.drag.active))changed.add(did);
+      if(!observed.has(did)&&!session.pendingCount){session.dispose();state.sessions.delete(did);}
+    }
+    for(const[did,session]of this.switchGroups??[])session.setActive(!this.workPaused&&!this.context&&!this.settingsOpen&&visible.has(did));
     if(this.workPaused)return;
-    this.updateCardPresentationViews();
+    if(changed.size)this.updateCardPresentationViews(changed);
     const snapshot=this.snapshot,key=JSON.stringify(ids);if(!snapshot||!ids.length){state.requestKey=key;return;}if(state.requestKey===key)return;
     if(state.pending){state.again=true;return;}state.pending=true;state.requestKey=key;
     try{const values=await this.transport.homeCardPresentations(snapshot.homeId,snapshot.generation,ids);if(this.templateCards!==state)return;
@@ -320,20 +354,22 @@ export class App {
       for(const did of ids){const device=this.deviceIndex.find(this.snapshot?.devices,did);if(!device)continue;
         const session=this.templateSession(device),update=updates.get(did);if(update)session?.acceptUpdate(update);else session?.unavailable();
       }
-      this.updateCardPresentationViews();
-    }catch(error){if(this.templateCards===state){for(const id of ids)state.sessions.get(id)?.unavailable();this.handleSessionError(normalizeError(error));this.updateCardPresentationViews();}}
+      this.updateCardPresentationViews(requested);
+    }catch(error){if(this.templateCards===state){for(const id of ids)state.sessions.get(id)?.unavailable();this.handleSessionError(normalizeError(error));this.updateCardPresentationViews(requested);}}
     finally{state.pending=false;if(state.again&&this.templateCards===state){state.again=false;this.scheduleCardPresentations();}}
   }
-  private updateCardPresentationViews():void{
+  private updateCardPresentationViews(requested?:ReadonlySet<string>):void{
     const state=this.templateCards;if(!state||this.workPaused)return;
     if(this.drag.active||this.sceneDrag.active){this.deferredRender=true;return;}
     for(const card of this.root.querySelectorAll<HTMLElement>('.device-grid > .device-card:not(.peripheral-card)')){
+      if(requested&&!requested.has(card.dataset.deviceId!))continue;
       const device=this.deviceIndex.find(this.snapshot?.devices,card.dataset.deviceId);if(!device)continue;const session=state.sessions.get(device.did);
       session?.setAccess(device.online&&!device.sharedReadOnly,device.online);
       session?.setExternalIntents(this.cardPropertyIntents(device.did));
       updateCardControls(card,session?.presentation,(id,value)=>session?.write(id,value),!this.arrangement&&!this.drag.active,
         this.homeCards?.statuses?.find(status=>status.did===device.did));
-      const caption=card.querySelector('.device-room'),text=this.deviceCardCaption(device);if(caption&&caption.textContent!==text)caption.textContent=text;
+      if(requested)settleCardTemplate(card);
+      updateDeviceCaption(card,this.deviceCardCaption(device));
     }
   }
   private acceptCardPresentationResult(result:CardControlResult):void {
@@ -408,6 +444,9 @@ export class App {
   private async openDesktopWidget(homeId:string,did:string,fullscreen=false,pluginId?:string):Promise<void>{
     const session=this.session;
     if(!session?.loggedIn||this.disposed||this.logoutBusy)return;
+    const peripheral=isPeripheralCardId(did);
+    if(peripheral!==!!pluginId||did.startsWith('@peripheral:')&&!peripheral)return;
+    if(peripheral)homeId=this.selectedHomeId??'';
     const device=this.currentDevice(),context=this.context;
     if(device&&monitorEligible(device)&&this.snapshot?.homeId===homeId&&sameContext(context,{homeId,generation:this.snapshot.generation,did})){
       if(fullscreen)this.enterWidgetCameraFullscreen();
@@ -420,24 +459,32 @@ export class App {
     }
     const request={homeId,did,fullscreen,session};
     this.widgetOpening=request;
+    this.feedbackGuide?.interrupt();
     const current=()=>this.widgetOpening===request&&this.session===session&&!this.disposed&&!this.logoutBusy;
     try{
       this.cancelStartupMonitor();this.closeDeviceMenu();this.clearPanel();this.settingsOpen=false;this.accountOpen=false;
+      if(peripheral&&pluginId){
+        if(this.monitorWall?.active)this.exitMonitor(false);
+        this.cameraGallery?.dispose();this.cameraGallery=undefined;
+        const enabled=()=>this.plugins.enabledPlugins.some(plugin=>plugin.manifest.id===pluginId);
+        if(!enabled()){this.render();return;}
+        this.openDevices(pluginId);
+        const room=this.roomId,tab=this.deviceRoomOpen;
+        const endpoint=()=>this.plugins.endpoints.find(item=>item.cardId===did&&item.pluginId===pluginId);
+        if(!endpoint())await this.plugins.scan();
+        if(!current()||!enabled()||this.settingsOpen||this.accountOpen||this.context||this.pluginDeviceId||
+           (this.selectedHomeId??'')!==homeId||this.roomId!==room||tab!==this.deviceRoomOpen||
+           this.monitorWall?.active||this.cameraGallery||this.arrangement)return;
+        const matched=endpoint();
+        if(matched&&this.peripheralPluginsInRoom().has(pluginId)){this.pluginDeviceId=matched.id;this.render();}
+        return;
+      }
       if(this.snapshot?.homeId!==homeId){
         if(!this.homes.some(h=>h.id===homeId))await this.loadHomes();
         if(!current()||!this.homes.some(h=>h.id===homeId))return;
         if(this.snapshot?.homeId!==homeId)await this.selectHome(homeId);
       }
       if(!current()||this.snapshot?.homeId!==homeId)return;
-      if(pluginId&&isPeripheralCardId(did)){
-        if(!this.plugins.enabledPlugins.some(plugin=>plugin.manifest.id===pluginId)){this.render();return;}
-        this.openDevices(pluginId);
-        if(!this.plugins.endpoints.some(endpoint=>endpoint.cardId===did))await this.plugins.scan();
-        if(!current()||this.settingsOpen||this.accountOpen||this.context)return;
-        const matched=this.plugins.endpoints.find(endpoint=>endpoint.cardId===did&&endpoint.pluginId===pluginId);
-        if(matched&&this.peripheralPluginsInRoom().has(pluginId)){this.pluginDeviceId=matched.id;this.render();}
-        return;
-      }
       const selected=this.snapshot.devices.find(device=>device.did===did);
       if(!selected)return;
       // From this point openPanel owns the route and rejects obsolete reads.
@@ -447,6 +494,7 @@ export class App {
       await opening;
     }finally{
       if(this.widgetOpening===request)this.widgetOpening=undefined;
+      this.feedbackGuide?.refresh();
     }
   }
   private disposed=false;
@@ -500,7 +548,7 @@ export class App {
   private starting = true;
   private region = 'cn';
   private loginState: LoginState = 'idle';
-  private loginError: AppError | undefined;
+  private loginRetryAt = 0;
   private qr: QrView | undefined;
   private loginEpoch = 0;
   private loginTimer: ReturnType<typeof setTimeout> | undefined;
@@ -508,6 +556,8 @@ export class App {
   private homesLoading = false;
   private homeContentLoading = false;
   private homeError: AppError | undefined;
+  private homeRetryAt = 0;
+  private retryDirectory = false;
   private homeInventoryRead?: AbortController;
   private selectedHomeId = '';
   private snapshot: HomeSnapshot | undefined;
@@ -518,6 +568,11 @@ export class App {
   private _router?: RouterState;
   private get router(): RouterState {
     return this._router ??= new RouterState(this.transport.routerOverview, () => { if (this.context) this.render(true); }, error => this.handleSessionError(error));
+  }
+
+  private async loadRouter(device: Device, context: DeviceContext): Promise<void> {
+    this.router.bind(context, device.model, JSON.stringify([this.session?.region, this.session?.userId]));
+    if (device.online) await this.router.load(context);
   }
 
 
@@ -555,8 +610,13 @@ export class App {
     return this._cooking ??= new ReportOperations<DevicePanel, CookingCommand>({
       read: context => this.transport.devicePanel(context),
       send: async (context, _panel, command) => {
-        const { action, inputs } = command;
-        const result = await this.submitPanelControl(context, () => this.transport.runAction(context, action.siid, action.aiid, inputs));
+        const { action, inputs, prepareMode, expectedMode } = command;
+        const result = await this.submitPanelControl(context, async () => {
+          if(prepareMode&&expectedMode!==undefined){
+            await this.transport.setProperty(context,prepareMode.siid,prepareMode.piid,expectedMode);
+          }
+          return this.transport.runAction(context, action.siid, action.aiid, inputs, undefined, expectedMode);
+        });
         return { report: result.panel, confirmed: result.verified };
       },
       validate: (panel, context) => { if (panel.did !== context.did || panel.model !== this.currentDevice()?.model || !cookingCategory(panel.specType)) throw { kind: 'protocol', message: '' }; },
@@ -575,7 +635,7 @@ export class App {
           phase === 'cooking' || phase === 'warming' || phase === 'scheduled';
       },
       interval: 5000,
-    }, () => { if (this.context && !this.cookingEditor.picker && !this.cookingEditor.confirmStop && !this.cookingEditor.reservation) this.render(true); }, error => this.handleSessionError(error));
+    }, () => { if (this.context && !this.cookingEditor.picker && !this.cookingEditor.confirmStop && !this.cookingEditor.reservation && !this.cookingEditor.recipeConfirmation) this.render(true); }, error => this.handleSessionError(error));
   }
   private cookingView:CookingView;
   private cookingEditor:CookingEditor={};
@@ -717,12 +777,24 @@ export class App {
   private logoutBusy = false;
   private homeRefreshTimer: ReturnType<typeof setTimeout> | undefined;
   private panelRefreshTimer: ReturnType<typeof setTimeout> | undefined;
+  private bedMotion?: import('./bed').BedPositionWatch;
   private panelDrafts = new Map<string, string>();
   private linkedPanels = new Map<string, DevicePanel>();
   private linkedErrors = new Map<string, string>();
   private accountOpen = false;
   private accountMenuOpen = false;
-  private application=new ApplicationSettingsController(()=>this.applicationChanged());
+  private feedback?:ReturnType<typeof import('./ui/device-feedback').openDeviceFeedback>;
+  private feedbackGuide?:FeedbackGuideController;
+  private application=new ApplicationSettingsController(()=>this.applicationChanged(),()=>{void this.showFeedback();});
+  private async showFeedback():Promise<void>{
+    const id=this.selectedHomeId,generation=this.snapshot?.generation,epoch=this.loginEpoch;
+    const {openDeviceFeedback}=await import('./ui/device-feedback');
+    if(!this.settingsOpen||this.disposed||this.feedback||this.loginEpoch!==epoch||this.selectedHomeId!==id||this.snapshot?.generation!==generation)return;
+    this.feedback=openDeviceFeedback(this.currentHome(),this.snapshot,
+      ()=>this.settingsOpen&&!this.disposed&&this.loginEpoch===epoch&&this.selectedHomeId===id&&this.snapshot?.generation===generation,
+      ()=>{this.feedback=undefined;});
+    this.feedbackGuide?.complete(false);
+  }
   private settingsRefreshPending=false;
   private startupMonitorTicket?:string|null;
   private startupRetry?:ReturnType<typeof setTimeout>;
@@ -787,7 +859,7 @@ export class App {
   private uiNotice: Notice | undefined;
   // Model/category routing and visual implementation are separate. These local
   // adapters preserve previously compared device layouts; the schema compiler
-  // supplies the generic page and verified standard custom-property additions.
+  // supplies generic pages and labels for existing standard controls.
   private readonly deviceVisualAdapters: Partial<Record<PanelLayout, (device: Device) => HTMLElement>> = {
     switch: device => this.renderSwitchPage(device),
     light: device => this.renderLightPage(device, false),
@@ -802,12 +874,13 @@ export class App {
 
   async start(startupMonitorTicket:Promise<string|null>=Promise.resolve(null)): Promise<void> {
     this.render();
+    // Device feedback onboarding guide is intentionally disabled on this personal fork.
     // Start the two independent local reads while native event listeners bind.
     const sessionRead=this.transport.session().then(session=>({session}),error=>({error}));
     const applicationRead=isTauri()?this.application.load():undefined;
     if(isTauri())void this.plugins.loadInstalled();
     window.addEventListener('pagehide',()=>{
-      this.disposed=true;this.plugins.setView();this.application.dispose();this.disposeCardPresentations();this.lifetime.abort();++this.loginEpoch;++this.homeEpoch;
+      this.disposed=true;this.feedbackGuide?.dispose();this.feedback?.close();this.plugins.setView();this.application.dispose();this.disposeCardPresentations();this.lifetime.abort();++this.loginEpoch;++this.homeEpoch;
       this.cancelHomeInventoryRead();
       for(const timer of [this.loginTimer,this.homeRefreshTimer,this.panelRefreshTimer,this.stateTimer,this.idleHeartbeat,this.uiResourcesRefreshTimer])clearTimeout(timer);
       this.monitorWall?.close();this.clearPanel();this.resetLocalView();this.devicePreviewCache.clear();disposeHistoryCharts();
@@ -852,6 +925,7 @@ export class App {
     window.addEventListener('resize',()=>{this.closeDeviceMenu();this.cardPress.clear();this.drag.cancel();this.sceneDrag.cancel();for(const grid of this.root.querySelectorAll<HTMLElement>('.device-grid'))sizeDeviceGrid(grid);for(const host of this.root.querySelectorAll<HTMLElement>('.home-screen .scene-shortcuts'))sizeSceneShortcuts(host);},{signal:this.lifetime.signal});
     document.addEventListener('click',event=>{
       const target=event.target;if(!(target instanceof Element))return;
+      if(this.feedbackGuide?.contains(target))return;
       if(this.deviceMenu&&!target.closest('.device-context-menu')){this.closeDeviceMenu();return;}
       if(this.accountMenuOpen&&!target.closest('.account-menu,.home-account')){this.accountMenuOpen=false;this.render();return;}
       if(this.homeMenuOpen&&!target.closest('.home-menu,.home-title')){this.homeMenuOpen=false;this.render();return;}
@@ -866,6 +940,7 @@ export class App {
         if(items.length&&(!items.includes(document.activeElement as HTMLElement)||(event.shiftKey?document.activeElement===items[0]:document.activeElement===items.at(-1)))){event.preventDefault();(event.shiftKey?items.at(-1)!:items[0]).focus();}
       }
       if (event.key === 'Escape') {
+        if(this.feedback)return;
         if(this.currentDevice()?.model===dispenserModel){
           if(this.dispenserReminderView.picker||this.dispenserReminderView.confirmation){this.dispenserReminderView.picker=undefined;this.dispenserReminderView.confirmation=undefined;this.render(true);return;}if(this._dispenserSelfCheck?.confirming){this._dispenserSelfCheck.confirming=false;this.render(true);return;}if(this._dispenserSterilization?.confirming){this._dispenserSterilization.confirming=false;this.render(true);return;}
           if(this.dispenserView.picker||this.dispenserView.discard){this.dispenserView.picker=undefined;this.dispenserView.discard=false;this.render(true);return;}
@@ -882,6 +957,7 @@ export class App {
         else if(this.fryerView.picker){this.fryerView.picker=undefined;this.render(true);}
         else if(this.fryerView.confirmation){this.fryerView.confirmation=undefined;this.render(true);}
         else if(this.fryerView.draft){this.fryerView.draft=undefined;this.render(true);}
+        else if(this.cookingEditor.recipeConfirmation){this.cookingEditor.recipeConfirmation=undefined;this.render(true);}
         else if(this.cookingEditor.picker||this.cookingEditor.confirmStop||this.cookingEditor.reservation){this.cookingEditor={};this.render(true);}
         else if(this.cookingView){this.cookingView=undefined;this.render();}
         else if(this.kitchenCycleView)this.root.querySelector<HTMLButtonElement>('.device-page-header .page-icon-button')?.click();
@@ -902,7 +978,7 @@ export class App {
       if('error' in sessionResult)throw sessionResult.error;
       this.session = sessionResult.session;
       this.region = this.session.region;
-    } catch (error) { this.loginError = normalizeError(error); }
+    } catch (error) { showToast(document.body,normalizeError(error).message,false); }
     if(this.startupMonitorTicket===undefined)this.startupMonitorTicket=this.session?.loggedIn?ticket:null;
     this.starting = false;
     this.render();
@@ -979,6 +1055,7 @@ export class App {
 
   private handleSessionError(error: AppError): void {
     if (!this.session?.loggedIn || !isSessionError(error)) return;
+    this.feedbackGuide?.interrupt();
     this.cancelStartupMonitor();
     const wasMonitoring=this.monitorRunning||this.monitorWall?.active;
     this.region = this.session?.region ?? this.region;
@@ -988,11 +1065,12 @@ export class App {
     if (this.homeRefreshTimer) clearTimeout(this.homeRefreshTimer);
     this.loginTimer = undefined; this.homeRefreshTimer = undefined;
     this.clearPanel(); this.panelRefreshTimer = undefined;
-    void this.application.load();this.session = undefined; this.accountProfile=undefined;this.profileError=false;this.homes = []; this.snapshot = undefined; this.selectedHomeId = '';
+    void this.application.load();this.session = undefined; this.accountProfile=undefined;this.profileError=false;this.homes = []; this.feedback?.close();clearFeedbackCamera();this.snapshot = undefined; this.selectedHomeId = '';
     this.homesLoading = false; this.homeBusy = false; this.homeError = undefined;
     this.roomId = '*'; this.homeMenuOpen = false; this.resetLocalView();
     this.accountOpen = false; this.logoutBusy = false; this.uiNotice = undefined;
-    this.qr = undefined; this.loginError = error; this.loginState = 'error'; this.starting = false;
+    this.qr = undefined; this.loginState = 'error'; this.starting = false;
+    this.homeRetryAt = this.loginRetryAt = 0;
     // The backend has already invalidated this session. Rendering immediately
     // is necessary because old async operations must now fail their epoch
     // guards and therefore cannot be relied on to render from their finally.
@@ -1002,6 +1080,7 @@ export class App {
       if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});
     }
     this.render();
+    showToast(document.body,error.message,false);
   }
 
   private syncPluginView(){
@@ -1141,10 +1220,7 @@ export class App {
     this.syncPluginView();
     if(hadDetail||home&&home.dataset.mountScope!==this.homeMountScope()){this.render();return;}
     const content=home?.querySelector<HTMLElement>('.home-content');
-    if(!home||!content){
-      if(!this.session?.loggedIn&&this.root.querySelector('.login-screen'))this.render();
-      return;
-    }
+    if(!home||!content)return;
     this.updateRoomTabs(home);
     if(!this.deviceRoomOpen&&this.roomId==='@scenes')return;
     let grid=content.querySelector<HTMLElement>(':scope > .device-grid');
@@ -1190,6 +1266,8 @@ export class App {
   }
 
   private render(deviceOnly=false): void {
+    this.feedbackGuide?.refresh();
+    if(this.feedback&&!this.feedback.current())this.feedback.close();
     if(this.disposed)return;
     if(this.monitorSettingsReorder?.engaged&&this.settingsOpen&&this.settingsView.category==='monitor'){
       this.settingsRefreshPending=true;return;
@@ -1338,6 +1416,13 @@ export class App {
     const homeScrollView=this.root.querySelector('.home-screen');if(homeScrollView)homeScrollView.scrollTop=homeScroll;
     const roomStrip=this.root.querySelector('.room-tabs');if(roomStrip)roomStrip.scrollLeft=roomsScroll;
     const devicePage=this.root.querySelector<HTMLElement>('.device-page');
+    if(this.context&&devicePage&&!this.reportedPages.has(devicePage)&&!devicePage.classList.contains('device-page-loading')){
+      const name=devicePage.dataset.presentationTemplate??(devicePage.matches('.page-washer')?'washer':undefined);
+      const template=name==='unavailable'||devicePage.querySelector('.device-unavailable-content')?'unsupported':name==='doorbell-cloud-playback'?'doorbell-cloud':
+        devicePage.querySelector('[data-reference-kind="standard-capability"]')?'category-page':
+        devicePage.querySelector('.generic-functions .schema-panel')?'schema-panel':name;
+      if(template){this.reportedPages.add(devicePage);void observeFeedback({target:{...this.context},template});}
+    }
     if(devicePage){devicePage.setAttribute('role','dialog');devicePage.setAttribute('aria-modal','true');devicePage.tabIndex=-1;}
     if (this.accountOpen) this.root.append(this.renderAccount());
     if (this.deviceMenu&&!this.context&&!this.settingsOpen) this.root.append(this.renderDeviceMenu());
@@ -1363,16 +1448,32 @@ export class App {
   }
 
   private renderLogin(): HTMLElement {
-    return loginPage({qrState:this.loginState,qr:this.qr,error:this.loginError,
+    return loginPage({qrState:this.loginState,qr:this.qr,
       startQr:()=>{void this.startLogin();},cancelQr:()=>{void this.cancelLogin();},
-      region:this.region,regions,selectRegion:region=>{this.region=region;this.render();},
-      openDevices:this.plugins.enabledPlugins.some(plugin=>plugin.manifest.devices.length)?()=>this.openDevices():undefined});
+      region:this.region,regions,selectRegion:region=>{this.region=region;this.render();}});
+  }
+
+  private loginFailed(error?: unknown): void {
+    const failure=error===undefined ? undefined : normalizeError(error);
+    this.qr=undefined;
+    this.loginState=failure?'error':'expired';
+    this.loginRetryAt=Date.now()+(failure?.retryAfterSeconds??0)*1000;
+    this.render();
+    if(failure?.kind!=='staleContext')showToast(document.body,failure?.message??'The QR code expired. Please get a new one.',false);
+  }
+
+  private coolingDown(until:number):boolean {
+    const seconds=Math.ceil((until-Date.now())/1000);
+    if(seconds<=0)return false;
+    showToast(document.body,`Please retry in ${seconds} seconds.`,false);
+    return true;
   }
 
   private async startLogin(): Promise<void> {
+    if(this.disposed||this.loginState==='loading'||this.coolingDown(this.loginRetryAt))return;
     const epoch = ++this.loginEpoch;
     if (this.loginTimer) clearTimeout(this.loginTimer);
-    this.qr = undefined; this.loginError = undefined; this.loginState = 'loading'; this.render();
+    this.qr = undefined; this.loginState = 'loading'; this.render();
     try {
       const qr = await this.transport.startLogin(this.region);
       if (epoch !== this.loginEpoch) { void this.transport.cancelLogin(qr.attemptId).catch(() => undefined); return; }
@@ -1380,7 +1481,7 @@ export class App {
       this.scheduleLoginPoll(epoch, qr.attemptId);
     } catch (error) {
       if (epoch !== this.loginEpoch) return;
-      this.loginState = 'error'; this.loginError = normalizeError(error); this.render();
+      this.loginFailed(error);
     }
   }
 
@@ -1393,7 +1494,7 @@ export class App {
     if (epoch !== this.loginEpoch || this.loginState !== 'ready') return;
     const expiresAt = this.qr?.expiresAt;
     if (expiresAt && (expiresAt < 1e12 ? expiresAt * 1000 : expiresAt) <= Date.now()) {
-      this.loginState = 'expired'; this.render(); void this.transport.cancelLogin(attemptId).catch(() => undefined); return;
+      this.loginFailed(); void this.transport.cancelLogin(attemptId).catch(() => undefined); return;
     }
     try {
       const result = await this.transport.pollLogin(attemptId);
@@ -1405,47 +1506,54 @@ export class App {
         this.session = session; this.qr = undefined; this.loginState = 'idle';
         this.accountProfile=undefined;this.profileError=false;void this.loadAccountProfile();
         ++this.loginEpoch; this.render(); await this.application.load(); await this.loadHomes();
-      } else if (result.status === 'expired') { this.loginState = 'expired'; this.render(); }
+      } else if (result.status === 'expired') { this.loginFailed(); }
       else this.scheduleLoginPoll(epoch, attemptId);
     } catch (error) {
       if (epoch !== this.loginEpoch) return;
-      this.loginState = 'error'; this.loginError = normalizeError(error); this.render();
+      this.loginFailed(error);
       void this.transport.cancelLogin(attemptId).catch(() => undefined);
     }
   }
 
   private async cancelLogin(): Promise<void> {
-    ++this.loginEpoch; if (this.loginTimer) clearTimeout(this.loginTimer);
+    const epoch=++this.loginEpoch; if (this.loginTimer) clearTimeout(this.loginTimer);
     const attemptId = this.qr?.attemptId;
-    this.qr = undefined; this.loginState = 'idle'; this.loginError = undefined; this.render();
+    this.qr = undefined; this.loginState = 'idle'; this.render();
     if (attemptId) {
       try { await this.transport.cancelLogin(attemptId); }
-      catch (error) { this.loginError = normalizeError(error); this.render(); }
+      catch (error) {
+        if(epoch===this.loginEpoch&&!this.disposed)showToast(document.body,normalizeError(error).message,false);
+      }
     }
   }
 
   private cancelStartupMonitor():void{
     if(this.startupMonitorTicket===null)return;
     this.startupMonitorTicket=null;
+    this.feedbackGuide?.refresh();
     clearTimeout(this.startupRetry);this.startupRetry=undefined;
     if(isTauri())void invoke('desktop_cancel_startup_monitor').catch(()=>{});
   }
   private finishStartupMonitor(ticket:string):void{
-    if(this.startupMonitorTicket===ticket)this.startupMonitorTicket=null;
+    if(this.startupMonitorTicket===ticket){
+      this.startupMonitorTicket=null;
+      this.feedbackGuide?.refresh();
+    }
   }
-  private async loadStartupHomes(ticket:string,target:StartupMonitorTarget):Promise<void>{
-    await this.loadHomes('homeId' in target?target.homeId:undefined);
+  private async loadStartupHomes(ticket:string,target:StartupMonitorTarget,automatic=false):Promise<void>{
+    await this.loadHomes('homeId' in target?target.homeId:undefined,false,automatic);
     if(this.startupMonitorTicket!==ticket||this.disposed||!this.session?.loggedIn)return;
     if('homeId' in target&&target.homeId===SHARED_DEVICES_HOME_ID&&!this.homes.some(home=>home.id===target.homeId)&&!this.homeError){
       this.finishStartupMonitor(ticket);
       return;
     }
+    if(!this.snapshot&&cloudPaused(this.homeError)){this.finishStartupMonitor(ticket);return;}
     if(!this.snapshot&&this.homeError?.retryable){
       const epoch=this.homeEpoch;
       this.startupRetry=setTimeout(()=>{
         if(epoch!==this.homeEpoch||this.startupMonitorTicket!==ticket||this.disposed||this.logoutBusy)return;
         if(this.backgroundPaused())this.cancelStartupMonitor();
-        else void this.loadStartupHomes(ticket,target);
+        else void this.loadStartupHomes(ticket,target,true);
       },20_000);
       return;
     }
@@ -1482,6 +1590,7 @@ export class App {
     if(wasBackground)this.syncWindowPolling();
     if(action==='settings'){this.cancelStartupMonitor();this.settingsView=createSettingsViewState();this.monitorSettingsReturn=undefined;this.settingsOpen=true;this.clearPanel();this.render();await this.application.load();return;}
     if(action==='monitor'){
+      this.feedbackGuide?.interrupt();
       this.cancelStartupMonitor();
       const session=this.session,epoch=++this.monitorStartEpoch;
       await this.application.load();
@@ -1502,44 +1611,96 @@ export class App {
     return this.homeInventoryRead.signal;
   }
 
-  private async loadHomes(startupHome?:string): Promise<void> {
+  private inventoryFailed(failure:AppError, directory=false, automatic=false):void {
+    if(isSessionError(failure)){this.handleSessionError(failure);return;}
+    this.homeError=failure;
+    this.retryDirectory=directory;
+    this.homeRetryAt=Date.now()+(failure.retryAfterSeconds??0)*1000;
+    if(cloudPaused(failure)){
+      clearTimeout(this.stateTimer);this.stateTimer=undefined;
+      clearTimeout(this.homeRefreshTimer);this.homeRefreshTimer=undefined;
+    }
+    if(!automatic&&failure.kind!=='staleContext')showToast(document.body,failure.message,false);
+    if(!this.snapshot||this.settingsOpen)this.render();
+    else this.syncInventoryRetry();
+  }
+
+  private retryInventory():void {
+    if(this.homeBusy||this.homesLoading||this.coolingDown(this.homeRetryAt))return;
+    if(this.retryDirectory||!this.selectedHomeId)void this.loadHomes(undefined,true);
+    else if(this.snapshot)void this.refreshDevices();
+    else void this.selectHome(this.selectedHomeId,false,true);
+  }
+
+  private syncInventoryRetry():void {
+    const top=this.root.querySelector<HTMLElement>('.home-topbar');
+    if(!top)return;
+    const retry=top.querySelector('.home-retry');
+    if(!this.snapshot||!this.homeError||this.deviceRoomOpen){retry?.remove();return;}
+    if(!retry)top.querySelector('.home-account')?.before(this.inventoryRetryButton());
+  }
+
+  private inventoryRetryButton():HTMLButtonElement {
+    const retry=button('','home-retry button button-small button-secondary',()=>this.retryInventory(),'refresh');
+    retry.setAttribute('aria-label','Retry');
+    return retry;
+  }
+
+  private async loadHomes(startupHome?:string,manual=false,automatic=false): Promise<void> {
     const session = this.session;
     if (!session?.loggedIn || this.disposed || this.logoutBusy) return;
     const epoch = ++this.homeEpoch;
     const signal = this.beginHomeInventoryRead();
     this.homesLoading = true; this.homeContentLoading = false; this.homeBusy = false;
-    this.homeError = undefined; this.render();
+    if(!this.snapshot){this.homeError=undefined;this.render();}
     try {
-      const homes = await readHomeInventory(() => this.transport.listHomes(), signal);
+      const homes = await readHomeInventory(() => this.transport.listHomes(manual), signal);
       if (epoch !== this.homeEpoch || this.session !== session) return;
       this.homes = homes; this.homesLoading = false;
       const homeId=preferredHome(homes,this.session,this.selectedHomeId,this.startupMonitorTicket?startupHome:undefined);
-      if (homeId) await this.selectHome(homeId);
-      else { this.selectedHomeId = ''; this.snapshot = undefined; this.render(); }
+      if (homeId) await this.selectHome(homeId,false,manual,automatic);
+      else {
+        this.selectedHomeId='';this.feedback?.close();clearFeedbackCamera();
+        this.snapshot=undefined;this.homeError=undefined;this.homeRetryAt=0;
+        this.clearPanel();this.resetLocalView(this.settingsOpen);this.render();
+      }
     } catch (error) {
       if (epoch !== this.homeEpoch || signal.aborted) return;
       const failure = normalizeError(error);
-      this.homesLoading = false; this.homeError = failure; this.handleSessionError(failure); this.render();
+      this.homesLoading=false;
+      this.inventoryFailed(failure,true,automatic);
       if (this.snapshot) this.scheduleHomeRefresh();
     }
   }
 
   private pendingHomeChoice?:{session:SessionView;homeId:string};
-  private async selectHome(homeId: string, userChoice=false): Promise<void> {
+  private async selectHome(homeId: string, userChoice=false, manual=userChoice, automatic=false): Promise<void> {
     const session=this.session;
     if (!session?.loggedIn || this.disposed || this.logoutBusy) return;
     if(userChoice)this.cancelStartupMonitor();
+    if(manual&&this.coolingDown(this.homeRetryAt)){
+      if(userChoice)this.render();
+      return;
+    }
+    if(this.snapshot?.homeId===homeId&&this.selectedHomeId===homeId){
+      if(userChoice)this.render();
+      await this.refreshDevices(automatic,manual);
+      return;
+    }
     const epoch = ++this.homeEpoch;
     const signal = this.beginHomeInventoryRead();
     this.homesLoading = false;
     if(userChoice)this.pendingHomeChoice={session,homeId};
     else if(this.pendingHomeChoice?.session!==session||this.pendingHomeChoice?.homeId!==homeId)this.pendingHomeChoice=undefined;
     const preserveSettings=!userChoice&&this.settingsOpen&&(!this.selectedHomeId||this.selectedHomeId===homeId);
-    this.widgetIntents.clear();this.selectedHomeId = homeId; this.snapshot = undefined; this.homeBusy = true;
+    // Local devices can already be open while the first household is still being discovered.
+    const preserveDeviceRoom=!userChoice&&!this.selectedHomeId&&this.deviceRoomOpen;
+    this.widgetIntents.clear();this.selectedHomeId = homeId; this.feedback?.close();clearFeedbackCamera();this.snapshot = undefined; this.homeBusy = true;
     this.resetLocalView(preserveSettings); this.homeContentLoading = true; this.homeScrollTop=0;
-    this.homeError = undefined; this.roomId = '*'; this.clearPanel(); this.render();
+    this.deviceRoomOpen=preserveDeviceRoom;
+    this.homeError = undefined; this.homeRetryAt=0; this.roomId = '*'; this.clearPanel(); this.render();
     try {
-      const snapshot = await readHomeInventory(() => this.transport.selectHome(homeId), signal);
+      const snapshot = await readHomeInventory(() => this.transport.selectHome(homeId,manual), signal);
       if (epoch !== this.homeEpoch || this.selectedHomeId !== homeId || this.session !== session) return;
       if (snapshot.homeId !== homeId) throw new Error('The home data did not match. Please choose the home again.');
       if(this.pendingHomeChoice?.session===session&&this.pendingHomeChoice.homeId===homeId){rememberHome(session,homeId);this.pendingHomeChoice=undefined;}
@@ -1554,12 +1715,17 @@ export class App {
       if(this.preferences.view?.splitSwitches&&snapshot.devices.some(device=>device.controlServiceId!=null))await this.loadHomeCards();
       if(epoch!==this.homeEpoch||this.selectedHomeId!==homeId)return;
       this.homeContentLoading = false; this.homeBusy = false; this.render();
-      void this.refreshVisibleState();
+      if(snapshot.cloudPause)this.inventoryFailed(snapshot.cloudPause,false,automatic);
+      else{
+        if(!automatic&&snapshot.orderNotice&&!this.preferencesError)showToast(document.body,snapshot.orderNotice,false);
+        void this.refreshVisibleState();
+      }
       this.scheduleHomeRefresh();
     } catch (error) {
       if (epoch !== this.homeEpoch || signal.aborted) return;
       const failure = normalizeError(error);
-      this.homeContentLoading = false; this.homeBusy = false; this.homeError = failure; this.handleSessionError(failure); this.render();
+      this.homeContentLoading=false;this.homeBusy=false;
+      this.inventoryFailed(failure,false,automatic);
     }
   }
 
@@ -1568,7 +1734,7 @@ export class App {
     if(this.dispenserView.page!=='home'||this.dispenserView.picker||this.dispenserView.discard||this._dispenserSterilization?.pending||this._dispenserSelfCheck?.pending)return true;
     if(this._fridgeCommands?.pending)return true;
     if(this.airerView.page!=='home'||this._airerCommands?.pending)return true;
-    if(this.fryerView.draft||this.fryerView.picker||this._fryer?.pending||this.cookingEditor.picker||this.cookingEditor.confirmStop||this.cookingEditor.reservation)return true;
+    if(this.fryerView.draft||this.fryerView.picker||this._fryer?.pending||this.cookingEditor.picker||this.cookingEditor.confirmStop||this.cookingEditor.reservation||this.cookingEditor.recipeConfirmation)return true;
     if(this._washerRuntimeCommands?.pending||this.washerRuntimeConfirmation)return true;
     return !!this.arrangement || this.drag.active || this.settingsOpen || !!this.washerDraft || !!this._washerCommands?.pending || this.preferences.pendingCount>0 || this.controlBusy || this.panelDrafts.size > 0 || !!this.root.querySelector('.device-page [data-interacting="true"],.room-tabs[data-tab-gesture]') || document.activeElement instanceof HTMLInputElement&&document.activeElement.type!=='range' || !ignoreButtonFocus&&document.activeElement instanceof HTMLButtonElement;
   }
@@ -1578,11 +1744,12 @@ export class App {
     if(this.disposed)return;
     this.scheduleVisibleState();
     if (this.homeRefreshTimer) clearTimeout(this.homeRefreshTimer);
-    if (this.backgroundPaused() || !this.session?.loggedIn || !this.snapshot) return;
+    if (this.backgroundPaused() || !this.session?.loggedIn || !this.snapshot || this.homeError?.kind==='clientWithdrawn') return;
+    const interval=resumed?remainingRefreshDelay(this.homeInventoryReadAt,30_000):30_000;
     this.homeRefreshTimer = setTimeout(() => {
       if (this.editing(true) || this.homeBusy || this.context || this.settingsOpen || this.monitorWall?.active) this.scheduleHomeRefresh();
       else void this.refreshDevices(true);
-    },resumed?remainingRefreshDelay(this.homeInventoryReadAt,30_000):30_000);
+    },Math.min(2_147_483_647,Math.max(interval,this.homeRetryAt-Date.now())));
   }
   private stateTimer?:ReturnType<typeof setTimeout>;
   private stateDelay=10_000;
@@ -1615,6 +1782,7 @@ export class App {
     this.scheduleVisibleState(0);
   }
   private scheduleVisibleState(delay=this.stateDelay):void{
+    if(this.homeError?.kind==='clientWithdrawn')return;
     if(this.stateTimer||this.disposed||this.backgroundPaused()||!this.snapshot||!this.session?.loggedIn||this.context||this.deviceRoomOpen||this.settingsOpen||this.accountOpen||this.monitorWall?.active)return;
     this.stateTimer=setTimeout(async()=>{
       this.stateTimer=undefined;
@@ -1634,7 +1802,7 @@ export class App {
         this.stateDelay=10_000;
       }catch{this.stateDelay=Math.min(30000,this.stateDelay*2);}
       finally{this.scheduleVisibleState();}
-    },delay);
+    },Math.min(2_147_483_647,Math.max(delay,this.homeRetryAt-Date.now())));
   }
 
   private resourcePaused=false;private workPaused=false;private resourceCardsPending=false;private resourceRevisions=new ResourceRevisions();
@@ -1662,6 +1830,8 @@ export class App {
   }
   private syncWindowPolling():void{
     const paused=this.backgroundPaused();
+    if(paused)this.feedbackGuide?.interrupt();
+    else this.feedbackGuide?.refresh();
     if(paused!==this.workPaused){
       this.workPaused=paused;setVisualWorkPaused(this.root,paused);backgroundWork.setPaused(paused);
       this.scheduleCardPresentations();this.scheduleCameraCards();
@@ -1692,6 +1862,7 @@ export class App {
 
   private applicationChanged():void{
     if(this.disposed)return;
+    this.feedbackGuide?.refresh();
     this.syncMonitorOrderAccount();
     if(this.monitorWall?.active)this.monitorWall.setSplitLenses(this.application.data?.desktopOptions.monitorSplitLenses===true);
     if(!this.settingsOpen)return;
@@ -1816,43 +1987,86 @@ export class App {
     return this.currentDevice()?.model===dispenserModel&&this.dispenserView.page==='sterilization'&&!this._dispenserSterilization?.blocked&&!this._dispenserSterilization?.confirming&&!this._dispenserCommands?.pending&&!this.controlBusy&&this.propertyOps.pendingCount===0;
   }
   private observingSelfCheck():boolean{return this.currentDevice()?.model===dispenserModel&&this.dispenserView.page==='selfcheck'&&!this._dispenserSelfCheck?.blocked&&!this._dispenserSelfCheck?.confirming&&!this._dispenserCommands?.pending&&!this.controlBusy&&this.propertyOps.pendingCount===0;}
+  private followBedMotion(context:DeviceContext,epoch:number):void {
+    if(!cachedDetailViews||epoch!==this.panelEpoch||!sameContext(context,this.context)||!this.panel||
+      !cachedDetailViews.bedControls(this.panel).axes.length)return;
+    this.bedMotion=new cachedDetailViews.BedPositionWatch();
+    this.schedulePanelRefresh();
+  }
   private schedulePanelRefresh(resumed=false): void {
     if(this.disposed)return;
     if (this.panelRefreshTimer) clearTimeout(this.panelRefreshTimer);
-    if (this.backgroundPaused() || this.openingDevice || this.detailViewsFailed || !this.context || !this.panel || this.settingsOpen || this.accountOpen || this.monitorWall?.active) return;
+    const bedDelay=this.bedMotion?.delay();
+    if(bedDelay===undefined)this.bedMotion=undefined;
+    if (this.backgroundPaused() || this.openingDevice || this.detailViewsFailed || !this.context || this.settingsOpen || this.accountOpen || this.monitorWall?.active) return;
     const device=this.currentDevice();
-    if(vacuumPageEligible(device,this.panel)||device?.model!==airerModel&&airerPageEligible(device,this.panel))return;
+    if (device && routerPageEligible(device, this.panel) && this._router) {
+      if (this._router.error?.retryable === false) return;
+      const context = this.context;
+      const epoch = this.panelEpoch;
+      this.panelRefreshTimer = setTimeout(async () => {
+        if (epoch !== this.panelEpoch || !sameContext(context, this.context) || this.backgroundPaused() || this.settingsOpen || this.accountOpen || this.monitorWall?.active) return;
+        const current = this.currentDevice();
+        if (current && routerPageEligible(current, this.panel)) await this.loadRouter(current, context);
+        if (epoch === this.panelEpoch && sameContext(context, this.context)) this.schedulePanelRefresh();
+      }, resumed ? remainingRefreshDelay(this._router.readAt, routerRefreshInterval) : routerRefreshInterval);
+      return;
+    }
+    if (!this.panel) return;
+    if(vacuumPageEligible(device,this.panel)||airerPageEligible(device,this.panel))return;
     if(device?.model!==fryerModel&&this._cooking?.actual&&cookingCategory(this.panel.specType))return;
     const purifierStatus=!!device&&applianceDetailCategory(device,this.panel)==='water-purifier';
     const ordinary=purifierStatus||!!device&&!dedicatedPage(device.model)&&!washerPageEligible(device,this.panel)&&!cameraPageEligible(device);
-    const interval=this.curtainMotion.moving||[...this.windowOpenerMotions.values()].some(motion=>motion.moving)
-      ||this.observingSelfCheck()||this.observingSterilization()&&this.panel?.dispenser?.status===4?2_000:purifierStatus?3_000:ordinary?5_000:10_000;
+    // Keep reading late motor updates after the fast polling window. A focused
+    // mode button isn't a draft, but an active slider interaction still is.
+    const posture=['bed','mattress'].includes(capabilityCategory(this.panel.specType)??'');
+    const passiveFocus=posture||this.panelIsCached&&steamFryerModel(this.panel)||this.kitchenCycleView==='runtime';
+    const interval=bedDelay??(this.curtainMotion.moving||[...this.windowOpenerMotions.values()].some(motion=>motion.moving)
+      ||this.observingSelfCheck()||this.observingSterilization()&&this.panel?.dispenser?.status===4?2_000:purifierStatus?3_000:ordinary?5_000:10_000);
     this.panelRefreshTimer = setTimeout(() => {
-      if (this.settingsOpen||this.accountOpen||this.monitorWall?.active||this.editing(this.kitchenCycleView==='runtime')&&!this.observingSterilization()&&!this.observingSelfCheck() || this._washerRuntimeCommands?.pending || this.washerRuntimeConfirmation || this.panelLoading || !this.currentDevice()?.online) this.schedulePanelRefresh();
-      else void this.readProperties(true,ordinary);
+      if (this.settingsOpen||this.accountOpen||this.monitorWall?.active||this.editing(passiveFocus)&&!this.observingSterilization()&&!this.observingSelfCheck() || this._washerRuntimeCommands?.pending || this.washerRuntimeConfirmation || this.panelLoading || !this.currentDevice()?.online) this.schedulePanelRefresh();
+      else void this.readProperties(true,ordinary||posture);
     }, resumed?remainingRefreshDelay(this.panelReadAt,interval):interval);
   }
 
-  private async refreshDevices(automatic = false): Promise<void> {
+  private async refreshDevices(automatic = false, manual = !automatic): Promise<void> {
     if (automatic&&this.backgroundPaused() || !this.snapshot || this.homeBusy) return;
     const { homeId, generation } = this.snapshot;
     const epoch = this.homeEpoch;
     this.homeBusy = true;
-    if(!automatic){this.homeError=undefined;this.render();}
     try {
-      const snapshot = await this.transport.refreshDevices(homeId, generation);
+      const snapshot = await this.transport.refreshDevices(homeId, generation, manual);
       if (epoch !== this.homeEpoch || this.snapshot?.homeId !== homeId || this.snapshot.generation !== generation) return;
       if (snapshot.homeId !== homeId || snapshot.generation !== generation) throw new Error('The home data has changed. Please choose the home again.');
       const previous=this.snapshot;this.snapshot = snapshot; this.homeBusy = false;
+      if(snapshot.cloudPause)this.inventoryFailed(snapshot.cloudPause,false,automatic);
+      else if(this.homeError){
+        this.homeError=undefined;this.homeRetryAt=0;this.retryDirectory=false;
+        this.syncInventoryRetry();
+      }
+      if(!automatic&&!snapshot.cloudPause&&snapshot.orderNotice)showToast(document.body,snapshot.orderNotice,false);
+      if (this._router && this.context) {
+        const activeDevice = this.currentDevice();
+        if (activeDevice && routerPageEligible(activeDevice, this.panel)) {
+          const prior = previous.devices.find(device => device.did === activeDevice.did);
+          if (prior?.online !== activeDevice.online || prior?.sharedReadOnly !== activeDevice.sharedReadOnly
+              || prior?.model !== activeDevice.model || prior?.specType !== activeDevice.specType) {
+            this._router.close();
+            this.schedulePanelRefresh(true);
+          }
+        }
+      }
       const sharedRoomRemoved=this.roomId===SHARED_DEVICES_ROOM_ID&&!this.hasSharedRoom();
       if(sharedRoomRemoved)this.roomId='*';
       this.homeInventoryReadAt=Date.now();
-      if(snapshot.devices.length&&(!automatic||this.preferences.view?.splitSwitches&&snapshot.devices.some(device=>device.controlServiceId!=null)))
-        void this.loadHomeCards();
-      void this.scenes.load();if(this.roomId==='@scenes')void this.scenes.loadEnvironment(this.sceneDevices());
+      if(!snapshot.cloudPause){
+        if(snapshot.devices.length&&(!automatic||this.preferences.view?.splitSwitches&&snapshot.devices.some(device=>device.controlServiceId!=null)))
+          void this.loadHomeCards();
+        void this.scenes.load();if(this.roomId==='@scenes')void this.scenes.loadEnvironment(this.sceneDevices());
+      }
       if(this.context&&!snapshot.devices.some(device=>device.did===this.context?.did)){
         this.clearPanel();this.render();
-      }else if(!automatic||sharedRoomRemoved)this.render();
+      }else if(sharedRoomRemoved||this.settingsOpen)this.render();
       else{
         if(this.context&&this.renderedPanelDevice!==this.panelDeviceSignature()){
           if(this.workPaused||this.editing(true))this.resourceRenderPending??='device';
@@ -1865,8 +2079,8 @@ export class App {
       if (epoch !== this.homeEpoch) return;
       this.homeBusy=false;
       const failure=normalizeError(error);
-      this.handleSessionError(failure);
-      if(!automatic&&!isSessionError(failure)){this.homeError=failure;this.render();}
+      if(!automatic||cloudPaused(failure))this.inventoryFailed(failure,false,automatic);
+      else this.handleSessionError(failure);
     } finally {
       if (epoch === this.homeEpoch) this.scheduleHomeRefresh();
     }
@@ -1885,13 +2099,6 @@ export class App {
     const content=home?.querySelector<HTMLElement>('.home-content');
     if(!home||!content||!this.preferences.view||this.homeContentLoading)return false;
     this.updateRoomTabs(home);
-    if(previous.orderNotice!==snapshot.orderNotice){
-      const old=content.querySelector('.home-order-notice');
-      if(snapshot.orderNotice){
-        const next=this.homeOrderNotice(snapshot.orderNotice);
-        if(old)old.replaceWith(next);else content.insertBefore(next,content.querySelector(':scope > :is(.device-grid,.home-devices-empty,.scene-dashboard)'));
-      }else old?.remove();
-    }
     // The scene dashboard has no device grid. Keep its charts mounted during
     // the inventory poll too, rather than falling back to a full workspace render.
     if(this.roomId==='@scenes'){this.homeCardChanged();return true;}
@@ -1981,14 +2188,51 @@ export class App {
     if(hidden)this.root.querySelector<HTMLElement>('.room-tab.active')?.focus({preventScroll:true});
   }
 
-  private renderRoomTab(id:string,name:string):HTMLButtonElement{
-    const tab=button(name,'room-tab',()=>{
-      this.closeDeviceMenu();
-      if(id===deviceTabId){this.openDevices();return;}
-      this.deviceRoomOpen=false;this.pluginDeviceId=undefined;
-      this.roomId=id;this.render();
-      if(id==='@scenes'){void this.scenes.load();void this.scenes.loadEnvironment(this.sceneDevices());void this.refreshVisibleState();}
+  private selectRoomTab(id:string):void{
+    this.closeDeviceMenu();
+    if(id===deviceTabId){this.openDevices();return;}
+    this.deviceRoomOpen=false;this.pluginDeviceId=undefined;
+    this.roomId=id;this.render();
+    if(id===sceneTabId){void this.scenes.load();void this.scenes.loadEnvironment(this.sceneDevices());void this.refreshVisibleState();}
+  }
+
+  private bindRoomSwipe(main:HTMLElement,rooms:HTMLElement):void{
+    const idle=()=>this.session?.loggedIn&&!this.disposed&&!this.logoutBusy&&!this.workPaused&&
+      !this.context&&!this.pluginDeviceId&&!this.openingDevice&&!this.settingsOpen&&!this.cameraGallery&&
+      !this.accountOpen&&!this.accountMenuOpen&&!this.homeMenuOpen&&!this.deviceMenu&&!this.feedback&&
+      !this.monitorRunning&&!this.arrangement&&!this.drag.active&&!this.sceneDrag.active&&
+      !rooms.hasAttribute('data-tab-gesture')&&!hasOpenDropdown()&&!document.fullscreenElement&&
+      !document.querySelector('[aria-modal="true"],dialog[open]');
+    bindHorizontalSwipe(main,target=>{
+      if(!idle()||target.closest('.home-topbar,.room-tabs')||
+        (target!==main&&!target.closest('.home-content')))return;
+      const current=rooms.querySelector<HTMLElement>('.room-tab.active');
+      if(!current)return;
+      const epoch=this.loginEpoch,home=this.selectedHomeId;
+      return delta=>{
+        if(!idle()||epoch!==this.loginEpoch||home!==this.selectedHomeId||
+           !rooms.contains(current)||!current.classList.contains('active'))return;
+        const next=delta>0?current.nextElementSibling:current.previousElementSibling;
+        const id=next instanceof HTMLElement?next.dataset.roomId:undefined;
+        if(!id||!this.roomChoices().some(room=>room.id===id))return;
+        if(this.startupMonitorTicket)this.cancelStartupMonitor();
+        this.selectRoomTab(id);
+        const active=this.root.querySelector<HTMLElement>('.room-tab.active');
+        if(!active||active.dataset.roomId!==id)return;
+        const strip=active.parentElement!;
+        const tab=active.getBoundingClientRect(),box=strip.getBoundingClientRect();
+        const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const offset=Math.min(0,tab.left-box.left)+Math.max(0,tab.right-box.right);
+        if(offset)strip.scrollBy({left:offset,behavior:reduced?'instant':'smooth'});
+        const content=this.root.querySelector<HTMLElement>('.home-content');
+        if(content&&!reduced)content.animate([{translate:delta*24+'px 0',opacity:.82},{translate:'none',opacity:1}],
+          {duration:200,easing:'cubic-bezier(.2,0,0,1)'});
+      };
     });
+  }
+
+  private renderRoomTab(id:string,name:string):HTMLButtonElement{
+    const tab=button(name,'room-tab',()=>this.selectRoomTab(id));
     const selected=id===deviceTabId?this.deviceRoomOpen:!this.deviceRoomOpen&&this.roomId===id;
     tab.dataset.roomId=id;tab.classList.toggle('active',selected);
     tab.dataset.focusKey='room-tab-'+id;
@@ -2035,10 +2279,6 @@ export class App {
     empty.classList.add('home-devices-empty');return empty;
   }
 
-  private homeOrderNotice(message:string):HTMLElement{
-    const box=notice({tone:'warning',title:message});box.classList.add('home-order-notice');return box;
-  }
-
   private pendingSettingsPage(): HTMLElement {
     const view=this.settingsView;
     const failed=this.failedSettingsView===view;
@@ -2068,8 +2308,8 @@ export class App {
       if(!settingsRenderer)return this.pendingSettingsPage();
       const loading=this.homesLoading||this.homeContentLoading||this.homeBusy&&!this.snapshot||this.preferencesLoading;
       const homeAvailable=!!this.session?.loggedIn&&(loading||this.homes.length>0||!!this.homeError);
-      const error=!this.snapshot&&this.homeError||this.preferencesError||this.preferences.error;
-      return settingsRenderer.settingsPage({plugins:this.plugins,pluginDeviceRooms:this.pluginDeviceRoomSettings(),application:{card:(category,view)=>this.application.card(category,view,this.homes,this.selectedHomeId)},homeAvailable,changed:()=>this.render(),view:this.settingsView,homeName:this.currentHome()?.name??'',devices:this.snapshot?.devices??[],monitorCatalog:this.monitorCatalog,monitorOrder:this.settingsView.category==='monitor'?this.monitorSettingsSorting():undefined,preferences:this.preferences.view?{...this.preferences.view,monitor:{...this.preferences.view.monitor,enabled:this.monitorRunning||!!this.detachedMonitor,excludedDeviceIds:this.preferences.view.monitor?.excludedDeviceIds??[]}}:undefined,loading,pending:this.preferences.pendingCount>0,error,
+      const error=this.preferencesError||this.preferences.error;
+      return settingsRenderer.settingsPage({plugins:this.plugins,pluginDeviceRooms:this.pluginDeviceRoomSettings(),application:{card:(category,view)=>this.application.card(category,view,this.homes,this.selectedHomeId)},homeAvailable,changed:()=>this.render(),view:this.settingsView,homeName:this.currentHome()?.name??'',devices:this.snapshot?.devices??[],monitorCatalog:this.monitorCatalog,monitorOrder:this.settingsView.category==='monitor'?this.monitorSettingsSorting():undefined,preferences:this.preferences.view?{...this.preferences.view,monitor:{...this.preferences.view.monitor,enabled:this.monitorRunning||!!this.detachedMonitor,excludedDeviceIds:this.preferences.view.monitor?.excludedDeviceIds??[]}}:undefined,loading,pending:this.preferences.pendingCount>0,error,homeRetry:!this.snapshot&&!!this.homeError,
       hiddenRooms:this.settingsView.category==='hidden'?this.hiddenRooms(orderKey):undefined,restoreRoom:id=>this.setRoomHidden(orderKey,id,false),
       monitorWindow:this.application.data?{separate:this.application.data.desktopOptions.monitorSeparateWindow,
         splitLenses:this.application.data.desktopOptions.monitorSplitLenses,opening:this.detachedMonitorBusy,saving:this.application.saving,
@@ -2098,7 +2338,11 @@ export class App {
     const picker = button(this.currentHome()?.name ?? (this.homesLoading ? 'Loading homes' : 'My home'), 'home-title', () => { this.homeMenuOpen = !this.homeMenuOpen; this.render();if(this.homeMenuOpen)this.root.querySelector<HTMLButtonElement>('.home-menu .chosen,.home-menu button')?.focus({preventScroll:true}); });
     picker.append(officialIcon('home:dropdown'));picker.setAttribute('aria-haspopup','menu'); picker.setAttribute('aria-expanded', String(this.homeMenuOpen));if(this.homeMenuOpen)picker.setAttribute('aria-controls','home-switcher-menu');
     for(const [trigger,selector]of [[picker,'.home-menu'],[account,'.account-menu']]as const)trigger.addEventListener('keydown',event=>{if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();event.stopPropagation();if(trigger.getAttribute('aria-expanded')!=='true')trigger.click();this.root.querySelector<HTMLButtonElement>(`${selector} .chosen,${selector} button`)?.focus({preventScroll:true});}});
-    if(this.session?.loggedIn)top.append(picker,account);
+    if(this.session?.loggedIn){
+      top.append(picker);
+      if(this.snapshot&&this.homeError&&!this.deviceRoomOpen)top.append(this.inventoryRetryButton());
+      top.append(account);
+    }
     else top.append(element('h1','home-title peripheral-room-title',deviceTabName),
       button('Back to sign-in','button button-small button-secondary',()=>this.leaveDevices()));
     main.append(top);
@@ -2107,6 +2351,7 @@ export class App {
     const rooms = element('nav', 'room-tabs'); rooms.setAttribute('aria-label', 'Rooms');
     rooms.append(...this.roomChoices().map(({id,name})=>this.renderRoomTab(id,name)));
     bindScrollStrip(rooms,orderKey?{
+      menu:(id,x,y)=>this.openRoomMenu(id,x,y),
       save:ids=>{
         if(rooms.isConnected&&roomTabOrderKey(this.session,this.selectedHomeId)===orderKey)this.roomTabOrder.save(orderKey,ids);
       },
@@ -2115,12 +2360,12 @@ export class App {
         else this.applyDeferredUpdates();
       },
     }:undefined);main.append(rooms);
+    this.bindRoomSwipe(main,rooms);
     const content = element('div', 'home-content');
     content.tabIndex=0;
     const peripherals=this.peripheralPluginsInRoom();
     if(this.deviceRoomOpen){
       content.setAttribute('aria-label','Device list');
-      if(this.homeError)content.append(notice({tone:'error',title:this.homeError.message}));
       const cards=this.renderPeripheralCards(peripherals);
       if(cards.length)content.append(element('div','device-grid peripheral-grid',...cards));
       else if(peripherals.size&&!this.plugins.scanned&&!this.plugins.error)content.append(deviceLoading('Device',true));
@@ -2129,12 +2374,14 @@ export class App {
     content.setAttribute('aria-label',this.roomId==='@scenes'?'Home scenes':'Device list');
     if(this.snapshot&&this.roomId!==SHARED_DEVICES_ROOM_ID&&this.preferences.view&&!this.homeContentLoading)content.append(this.renderSceneShortcuts());
     content.append(...this.homeFeedback());
-    if (this.snapshot?.orderNotice) content.append(this.homeOrderNotice(this.snapshot.orderNotice));
-    if (this.homesLoading || this.homeContentLoading || (this.homeBusy && !this.snapshot) || this.preferencesLoading) content.append(loading(this.homesLoading?'Getting homes…':this.homeContentLoading?'Loading homes…':this.preferencesLoading?'Reading local settings…':'Getting devices…'));
+    if (this.homeContentLoading || (!this.snapshot&&(this.homesLoading||this.homeBusy)) || this.preferencesLoading) content.append(loading(this.homesLoading?'Getting homes…':this.homeContentLoading?'Loading homes…':this.preferencesLoading?'Reading local settings…':'Getting devices…'));
     else if (!this.homes.length && !this.homeError) {
-      const empty = emptyState('No accessible homes', 'Check the homes and sharing permissions of this account in the Mi Home app.', 'home'); empty.append(button('Reload', 'button button-secondary', () => { void this.loadHomes(); }, 'refresh')); content.append(empty);
-    } else if (!this.snapshot && this.homeError) content.append(emptyState('Cannot get devices right now', 'Please retry or switch homes.'));
-    else if (!this.preferences.view && this.snapshot) content.append(emptyState('Local settings not read','Devices appear after the settings are read.'));
+      const empty = emptyState('No accessible homes', 'Check the homes and sharing permissions of this account in the Mi Home app.', 'home'); empty.append(button('Reload', 'button button-secondary', () => { void this.loadHomes(undefined,true); }, 'refresh')); content.append(empty);
+    } else if (!this.snapshot && this.homeError) {
+      content.append(element('div','empty-state',button('Retry','button button-secondary',()=>this.retryInventory(),'refresh')));
+    } else if (!this.preferences.view && this.snapshot) {
+      if(!this.preferencesError)content.append(loading('Reading local settings…'));
+    }
     else if(this.roomId==='@scenes')content.append(this.renderHomeScenes());
     else {
       const devices=this.filteredDevices();
@@ -2154,13 +2401,9 @@ export class App {
 
   private homeFeedback():HTMLElement[]{
     const items:HTMLElement[]=[];
-    if (this.homeError) {
-      const box = notice({ tone: 'error', title: this.homeError.message });
-      if (this.homeError.retryable) box.append(button('Retry', 'button button-small button-secondary', () => { if (this.selectedHomeId) void this.selectHome(this.selectedHomeId); else void this.loadHomes(); })); items.push(box);
-    }
     if (this.uiNotice) items.push(notice(this.uiNotice));
     const preferenceError=this.preferencesError??this.preferences.error;
-    if(preferenceError){const box=notice({tone:'error',title:preferenceError.message});box.append(button('Retry','button button-small button-secondary',()=>{void this.loadPreferences();}));items.push(box);}
+    if(preferenceError)items.push(button('Retry','button button-small button-secondary',()=>{void this.loadPreferences();}));
     for(const item of items)item.dataset.homeFeedback='';
     return items;
   }
@@ -2173,7 +2416,7 @@ export class App {
     const previous=[...content.querySelectorAll(':scope > [data-home-feedback]')];
     const next=this.homeFeedback();
     if(previous.length===next.length&&previous.every((node,index)=>node.isEqualNode(next[index])))return;
-    const anchor=content.querySelector(':scope > :is(.home-order-notice,.device-grid,.home-devices-empty,.scene-dashboard)');
+    const anchor=content.querySelector(':scope > :is(.device-grid,.home-devices-empty,.scene-dashboard)');
     for(const node of previous)node.remove();
     for(const node of next)content.insertBefore(node,anchor);
   }
@@ -2194,6 +2437,7 @@ export class App {
   }
   private retryHomeSettings():void{
     if(this.snapshot)void this.loadPreferences();
+    else if(this.homeError)this.retryInventory();
     else if(this.selectedHomeId)void this.selectHome(this.selectedHomeId);
     else void this.loadHomes();
   }
@@ -2229,7 +2473,9 @@ export class App {
       this.preferences.reset(view);
     }catch(error){
       if(epoch!==this.homeEpoch||snapshot.homeId!==this.snapshot?.homeId||snapshot.generation!==this.snapshot?.generation)return;
-      this.preferencesError=normalizeError(error);this.handleSessionError(this.preferencesError);
+      this.preferencesError=normalizeError(error);
+      if(isSessionError(this.preferencesError))this.handleSessionError(this.preferencesError);
+      else if(this.preferencesError.kind!=='staleContext')showToast(document.body,this.preferencesError.message,false);
     }finally{if(epoch===this.homeEpoch&&snapshot.homeId===this.snapshot?.homeId&&snapshot.generation===this.snapshot?.generation){this.preferencesLoading=false;this.render();}}
   }
   private preferenceChanged(change?:PreferenceChange):void{
@@ -2244,9 +2490,27 @@ export class App {
   private updateHomeCardSizes():boolean{
     const view=this.preferences.view,grid=this.root.querySelector<HTMLElement>('.home-content > .device-grid:not(.peripheral-grid)');
     if(!view||!grid||!this.snapshot||this.renderedHomeId!==this.snapshot.homeId||this.context||this.settingsOpen||this.accountOpen||this.workPaused||this.drag.active||this.sceneDrag.active||!this.arrangement&&this.root.querySelector('.home-screen .notice-error'))return false;
-    let changed=false;
-    for(const card of grid.querySelectorAll<HTMLElement>(':scope > .device-card:not(.peripheral-card)')){const size=this.visibleCardSize(card.dataset.deviceId!,view);if(card.dataset.cardSize!==size){card.dataset.cardSize=size;changed=true;}}
-    if(changed){this.scheduleCardPresentations();sizeDeviceGrid(grid,this.arrangement?.order,true);}
+    const changes=new Map<HTMLElement,CardSize>();
+    for(const card of grid.querySelectorAll<HTMLElement>(':scope > .device-card:not(.peripheral-card)')){
+      const size=this.visibleCardSize(card.dataset.deviceId!,view);
+      if(card.dataset.cardSize!==size)changes.set(card,size);
+    }
+    if(changes.size){
+      if(!grid.clientWidth)return false;
+      for(const [card,size] of changes){
+        if(size!=='large'||!this.templateCards)continue;
+        const device=this.deviceIndex.find(this.snapshot.devices,card.dataset.deviceId);
+        if(device&&!monitorEligible(device))expectCardTemplate(card);
+      }
+      sizeDeviceGrid(grid,this.arrangement?.order,changes);
+      this.scheduleCameraCards();
+      const state=this.templateCards;
+      if(state){
+        clearTimeout(state.timer);
+        // Resolve camera ownership first, without the scroll observer's debounce.
+        queueMicrotask(()=>void this.refreshCardPresentations(state));
+      }
+    }
     return true;
   }
   private async refreshDetachedMonitor():Promise<void>{
@@ -2256,6 +2520,7 @@ export class App {
       if(this.disposed||request!==this.detachedMonitorRequest||label===this.detachedMonitor)return;
       if(!label&&this.detachedMonitor)this.cancelStartupMonitor();
       this.detachedMonitor=label;
+      this.feedbackGuide?.refresh();
       if(this.settingsOpen&&this.settingsView.category==='monitor')this.render();
     }catch{/* A failed status read leaves the last confirmed window state visible. */}
   }
@@ -2321,7 +2586,6 @@ export class App {
     const selected=element('span','device-select-indicator',officialIcon('home:selected'));
     selected.setAttribute('aria-hidden','true');card.append(selected);
     this.cardPress.bind(card,homeMonitorCardId);
-    this.drag.bind(card,homeMonitorCardId,this.preferences.view?.dragLocked!==false);
     const menu=(x:number,y:number)=>{
       if(this.arrangement)return;
       this.closeDeviceMenu();
@@ -2330,6 +2594,7 @@ export class App {
       menu.style.top=Math.max(8,Math.min(y,innerHeight-menu.getBoundingClientRect().height-8))+'px';
       this.root.querySelector<HTMLButtonElement>('.device-context-menu button')?.focus({preventScroll:true});
     };
+    this.drag.bind(card,homeMonitorCardId,this.preferences.view?.dragLocked!==false,menu);
     card.addEventListener('contextmenu',event=>{event.preventDefault();menu(event.clientX,event.clientY);});
     card.addEventListener('keydown',event=>{
       if(event.key==='ContextMenu'||event.shiftKey&&event.key==='F10'){
@@ -2359,6 +2624,7 @@ export class App {
   private async launchDetachedMonitor(target:StartupMonitorTarget,explicitTarget=false,ticket?:string):Promise<'opened'|'unavailable'|'handled'>{
     if(this.detachedMonitorBusy)return 'handled';
     this.detachedMonitorBusy=true;
+    this.feedbackGuide?.interrupt();
     if(this.settingsOpen)this.render();
     try{
       const opened=await api.openDetachedMonitor(target,explicitTarget,ticket);
@@ -2372,6 +2638,7 @@ export class App {
       return 'handled';
     }finally{
       this.detachedMonitorBusy=false;
+      this.feedbackGuide?.refresh();
       if(!this.disposed&&this.settingsOpen)this.render();
     }
   }
@@ -2385,6 +2652,7 @@ export class App {
   }
   private async beginMonitor(allHomes=this.preferences.view?.monitorAllHomes??false,
     {ticket,fullscreen=false,explicitTarget=false}:{ticket?:string;fullscreen?:boolean;explicitTarget?:boolean}={}):Promise<void>{
+    this.feedbackGuide?.interrupt();
     if(!ticket)this.cancelStartupMonitor();
     const epoch=++this.monitorStartEpoch;
     const session=this.session;
@@ -2454,12 +2722,13 @@ export class App {
     if(change.operation==='setMonitorAllHomes'){++this.monitorStartEpoch;if(change.value)this.monitorCatalog.data=undefined;}
     this.preferencesError=undefined;this.deviceMenu=undefined;this.preferences.change(change);
   }
-  private exitMonitor():void {
+  private exitMonitor(returnToSettings=true):void {
     const refreshCatalog=this.monitorAllActive||this.preferences.view?.monitorAllHomes;
     this.cancelStartupMonitor();++this.monitorStartEpoch;this.monitorRunning=false;this.monitorAllActive=false;
     this.monitorHome=undefined;this.monitorHomeSwitching=false;
     void setNativeFullscreen(false);this.monitorExitLatch=true;this.monitorWall?.close();
     if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});
+    if(!returnToSettings){this.monitorSettingsReturn=undefined;return;}
     this.settingsView=this.monitorSettingsReturn??createSettingsViewState('monitor');
     this.monitorSettingsReturn=undefined;this.settingsOpen=true;
     void this.loadPreferences();if(refreshCatalog)void this.monitorCatalog.load();
@@ -2513,7 +2782,7 @@ export class App {
   private bindWorkspaceCard(card:HTMLElement,id:string,open:()=>void,peripheral=false):void{
     this.cardPress.bind(card,id);
     const locked=this.deviceRoomOpen?this.preferences.view?.dragLocked===true:this.preferences.view?.dragLocked!==false;
-    this.drag.bind(card,id,locked);
+    this.drag.bind(card,id,locked,(x,y)=>this.openDeviceMenu(id,x,y,peripheral));
     card.addEventListener('contextmenu',event=>{event.preventDefault();this.openDeviceMenu(id,event.clientX,event.clientY,peripheral);});
     card.addEventListener('keydown',event=>{
       if(event.target===card&&['Enter',' '].includes(event.key)){event.preventDefault();open();return;}
@@ -2540,7 +2809,7 @@ export class App {
     const state=this.arrangement,locked=this.preferences.view?.dragLocked!==false;
     const host=sceneShortcuts(this.scenes,this.roomId,{layout:this.sceneShortcutLayout(),order:state?.sceneOrder,arranging:!!state,selected:state?.sceneSelected,
       activate:scene=>{if(this.arrangement){const selected=this.arrangement.sceneSelected;selected.has(scene.id)?selected.delete(scene.id):selected.add(scene.id);this.updateArrangementChrome();}else void this.scenes.run(scene);},
-      bind:(card,scene)=>{this.sceneDrag.bind(card,scene.id,locked);card.addEventListener('contextmenu',event=>{event.preventDefault();this.openSceneMenu(scene.id,event.clientX,event.clientY);});card.addEventListener('keydown',event=>{if(event.key==='ContextMenu'||event.shiftKey&&event.key==='F10'){event.preventDefault();const r=card.getBoundingClientRect();this.openSceneMenu(scene.id,r.x+r.width/2,r.y+r.height/2);}else if(!locked&&event.altKey&&['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();const ids=this.arrangement?.sceneOrder??this.visibleSceneTasks().map(s=>s.id),index=ids.indexOf(scene.id),target=ids[index+(event.key==='ArrowLeft'?-1:1)];if(target)this.sceneDrag.moveByKeyboard(card,target);}});},
+      bind:(card,scene)=>{this.sceneDrag.bind(card,scene.id,locked,(x,y)=>this.openSceneMenu(scene.id,x,y));card.addEventListener('contextmenu',event=>{event.preventDefault();this.openSceneMenu(scene.id,event.clientX,event.clientY);});card.addEventListener('keydown',event=>{if(event.key==='ContextMenu'||event.shiftKey&&event.key==='F10'){event.preventDefault();const r=card.getBoundingClientRect();this.openSceneMenu(scene.id,r.x+r.width/2,r.y+r.height/2);}else if(!locked&&event.altKey&&['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();const ids=this.arrangement?.sceneOrder??this.visibleSceneTasks().map(s=>s.id),index=ids.indexOf(scene.id),target=ids[index+(event.key==='ArrowLeft'?-1:1)];if(target)this.sceneDrag.moveByKeyboard(card,target);}});},
       add:state?()=>this.openScenePicker():undefined
     });
     if(!state)this.sceneShortcutBindings.set(host,this.sceneShortcutSignature());
@@ -2650,6 +2919,7 @@ export class App {
     menu.querySelector('button')?.focus({preventScroll:true});
   }
   private closeDeviceMenu(restoreFocus=false):void{
+    const wasOpen=!!this.deviceMenu;
     if(this.deviceMenu?.kind==='room'){
       const tab=this.roomTab(this.deviceMenu.did);
       tab?.setAttribute('aria-expanded','false');
@@ -2660,6 +2930,7 @@ export class App {
     }
     if(restoreFocus&&this.deviceMenu?.kind==='home-monitor')this.root.querySelector<HTMLButtonElement>('.home-monitor-card')?.focus({preventScroll:true});
     this.deviceMenu=undefined;this.root.querySelector('.device-context-menu')?.remove();
+    if(wasOpen)this.feedbackGuide?.refresh();
   }
   private renderDeviceMenu():HTMLElement{
     const current=this.deviceMenu!,menu=element('div','device-context-menu');menu.setAttribute('role','menu');menu.setAttribute('aria-label','Device options');
@@ -2699,10 +2970,10 @@ export class App {
   }
   private appendDesktopPinAction(menu:HTMLElement,did:string){
     if(this.widgetSupport.supported){
-      const pinned=this.widgetSupport.pins.find(p=>p.homeId===this.snapshot?.homeId&&p.did===did);
+      const pinned=this.widgetSupport.pins.find(p=>p.did===did&&(isPeripheralCardId(did)||p.homeId===this.snapshot?.homeId));
       const pin=button(pinned?'Unpin from desktop':'Pin to desktop','account-menu-item',()=>{
         const snapshot=this.snapshot;this.closeDeviceMenu();if(!snapshot)return;
-        void (pinned?desktopWidgets.unpin(pinned.id):desktopWidgets.pin({homeId:snapshot.homeId,generation:snapshot.generation,did})).then(()=>this.refreshWidgetSupport()).catch(error=>{this.homeError=normalizeError(error);this.render();});
+        void (pinned?desktopWidgets.unpin(pinned.id):desktopWidgets.pin({homeId:snapshot.homeId,generation:snapshot.generation,did})).then(()=>this.refreshWidgetSupport()).catch(error=>{if(this.snapshot===snapshot)showToast(document.body,normalizeError(error).message,false);});
       });pin.setAttribute('role','menuitem');pin.disabled=!pinned&&this.widgetSupport.enabledDisplays===0;menu.append(pin);
     }
   }
@@ -2769,7 +3040,15 @@ export class App {
         this.homeCards={...report,cards:[...cards.values()],statuses:[...statuses.values()]};this.homeCardsReadVersion=version;this.homeCardsPropertyReadVersion=propertyVersion;
         this.homeCardsReadAt=Date.now();
         this.homeCardChanged(latest);
-      }catch(error){if(current()){this.handleSessionError(normalizeError(error));if(idsToRefresh)throw error;}}
+      }catch(error){
+        if(!current())return;
+        const failure=normalizeError(error);
+        if(cloudPaused(failure)&&!this.homeBusy&&!this.homeError){
+          this.inventoryFailed(failure,false,true);
+          this.scheduleHomeRefresh();
+        }else this.handleSessionError(failure);
+        if(idsToRefresh)throw error;
+      }
       finally{if(this.homeCardsRequest===request)this.homeCardsRequest=undefined;}
     })();
     return request.promise;
@@ -2826,7 +3105,7 @@ export class App {
       if(affected&&!affected.has(card.dataset.deviceId??''))continue;
       const device=this.deviceIndex.find(this.snapshot?.devices,card.dataset.deviceId);if(!device)continue;
       const state=this.displayedHomeCard(device),operation=this.homeCardOps.get(device.did);
-      const caption=card.querySelector('.device-room'),text=this.deviceCardCaption(device);if(caption&&caption.textContent!==text)caption.textContent=text;
+      updateDeviceCaption(card,this.deviceCardCaption(device));
       if(card.classList.contains('has-template-readings')){
         const session=this.templateCards?.sessions.get(device.did);
         updateCardControls(card,session?.presentation,(id,value)=>session?.write(id,value),!this.arrangement,
@@ -2861,7 +3140,7 @@ export class App {
     }
   }
 
-  private deviceCardCaption(device:Device):string {
+  private deviceCardCaption(device:Device) {
     const status=this.homeCards?.statuses?.find(s=>s.did===device.did),intents:DisplayIntent[]=this.cardPropertyIntents(device.did);
     const template=this.templateCards?.sessions.get(device.did);
     intents.push(...this.switchGroups?.get(device.did)?.displayIntents??[],...template?.confirmedCaption(status?.revision)??[],...template?.displayIntents??[]);
@@ -2896,6 +3175,7 @@ export class App {
   }
 
   private clearPanel(): void {
+    this.bedMotion=undefined;
     this.exitWidgetCameraFullscreen();
     this.toiletSetting=undefined;
     this._bathHeater?.close();
@@ -2989,6 +3269,7 @@ export class App {
     this.deviceRoomOpen=false;this.pluginDeviceId=undefined;
     this.clearPanel();
     this.prepareOpeningCameraHandoff=prepareHandoff;
+    this.cameraOpenGesture=cameraPageEligible(device);
     const context = { homeId: this.snapshot.homeId, generation: this.snapshot.generation, did: device.did };
     const epoch = this.panelEpoch;
     const readVersion=this.propertyOps.version;
@@ -2997,11 +3278,12 @@ export class App {
     this.context=context;
     this.propertyOps.setActive(true);
     const detail=applianceDetailCategory(device);
-    if(unavailableApplianceDetail(detail,device.model)){this.render();return;}
+    if(unavailableApplianceDetail(detail,device.model)&&!meterOnlyCandidate(detail,device.model)){this.render();return;}
     this.openingDevice=this.panelLoading=true;
     const viewsReady=ensureDetailViews().then(() => true, () => false);
     this.render();
     try {
+      if(routerPageEligible(device)){await this.loadRouter(device,context);return;}
       if(detail==='scale'){await this.scaleHistory.open(context,device.model);return;}
       if(hasDedicatedCeilingFan(device)){this.ceilingFan.bind(context,scope);await this.ceilingFan.read();return;}
       if(isIrRemote(device.model)){this.irRemote.bind(context,device.model,scope);await this.irRemote.read();return;}
@@ -3009,7 +3291,6 @@ export class App {
 
       const freshRequest=this.transport.devicePanel(context);
       const reports:Promise<void>[]=[];
-      if(device.model===routerModel&&device.online){this.router.bind(context,scope);reports.push(this.router.load(context));}
       if(speakerMetadataSupported(device.model)&&device.online){this.speaker.bind(context,scope);reports.push(this.speaker.read());}
       if(device.model===bathHeaterModel){this.bathHeater.bind(context,scope);reports.push(this.bathHeater.read());}
       if(device.model===fryerModel){this.fryer.bind(context,scope);reports.push(this.fryer.read());}
@@ -3032,13 +3313,15 @@ export class App {
         return;
       }
       this.acceptPanel(panel,readVersion,false,Date.now());
+      if(routerPageEligible(device,panel)){await this.loadRouter(device,context);return;}
       if(vacuumPageEligible(device,panel))this.specVacuum.bind(context,scope,panel,
         device.online&&(specVacuumMapEligible(panel)));
       if(device.model!==airerModel&&airerPageEligible(device,panel))this.specAirerCommands.bind(device,context,scope,panel);
       const panelReads=[initialReports,this.loadLinkedPanels(context,epoch)];
       if(device.model!=='midjd8.washer.42'&&washerPageEligible(device,panel)&&!isDryerPanel(panel)&&!washerDrums(panel).length)panelReads.push(this.loadWasherConfig(context,epoch));
-      if(panelLayout(device,panel)==='temperature-humidity-sensor')panelReads.push(this.loadSensorHistory(context,epoch));
-      if(energySupported(device,panel))panelReads.push(this.loadEnergy({period:'week',date:dateKey(new Date())}));
+      if(panelLayout(device,panel)==='temperature-humidity-sensor')void this.loadSensorHistory(context,epoch);
+      const energy = detailEnergySelection(device, panel);
+      if (energy) void this.loadEnergy(energy, energy.period === 'currentMonth');
       await Promise.allSettled(panelReads);
     }catch(error){
       if(current()){this.panelError=normalizeError(error);this.handleSessionError(this.panelError);}
@@ -3125,6 +3408,7 @@ export class App {
   private async readProperties(automatic = false, stateOnly = false): Promise<void> {
     if (automatic&&this.backgroundPaused() || !this.context || this.panelLoading || this.controlBusy) return;
     const context = { ...this.context }; const epoch = this.panelEpoch;
+    const motion=this.bedMotion;
     const washerReadVersion=this._washerRuntimeCommands?.version??0;
     const fridgeReadVersion=this._fridgeCommands?.version??0,airerReadVersion=this._airerCommands?.version??0;
     const dispenserReadVersion=this._dispenserCommands?.version??0;
@@ -3136,10 +3420,11 @@ export class App {
     this.panelLoading = true;
     if (!automatic) { this.panelError=undefined;this.panelNotice = undefined; this.render(true); }
     try {
-      const panel = await (stateOnly?this.transport.observeProperties(context):this.transport.readProperties(context));
+      const panel = await (stateOnly&&!motion?this.transport.observeProperties(context):this.transport.readProperties(context));
       if (epoch !== this.panelEpoch || !sameContext(context, this.context)) return;
       if (panel.did !== context.did) throw new Error('The device data did not match. Please reopen the device.');
       this.panelLoading = false;
+      if(motion!==this.bedMotion)return;
       if(washerPageEligible(this.currentDevice(),panel)&&washerReadVersion!==(this._washerRuntimeCommands?.version??0)){if(!automatic)this.render(true);return;}
       if(this.currentDevice()?.model===airerModel&&airerReadVersion!==(this._airerCommands?.version??0)||this.currentDevice()?.model===fridgeModel&&fridgeReadVersion!==(this._fridgeCommands?.version??0)){if(!automatic)this.render(true);return;}
       if(this.currentDevice()?.model===dispenserModel&&(dispenserReadVersion!==(this._dispenserCommands?.version??0)||sterilizationReadVersion!==(this._dispenserSterilization?.version??0)||selfCheckReadVersion!==(this._dispenserSelfCheck?.version??0)||reminderReadVersion!==(this._dispenserReminders?.version??0))){if(!automatic)this.render(true);return;}
@@ -3147,28 +3432,36 @@ export class App {
         const previous=this.panel,refreshChrome=!!this.panelError||this.panelIsCached||this.panelHasCachedState||
           this.renderedPanelDevice!==this.panelDeviceSignature();
         this.acceptPanel(panel,readVersion,stateOnly,Date.now());
+        if(motion&&this.panel)motion.observe(this.panel);
         this.panelError=undefined;this.panelIsCached=false;this.panelHasCachedState=false;this.propertyOps.resume();
         if(!automatic||refreshChrome||!panelDisplayEqual(previous,this.panel)){
           const device=this.currentDevice();
           const stableSensor=automatic&&!refreshChrome&&device&&panelLayout(device,previous)==='temperature-humidity-sensor'&&panelLayout(device,this.panel)==='temperature-humidity-sensor';
           if(!stableSensor||!this.updateTemperatureHumidityReadings(device))this.render(true);
         }
-        if(automatic&&this.workPaused)return;
+        if(motion||automatic&&this.workPaused)return;
         if(stateOnly&&Date.now()-this.panelSecondaryReadAt<10_000)return;
         this.panelSecondaryReadAt=Date.now();
         await this.loadLinkedPanels(context,epoch,automatic);
         if(epoch!==this.panelEpoch||!sameContext(context,this.context)||automatic&&this.workPaused)return;
         const device = this.currentDevice();
         if (device && panelLayout(device, panel) === 'temperature-humidity-sensor' && this.historyError?.retryable !== false && Date.now() - this.historyReadAt >= 300000) void this.loadSensorHistory(context,epoch,automatic);
-        if(device&&energySupported(device,panel)&&!this.energyLoading&&Date.now()-this.energyReadAt>=300000)void this.loadEnergy(this.energyData?.selection??{period:'week',date:dateKey(new Date())},automatic);
+        const energy = device && detailEnergySelection(device, panel);
+        const periodChanged = energy && this.energyData && (energy.date !== this.energyData.selection.date || energy.period !== this.energyData.selection.period);
+        if (energy && !this.energyLoading && (periodChanged || Date.now() - this.energyReadAt >= 300_000)) {
+          void this.loadEnergy(energy, automatic);
+        }
       }
     } catch (error) {
       if (epoch !== this.panelEpoch || !sameContext(context, this.context)) return;
       this.panelLoading = false;
       const failure=normalizeError(error);this.handleSessionError(failure);
-      if(automatic||isSessionError(failure))return;
+      if(isSessionError(failure))return;
       const device=this.currentDevice();
-      if(stateOnly&&(!device||applianceDetailCategory(device,this.panel)!=='water-purifier'))return;
+      // A failed refresh invalidates the station's live watts until the next successful read.
+      if(!device||!isChargingStation(device,this.panel)){
+        if(automatic||stateOnly&&(!device||applianceDetailCategory(device,this.panel)!=='water-purifier'))return;
+      }else if(automatic&&this.panelError)return;
       this.panelError=failure;this.render(true);
     } finally {
       if (epoch === this.panelEpoch && sameContext(context, this.context)) this.schedulePanelRefresh();
@@ -3228,8 +3521,9 @@ export class App {
     this.energyLoading=true;this.energyReadAt=Date.now();
     const request=++this.energyEpoch,epoch=this.panelEpoch,context={...this.context};
     const current=()=>request===this.energyEpoch&&epoch===this.panelEpoch&&sameContext(context,this.context);
+    const periodChanged = this.energyData && (selection.date !== this.energyData.selection.date || selection.period !== this.energyData.selection.period);
     let changed=!automatic;
-    if(!automatic){this.energyData=undefined;this.energyError=undefined;this.render(true);}
+    if(!automatic || periodChanged){this.energyData=undefined;this.energyError=undefined;this.render(true);}
     try{
       const data=await this.transport.outletEnergy(context,selection);if(!current())return;
       if(data.did!==context.did||data.model!==this.currentDevice()?.model||data.selection.period!==selection.period||data.selection.date!==selection.date)throw Error('The statistics do not match the current device or period. Please try again.');
@@ -3240,7 +3534,7 @@ export class App {
     finally{
       if(current()){
         this.energyLoading=false;
-        if(changed){
+        if(changed || selection.period === 'currentMonth'){
           if(!automatic||this.workPaused)this.render(true);
           else{
             const card=this.root.querySelector('.device-stage .outlet-energy-card[data-history-available=true]');
@@ -3312,6 +3606,8 @@ export class App {
     if(this.openingDevice)return deviceOpeningStage(washer?.name??'Device',()=>this.closePanel());
     const panel=washer?matchingPanel(washer,this.panel):undefined;
     const appliance=washer&&applianceDetailCategory(washer,panel);
+    if(washer&&isChargingStation(washer,panel))
+      return this.withUiResourceMetadata(chargingStationPage(washer,this.panelIsCached||this.panelError?undefined:panel,()=>this.closePanel()));
     if(washer&&unavailableApplianceDetail(appliance,washer.model))
       return this.withUiResourceMetadata(deviceUnavailablePage(washer,()=>this.closePanel()));
     if(this.detailViewsFailed)
@@ -3328,8 +3624,9 @@ export class App {
     const dedicated=washer?dedicatedPage(washer.model):undefined;
     if(this._doorbell?.view!=='cloud'||!isCloudDoorbell(washer?.model??''))this.doorbellPlayer?.dispose();
     const artwork=()=>washer?this.deviceArtwork(washer):element('span','device-artwork',icon('device'));
-    if(washer&&this.panelError&&!panel&&!cameraPageEligible(washer)&&!isCloudDoorbell(washer.model)&&
-      !(washer.model===routerModel&&this._router?.report))
+    if(washer&&routerPageEligible(washer,panel))
+      return this.withUiResourceMetadata(routerPage({device:washer,state:this.router,back:()=>this.closePanel()}));
+    if(washer&&this.panelError&&!panel&&!cameraPageEligible(washer)&&!isCloudDoorbell(washer.model))
       return deviceUnavailableStage(washer.name,this.panelError.message,()=>this.closePanel(),'Back to home');
     const environment=washer&&environmentCategory(washer,panel);
     if(washer&&appliance==='scale'){
@@ -3340,8 +3637,26 @@ export class App {
     }
     if(washer&&hasDedicatedCeilingFan(washer))
       return this.withUiResourceMetadata(ceilingFanPage({device:washer,state:this.ceilingFan,back:()=>this.closePanel()}));
-    if(washer&&routerPageEligible(washer,panel))
-      return this.withUiResourceMetadata(routerPage({device:washer,state:this.router,panel:this.panelIsCached||this.panelError?undefined:panel,artwork,back:()=>this.closePanel()}));
+    if(washer&&(appliance==='bed'||appliance==='mattress')){
+      const {bedPage,bedControls,bedCommandAvailable}=cachedDetailViews;
+      const epoch=this.panelEpoch,context=this.context&&{...this.context};
+      const current=()=>!!context&&epoch===this.panelEpoch&&sameContext(context,this.context)&&!this.panelIsCached&&
+        !this.presentationRoute.changed&&!this.controlBusy&&!!this.currentDevice()?.online&&!this.currentDevice()?.sharedReadOnly&&
+        !!matchingPanel(washer,this.panel)&&panel?.specType===this.panel?.specType;
+      return this.withUiResourceMetadata(bedPage({device:washer,panel,category:appliance,artwork:()=>this.deviceArtwork(washer,'',3,true),
+        back:()=>this.closePanel(),disabled:!current(),
+        control:node=>this.control(node,washer,property=>{
+          const controls=bedControls(this.panel);
+          return current()&&controls.ready&&controls.axes.some(a=>a.property.siid===property.siid&&
+            a.property.piid===property.piid&&a.property.name===property.name&&a.property.code===0);
+        }),
+        send:command=>{
+          const allowed=()=>current()&&bedCommandAvailable(bedControls(this.panel),command);
+          if(!context||!allowed())return;
+          if('property' in command&&!command.momentary)void this.setBoundProperty(command.property,command.value,washer.did);
+          else void this.submitDirectAction(context,epoch,command,allowed);
+        }}));
+    }
     if(washer&&panel&&panel.did===washer.did&&panel.model===washer.model&&
       !this.panelLoading&&!this.panelError&&
       (panel.unsupportedReason||!panel.services.some(s=>s.name!=='device-information'&&(s.properties.length||s.actions.length||s.events?.length)))&&
@@ -3364,9 +3679,9 @@ export class App {
     const security=washer&&securityCategory(washer);
     if(washer&&security){
       const panel=washer.online&&!this.panelIsCached&&this.panel?.did===washer.did&&this.panel.model===washer.model&&!this.panel.unsupportedReason?this.panel:undefined;
-      const readings=securityReadings(security,panel).map(({metric,label,value,property})=>({
+      const readings=securityReadings(security,panel).map(({metric,label,value,property,showReportedSource})=>({
         metric,label,property,unit:metric==='battery'?'%':undefined,
-        displayValue:property?.value!=null?String(property.value):value,
+        displayValue:value,showReportedSource,
       }));
       return this.withUiResourceMetadata(sharedDeviceViews.renderStatusReadingsPage.call(this.presenterHost(),washer,'security-readings',readings,()=>this.closePanel()));
     }
@@ -3390,7 +3705,9 @@ export class App {
     if(washer&&this.context&&cameraPageEligible(washer)){
       if(!this.cameraPlayer)return this.loadMediaDrawer('camera',washer);
       this.cameraPlayer.setWidgetFullscreen(this.widgetCameraFullscreen?()=>this.exitWidgetCameraFullscreen():undefined);
-      return this.withUiResourceMetadata(this.cameraPlayer.update({...this.context},washer,{panel:this.panel,loading:!this.cameraHandoff&&this.panelLoading&&!presentationReady(washer,this.panel),handoff:this.cameraHandoff,cached:this.panelIsCached,busy:this.controlBusy,error:this.panelNotice?.tone==='error'?this.panelNotice.title:this.panelError?.message}));
+      return this.withUiResourceMetadata(this.cameraPlayer.update({...this.context},washer,{
+        openMini:monitorEligible(washer)?(context,sessionId,quality,listening,lensId)=>invoke<void>('open_camera_mini',{homeId:context.homeId,generation:context.generation,did:context.did,sessionId,quality,listening,lensId}):undefined,
+        takeGesture:()=>{const gesture=this.cameraOpenGesture;this.cameraOpenGesture=false;return gesture;},panel:this.panel,loading:!this.cameraHandoff&&this.panelLoading&&!presentationReady(washer,this.panel),handoff:this.cameraHandoff,cached:this.panelIsCached,busy:this.controlBusy,error:this.panelNotice?.tone==='error'?this.panelNotice.title:this.panelError?.message}));
     }
     const pinnedLayout=this.presentationRoute.choose(washer,this.panel);
     if(this.presentationRoute.changed){
@@ -3449,8 +3766,14 @@ export class App {
         return this.withUiResourceMetadata(element('div','device-stage',page));
       }
       const kitchenProps={device:washer,panel,back,artwork:()=>this.deviceArtwork(washer,'',3,true),control:(node:ControlNode)=>this.control(node,washer)};
-      if(appliance==='kettle'||appliance==='health-pot'||appliance==='teabar'||appliance==='water-dispenser'&&washer.model!==dispenserModel)
-        return this.withUiResourceMetadata(waterHeatingPage({...kitchenProps,category:appliance}));
+      if(appliance==='kettle'||appliance==='health-pot'||appliance==='teabar'||appliance==='water-dispenser'&&washer.model!==dispenserModel){
+        const context={...this.context},epoch=this.panelEpoch;
+        return this.withUiResourceMetadata(waterHeatingPage({...kitchenProps,category:appliance,
+          cancel:this.panelIsCached?undefined:action=>{
+            if(epoch===this.panelEpoch&&sameContext(context,this.context))
+              void this.submitDirectAction(context,epoch,{action,inputs:[]});
+          }}));
+      }
       if(appliance==='hood'||appliance==='integrated-stove')return this.withUiResourceMetadata(hoodPage(kitchenProps,appliance));
       if(appliance==='dishwasher'||appliance==='sterilizer'){
         const context={...this.context},epoch=this.panelEpoch;
@@ -3476,12 +3799,17 @@ export class App {
         const context={...this.context},epoch=this.panelEpoch;
         const current=()=>epoch===this.panelEpoch&&sameContext(context,this.context)&&!this.presentationRoute.changed;
         if(washer.online&&panel&&!this.panelIsCached&&cookingPanel(panel)){
-          this.cooking.bind(context,JSON.stringify([this.session?.region,this.session?.userId]));
-          this.cooking.seed(panelReadback(panel));
+          const opened=this.cooking.bind(context,JSON.stringify([this.session?.region,this.session?.userId]));
+          // A reopened fryer can have a newer live panel than its retained report.
+          if(opened&&steamFryerModel(panel)&&!this.cooking.pending)this.cooking.observe(panelReadback(panel));
+          else this.cooking.seed(panelReadback(panel));
         }else this.cooking.close();
         const display=panel&&this.cooking.actual?panelDisplay(this.cooking.actual,panel):this.cooking.actual??panel;
+        const editor=this.cookingEditor;
+        const retryNetwork=!!display&&steamFryerModel(display)&&this.cooking.error?.kind==='network'&&this.cooking.error.retryable;
         return this.withUiResourceMetadata(cookingPage({...kitchenProps,panel:display,category:cooking,view:this.cookingView,
-          busy:this.panelIsCached||this.cooking.pending||!!this.cooking.error,
+          busy:this.panelIsCached||this.cooking.pending||!!this.cooking.error||editor.checkingRecipe===true,
+          retryNetwork:retryNetwork&&!this.panelIsCached&&!this.cooking.pending&&!editor.checkingRecipe,
           actionBusy:panel?.services.some(service=>service.properties.some(property=>!!property.pending)),
           animationOwner:this.cooking,back,editor:this.cookingEditor,changed:()=>{if(current())this.render(true);},
           write:(property,value)=>{
@@ -3491,6 +3819,28 @@ export class App {
             if(live?.phase==='ready'&&field)void this.setBoundProperty(field,value,washer.did);
           },
           select:view=>{if(current()){this.cookingView=view;this.cookingEditor={};this.render();}},
+          recheckRecipe:async(mode,settings,finishAt)=>{
+            const active=()=>current()&&this.cookingEditor===editor&&this.cookingView&&'mode' in this.cookingView&&
+              this.cookingView.mode===mode&&!this.panelIsCached&&!this.cooking.pending&&
+              this.currentDevice()?.online&&!this.currentDevice()?.sharedReadOnly&&
+              !this.panel?.services.some(s=>s.properties.some(p=>!!p.pending));
+            if(!active()||editor.checkingRecipe||this.cooking.error&&!retryNetwork)return;
+            const before=this.cooking.actual,started=Date.now();
+            editor.checkingRecipe=true;
+            this.render(true);
+            try{
+              await this.cooking.read();
+              const fresh=this.cooking.actual;
+              if(!active()||this.cooking.error||Date.now()-started>=30000||!fresh||fresh===before||fresh.specType!==before?.specType)return;
+              const delay=finishAt===undefined?0:Math.floor(finishAt/60)-Math.floor(Date.now()/60000);
+              if(finishAt!==undefined&&delay<=settings.minutes)return;
+              const command=cookingPanel(fresh)?.fryerRecipe?.(mode)?.command(settings,delay);
+              if(command)await this.cooking.change(command);
+            }finally{
+              editor.checkingRecipe=false;
+              if(current()&&editor===this.cookingEditor)this.render(true);
+            }
+          },
           execute:command=>{
             if(!current()||this.panelIsCached||!washer.online||washer.sharedReadOnly||this.cooking.pending||this.cooking.error)return;
             void this.cooking.change(command);
@@ -3628,7 +3978,7 @@ export class App {
       const panel=this.panel,context={...this.context},epoch=this.panelEpoch;
       const drums=washerDrums(panel);
       if(drums.length&&!drums.some(d=>d.siid===this.washerDrum))this.washerDrum=drums[0].siid;
-      const drum=drums.length?this.washerDrum:undefined,liveProgram=isDryerPanel(panel)||drum!==undefined;
+      const drum=drums.length?this.washerDrum:undefined;
       const current=()=>epoch===this.panelEpoch&&sameContext(context,this.context);
       const forDrum=(devicePanel:DevicePanel,siid:number|undefined)=>siid===undefined?devicePanel:{...devicePanel,washerRuntime:devicePanel.washerDrums?.find(d=>d.serviceId===siid)};
       const catalog=washerProgramCatalog(this.washerConfig,panel,drum),pinned=this.washerSelectedProgram;
@@ -3651,8 +4001,7 @@ export class App {
       const maySelect=()=>{
         const device=this.currentDevice();
         const latest=this.panel&&this.washerRuntimeCommands.display(forDrum(this.panel,drum)).washerRuntime;
-        return current()&&!!device?.online&&!device.sharedReadOnly&&(drum===undefined||drum===this.washerDrum)&&!washerProgramsLocked(latest)&&!this.washerCommands.pending
-          &&(drum===undefined||!!latest&&latest.state!=='unknown'&&!this.panelIsCached);
+        return current()&&!!device?.online&&!device.sharedReadOnly&&(drum===undefined||drum===this.washerDrum)&&!washerProgramsLocked(latest)&&!this.washerCommands.pending;
       };
       const enabledControl=(wanted:WasherRuntimeControl)=>{
         const device=this.currentDevice();
@@ -3691,7 +4040,7 @@ export class App {
           this.washerProgramBack=this.washerView==='more'?'more':'home';this.washerCommands.reset();
           this.washerSelectedProgram=program;
           this.washerDraft=newWasherDraft(this.washerConfig,program,panel);this.washerView='program';
-          if(!modeOnly&&(!program.published||liveProgram))this.washerCommands.edit(context,this.washerDraft);
+          if(!modeOnly)this.washerCommands.edit(context,this.washerDraft);
           this.render(true);
         },
         change:draft=>{
@@ -3699,9 +4048,9 @@ export class App {
           const program=programs.find(p=>p.name===draft.program);if(!program)return;
           const changed=Object.keys(draft.values).find(key=>draft.values[key]!==this.washerDraft!.values[key]);
           this.washerDraft=changed?changeWasherDraft(this.washerConfig,program,this.panel,this.washerDraft,changed,draft.values[changed]):{...this.washerDraft,selector:draft.selector};
-          if(changed&&(!program.published||liveProgram))this.washerCommands.edit(context,this.washerDraft);
+          if(changed)this.washerCommands.edit(context,this.washerDraft);
           this.render(true);
-        },refresh:()=>{if(!current())return;if(this.washerDraft&&(!this.washerSelectedProgram?.published||liveProgram))void this.washerCommands.refresh(context,this.washerDraft);else void this.loadWasherConfig(context,epoch);},
+        },refresh:()=>{if(!current())return;if(this.washerDraft&&!modeOnly)void this.washerCommands.refresh(context,this.washerDraft);else void this.loadWasherConfig(context,epoch);},
         order:()=>{if(maySelect()&&this.washerDraft&&this.washerSelectedProgram?.isOrder&&this.washerCommands.canStart){this.washerReservationOpen=true;this.render(true);}},
         reserve:at=>{if(maySelect()&&this.washerReservationOpen&&this.washerDraft&&this.washerSelectedProgram?.isOrder&&this.washerCommands.canStart){this.washerReservationOpen=false;void this.washerCommands.start(context,this.washerDraft,at);}},
         cancelOrder:()=>{if(current())this.closeWasherOrder();},
@@ -3739,19 +4088,12 @@ export class App {
         if(content.dataset.headerStatus){const title=page.querySelector('.device-page-title');title?.querySelector('p')?.remove();title?.append(element('p','device-header-status',content.dataset.headerStatus));}
         if(layout!=='light'&&layout!=='light-group'&&!environment){
           this.applyOfficialCustomItems(content, document, device);
-          const omitted=new Set([...content.querySelectorAll<HTMLElement>('[data-siid][data-piid]')].map(n=>`${n.dataset.siid}.${n.dataset.piid}`));
-          for(const node of content.querySelectorAll<HTMLElement>('[data-bound-properties]'))for(const key of node.dataset.boundProperties!.split(' '))if(key)omitted.add(key);
-          for(const b of resolveDeviceCapabilities(this.panel).properties)if(b.kind==='reading')omitted.add(`${b.siid}.${b.piid}`);
-          const extraContext=this.context?{...this.context}:undefined,extraEpoch=this.panelEpoch;
-          const extraCurrent=()=>extraEpoch===this.panelEpoch&&sameContext(extraContext,this.context);
-          const extras=renderCategoryPage({device,panel:this.panel,busy:this.controlBusy,cached:this.panelIsCached,omit:omitted,write:(p,v)=>{if(extraCurrent())void this.setBoundProperty(p,v,device.did);},error:e=>{if(extraCurrent()){this.panelError=normalizeError(e);this.render(true);}}});
-          if(extras.querySelector('.device-control-unit'))content.append(extras);
         }
         body.append(content);
         page.dataset.visualAdapter = layout;
       } else if (hasCapabilityCategory(capabilityCategory(this.panel.specType))||resolveDeviceCapabilities(this.panel).privateFeatures.length>0) {
         const context=this.context?{...this.context}:undefined,epoch=this.panelEpoch;
-        const current=()=>epoch===this.panelEpoch&&sameContext(context,this.context);
+        const current=()=>epoch===this.panelEpoch&&sameContext(context,this.context)&&!this.presentationRoute.changed&&!this.panelIsCached;
         const content=renderCategoryPage({device,panel:this.panel,busy:this.controlBusy,cached:this.panelIsCached,
           artwork:()=>this.deviceArtwork(device),
           write:(property,value)=>{if(current())void this.setBoundProperty(property,value,device.did);},
@@ -3772,6 +4114,18 @@ export class App {
   private withUiResourceMetadata(stage: HTMLElement, document?: PanelDocument): HTMLElement {
     const page = stage.querySelector<HTMLElement>('.device-page');
     if (!page) return stage;
+    const device=this.currentDevice();
+    if (device && cachedDetailViews && !page.classList.contains('page-charging-station') && !page.querySelector('.outlet-energy-card') && hasMeter(device,this.panel)) {
+      const scroll=page.querySelector('.device-page-scroll');
+      const empty=scroll?.querySelector('.device-unavailable-card');
+      const stack=scroll?.querySelector('.device-card-stack') ?? scroll?.querySelector('.device-controls-region') ?? scroll;
+      if (stack) {
+        const history=!!detailEnergySelection(device,this.panel);
+        const card=cachedDetailViews.energyEntrance(this.energyData,this.panel,history,history && this.energyLoading);
+        if (empty) empty.replaceWith(card);
+        else stack.append(card);
+      }
+    }
     this.updatePanelReadMetadata(page);
     page.dataset.uiResourcesRoute = this.uiResources?.route.kind ?? 'unknown';
     page.dataset.uiResourcesSource = page.dataset.visualAdapter ? (document?.source === 'official-standard' ? 'local-adapter+official-standard' : 'local-adapter') : document?.source ?? 'local-adapter';
@@ -3792,45 +4146,35 @@ export class App {
   }
 
   private renderUiDocument(document: PanelDocument, device: Device): HTMLElement {
-    const context=this.context,epoch=this.panelEpoch,panel=this.panel!;
+    const context=this.context?{...this.context}:undefined,epoch=this.panelEpoch,panel=this.panel!;
+    const current=()=>epoch===this.panelEpoch&&sameContext(context,this.context)&&
+      this.panel?.did===device.did&&!this.presentationRoute.changed&&!this.panelIsCached;
     return detailViews().renderPanelDocument(document, {
-      device, panel, busy:this.panelIsCached,
-      write: (property, value) => { void this.setBoundProperty(property, value, device.did); },
-      error: error => { this.panelNotice = { tone: 'error', title: normalizeError(error).message }; this.render(); },
-      propertyEditor: (property, service, label) => this.renderPropertyEditor(property, service, device, label),
-      action: (action, service) => {
-        const label=dailyActionLabel(miotCategory(panel.specType),service,action);
-        if(!label||!context||!desktopActionShortcut(service,action))return;
-        const control=button(label,'button daily-action-button',()=>void this.submitDirectAction(context,epoch,{action,inputs:[]}),
-          action.name==='turn-off'?'power':action.name.includes('pause')?'pause':undefined);
-        control.disabled=!device.online||!!device.sharedReadOnly||this.panelIsCached||this.controlBusy;
-        return element('div','daily-action-row',control);
-      },
+      device,panel,busy:this.panelIsCached||this.controlBusy,
+      write:(property,value)=>{if(current())void this.setBoundProperty(property,value,device.did);},
+      error:error=>{if(current()){this.panelNotice={tone:'error',title:normalizeError(error).message};this.render();}},
+      propertyEditor:(property,service,label)=>this.renderPropertyEditor(property,service,device,label,current),
+      action:action=>{if(context&&current())void this.submitDirectAction(context,epoch,{action,inputs:[]});},
+      interactionEnded:()=>{if(current())this.render(true);},
     });
   }
 
   private applyOfficialCustomItems(content: HTMLElement, document: PanelDocument, device: Device): void {
-    const additions: ComponentNode[] = [];
     const siblingOrders = new Map<HTMLElement, HTMLElement[]>();
     for (const item of document.items) {
       if (!('binding' in item.props)) continue;
       const binding = item.props.binding;
       const matches = [...content.querySelectorAll<HTMLElement>('[data-control]')].filter(control => control.dataset.siid === String(binding.siid) && control.dataset.piid === String(binding.piid) && (control.closest<HTMLElement>('[data-bound-device-id]')?.dataset.boundDeviceId ?? device.did) === device.did);
-      if (!matches.length) {
-        const key=`${binding.siid}.${binding.piid}`;
-        const compound=[...content.querySelectorAll<HTMLElement>('[data-bound-properties]')].some(control=>control.dataset.boundProperties!.split(' ').includes(key)&&(control.closest<HTMLElement>('[data-bound-device-id]')?.dataset.boundDeviceId??device.did)===device.did);
-        if(!compound)additions.push(item);
-        continue;
-      }
+      // Metadata can order and label existing slots, never introduce another control.
+      if (!matches.length) continue;
       if (matches.length !== 1 || matches[0].dataset.control !== item.name) {
         document.diagnostics.push(`${binding.siid}.${binding.piid} keeps the composite semantics of its verified dedicated control; no duplicate control generated.`); continue;
       }
       const control = matches[0], label = item.props.label;
-      if (control.classList.contains('climate-socket-relay') || control.closest('.outlet-channel.is-climate-relay')) continue;
+      if (control.closest('.detail-power-card') || control.classList.contains('climate-socket-relay') || control.closest('.outlet-channel.is-climate-relay')) continue;
       // Reuse the compared visual node. Only its known title slot changes;
       // callbacks, dependency rules and surrounding cards remain the adapter's.
       const title = control.querySelector<HTMLElement>('.native-slider-heading strong,.air-temperature-heading strong,.air-choices-title,h3 strong,h3')
-        ?? control.closest('.detail-power-card')?.querySelector<HTMLElement>('.detail-power-label')
         ?? (control.classList.contains('native-power') ? control.closest('.switch-key-row')?.querySelector<HTMLElement>('.switch-key-label strong') : null);
       if (title) title.textContent = label;
       const named = [control, ...control.querySelectorAll<HTMLElement>('[aria-label]')].filter(node => node.hasAttribute('aria-label'));
@@ -3854,16 +4198,20 @@ export class App {
       markers.forEach((marker, index) => marker.replaceWith(order[index]));
     }
     if (siblingOrders.size > 1) document.diagnostics.push('The official custom order applies within one container; across cards the verified category layout is kept.');
-    if (additions.length) content.append(this.renderUiDocument({ ...document, items: additions }, device));
   }
 
   private renderGenericFunctions(device: Device, unverifiedLayout: boolean, document: PanelDocument): HTMLElement {
     if(!document.items.length)return deviceUnavailableContent(device);
-    const view = element('div', 'generic-functions');
+    const view = controlRegion();
+    view.classList.add('generic-functions');
+    const stack = cardStack('generic-content');
+    view.append(stack);
     view.dataset.referenceKind=unverifiedLayout?'capability':'observed';
-    view.append(element('div', 'generic-heading', element('span', '', 'Device features')));
-    const draftStatus = element('div', 'draft-status', element('span', '', 'Auto refresh is paused to keep unsaved input.'), button('Discard changes', 'button button-small button-quiet', () => { this.panelDrafts.clear(); this.render(); this.schedulePanelRefresh(); })); draftStatus.id = 'draft-status'; draftStatus.hidden = this.panelDrafts.size === 0; view.append(draftStatus);
-    view.append(this.renderUiDocument(document, device));
+    stack.append(element('div', 'generic-heading', element('span', '', 'Device features')));
+    const draftStatus = element('div', 'draft-status', element('span', '', 'Auto refresh is paused to keep unsaved input.'), button('Discard changes', 'button button-small button-quiet', () => { this.panelDrafts.clear(); this.render(); this.schedulePanelRefresh(); })); draftStatus.id = 'draft-status'; draftStatus.hidden = this.panelDrafts.size === 0; stack.append(draftStatus);
+    const controls=this.renderUiDocument(document,device);
+    if(!controls.childElementCount)return deviceUnavailableContent(device);
+    stack.append(controls);
     return view;
   }
 
@@ -3893,7 +4241,6 @@ export class App {
       control:(...args)=>app.control(...args),
       deviceArtwork:(...args)=>app.deviceArtwork(...args),
       nativeSlider:(...args)=>app.nativeSlider(...args),
-      nativeTemperatureControl:(...args)=>app.nativeTemperatureControl(...args),
       nativeClimateChoices:(...args)=>app.nativeClimateChoices(...args),
       lightTab:siid=>app.lightTabs.get(siid),
       selectLightTab:(siid,tab)=>{app.lightTabs.set(siid,tab);},
@@ -3938,10 +4285,14 @@ export class App {
       void this.setProperty(endpoint,desired);
       this.schedulePanelRefresh();
     }});
+    const projected=operation?.pending&&meaning!=='pause'
+      ?fromMotor?(meaning==='open'?100:meaning==='close'?0:undefined):requestedPosition:undefined;
     const sliderProperty=target?.access.includes('write')?target:position??target;
+    const showingTarget=projected!==undefined&&projected!==rawPosition||rawPosition===undefined&&!!target;
     const slider=sliderProperty&&this.control({name:'Slider',props:{
-      property:sliderProperty,label:'Curtain position',unit:'%',theme:'curtain',curtainOpening:bindings?.opening,
+      property:sliderProperty,label:showingTarget?'Target position':'Curtain position',unit:'%',theme:'curtain',curtainOpening:bindings?.opening,
       valueProperty:targetOp?.pending&&target?.access.includes('read')?target:position??target,
+      liveReadout:projected??rawPosition,previewLabel:'Target position',
     }},device);
     if(slider)view.append(slider);
     if(!bindings)return view;
@@ -3956,30 +4307,10 @@ export class App {
         choiceIcon:description=>options.get(description)==='double'?'curtain-open':options.get(description)==='single-left'?'back':'arrow',
       }},device));
     }
-    const projected=operation?.pending&&meaning!=='pause'
-      ?fromMotor?(meaning==='open'?100:meaning==='close'?0:undefined):Number(operation.target):undefined;
-    const paint=(current:number,goal:number)=>{
-      if(!slider||slider.dataset.interacting||rawPosition===undefined&&numericValue(raw?.target)===undefined&&projected===undefined)return;
-      const value=projected??(rawPosition===undefined?numericValue(raw?.target)!:current);
-      const output=slider.querySelector('.native-slider-value'),input=slider.querySelector<HTMLInputElement>('input');
-      if(input?.hasAttribute('data-unread'))return;
-      if(output)output.textContent=`${Math.round(value)}%`;
-      slider.dataset.displayPosition=value.toFixed(2);
-      slider.style.setProperty('--curtain-progress',`${value}%`);
-      if(input){input.value=String(projected??(motion.moving?goal:value));input.setAttribute('aria-valuetext',`${Math.round(value)}%`);}
-    };
     motion.attach(backdrop,motionKey,{position:rawPosition??numericValue(raw?.target),
-      target:projected??numericValue(raw?.target)??(status===1?100:status===2?0:undefined),
+      target:projected??curtainReportedTarget(raw,rawPosition,status),
       status,journey:curtainJourney(raw?.journey),pending:operation?.pending,paused:meaning==='pause',
-      revision:operation?.revision,outcome:operation?.outcome},paint,()=>{
-      const generation=motion.generation;
-      void this.readProperties(true).then(()=>{
-        if(!currentContext()||motion.generation!==generation)return;
-        const report=curtainBindings(this.confirmedPanels.get(device.did),device.controlServiceId);
-        const position=numericValue(report?.position),status=curtainStatus(report?.status);
-        if(position!==undefined&&status!==1&&status!==2)motion.reconcile(position);
-      });
-    });
+      revision:operation?.revision,outcome:operation?.outcome},undefined,()=>{if(currentContext())void this.readProperties(true);});
     return view;
   }
 
@@ -3991,19 +4322,15 @@ export class App {
     return detailViews().sharedDeviceViews.renderAirConditionerPage.call(this.presenterHost(), device);
   }
 
-  private nativeTemperatureControl(property: Property | undefined, device: Device, disabledByPower: boolean): HTMLElement {
-    return detailViews().sharedDeviceViews.nativeTemperatureControl.call(this.presenterHost(), property, device, disabledByPower);
-  }
-
   private nativeClimateChoices(property: Property | undefined, title: string, device: Device, disabledByPower: boolean): HTMLElement {
     return detailViews().sharedDeviceViews.nativeClimateChoices.call(this.presenterHost(), property, title, device, disabledByPower);
   }
 
-  private renderPropertyEditor(property: Property, service: Service, device: Device, title = property.description || property.name): HTMLElement {
+  private renderPropertyEditor(property: Property, service: Service, device: Device, title:string, current:()=>boolean): HTMLElement {
       title=devicePropertyLabel(property,title);
       // The schema's explicit-input slot retains the previous advanced form,
       // including write-only/string values and unbounded numeric properties.
-      const row = element('div', 'property-row');
+      const row = element('div', 'native-card device-control-unit property-row');
       row.dataset.control = 'PropertyEditor'; row.dataset.siid = String(property.siid); row.dataset.piid = String(property.piid); row.dataset.boundDeviceId = device.did;
       const label = element('label', 'property-label', title);
       const reading=propertyReading(property),recent=reading.source==='recent';
@@ -4016,15 +4343,19 @@ export class App {
         const reason = writeUnsupportedReason(property);
         if (reason) row.setAttribute('aria-description', [reported, reason].filter(Boolean).join(' · '));
         else {
-          const input = this.propertyInput(property, `property-${service.siid}-${property.piid}`);
+          const input = this.propertyInput(property,current, `property-${service.siid}-${property.piid}`);
           label.htmlFor = input.id;
-          input.disabled = !device.online || this.controlBusy;
-          const save = button('Apply', 'button button-small button-primary', () => {
+          const allowed=()=>current()&&!this.controlBusy&&!!this.currentDevice()?.online&&!this.currentDevice()?.sharedReadOnly;
+          input.disabled=!allowed();
+          const save = footerButton('Apply', () => {
+            if(!allowed())return;
             try { const value = coercePropertyInput(property, input.value); void this.setBoundProperty(property, value, device.did); }
             catch (error) { this.panelNotice = { tone: 'error', title: normalizeError(error).message }; this.render(); }
-          });
-          save.disabled = !device.online || this.controlBusy;
-          row.append(element('div', 'property-editor', input, save));
+          },'primary');
+          save.disabled=input.disabled;
+          const editor=actionFooter('property-editor',save);
+          editor.prepend(input);
+          row.append(editor);
           if (!property.access.includes('read')) input.setAttribute('aria-description', 'This property is write-only and cannot be read back; check the device itself.');
           if (property.valueRange) row.append(element('p', 'field-help', `Range ${property.valueRange[0]}–${property.valueRange[1]} · step ${property.valueRange[2]}`));
         }
@@ -4032,8 +4363,9 @@ export class App {
       return row;
   }
 
-  private propertyInput(property: Property, id: string): HTMLInputElement | HTMLButtonElement {
+  private propertyInput(property: Property, current:()=>boolean, id: string): HTMLInputElement | HTMLButtonElement {
     return propertyEditorInput(property,id,this.panelDrafts.get(id),value=>{
+      if(!current())return;
       this.panelDrafts.set(id,value);
       const draftStatus=document.getElementById('draft-status');
       if(draftStatus)draftStatus.hidden=false;
@@ -4083,7 +4415,8 @@ export class App {
     if(property.name==='color'&&!lightChannelBindings(panel,panel?.specType??device?.specType).some(({color})=>
       color?.siid===property.siid&&color.piid===property.piid))return false;
     const actual=(this.confirmedPanels.get(did)??panel)?.services.flatMap(s=>s.properties).find(p=>p.siid===property.siid&&p.piid===property.piid)??property;
-    if(!panel||!device?.online||device.sharedReadOnly||!actual.access.includes('write')||writeUnsupportedReason(actual))return false;
+    if(!panel||!device?.online||device.sharedReadOnly||!actual.access.includes('write')||
+      writeUnsupportedReason(actual)&&!(typeof value==='boolean'&&lightPowerWithoutReading(panel,actual)))return false;
     const opener=windowOpenerRails(panel,device.controlServiceId).find(rail=>rail.siid===actual.siid&&
       (rail.motor?.piid===actual.piid||rail.target?.piid===actual.piid));
     const key=this.operationKey(did,property.siid,property.piid);
@@ -4105,7 +4438,11 @@ export class App {
     if(observedAt!==undefined&&this.context?.did===panel.did){
       this.panelReadAt=observedAt;
       const device=this.currentDevice();
-      if(washerPageEligible(device,panel))this.washerReadAt=panel.washerRuntime?.state&&panel.washerRuntime.state!=='unknown'?observedAt:undefined;
+      if(washerPageEligible(device,panel)){
+        const live=panel.washerDrums?.some(drum=>drum.state!=='unknown')
+          ||panel.washerRuntime?.state&&panel.washerRuntime.state!=='unknown';
+        this.washerReadAt=live?observedAt:undefined;
+      }
       const category=device&&applianceDetailCategory(device,panel);
       if(category==='dishwasher'||category==='sterilizer')this.kitchenCycleReadAt=observedAt;
     }
@@ -4137,9 +4474,11 @@ export class App {
     if(this.context?.did===panel.did){
       if(this.recentPanel.epoch!==this.panelEpoch)this.recentPanel={epoch:this.panelEpoch,values:new Map()};
       const device=this.currentDevice(),now=Date.now(),values=this.recentPanel.values;
+      for(const [key,entry] of values)if(entry.expiresAt<=now)values.delete(key);
       if(!device?.online||device.sharedReadOnly)values.clear();
       else display={...panel,services:panel.services.map(s=>({...s,properties:s.properties.map(p=>{
-        const key=`${p.siid}:${p.piid}`,old=values.get(key);
+        const key=JSON.stringify([panel.did,panel.model,panel.specType,s.name,p.siid,p.piid,p.name,p.unit,p.format,
+          p.valueRange,p.valueList,p.access,p.unsupportedReason]),old=values.get(key);
         if(isReadableValue(p)){if(!carried.has(p))values.set(key,{value:p.value!,expiresAt:now+30000});return p;}
         if(p.code===-704042011||p.code===-704010000||!passive||old&&old.expiresAt<=now){values.delete(key);return p;}
         return old?{...p,recentObservation:old}:p;
@@ -4165,13 +4504,55 @@ export class App {
     if(this.context)this.render(true);
     this.homeCardChanged();
   }
-  private async propertyRequest(key:string,value:Json,read:boolean):Promise<PropertyReply>{
-    if(read)return this.propertyTransport(key,value,true);const revision=this.propertyOps.get(key)?.revision,[did]=parseOperationKey(key);
-    return this.serializeDevice(did,()=>this.propertyOps.get(key)?.revision!==revision||!this.propertyOps.get(key)?.pending?Promise.resolve({outcome:'pending' as const,message:'Replaced by a newer action'}):this.propertyTransport(key,value,false));
+  private propertyRequest(key:string,value:Json,read:boolean):Promise<PropertyReply>{
+    const revision = this.propertyOps.get(key)?.revision;
+    const [did, siid, piid] = parseOperationKey(key);
+    const response = read ? this.propertyTransport(key,value,true) :
+      this.serializeDevice(did,()=>this.propertyOps.get(key)?.revision!==revision||!this.propertyOps.get(key)?.pending?Promise.resolve({outcome:'pending' as const,message:'Replaced by a newer action'}):this.propertyTransport(key,value,false));
+    if (value !== true || siid !== 2 || piid !== 1 || revision === undefined ||
+      did !== this.context?.did || this.currentDevice()?.model !== 'xiaomi.airc.rr1r00') return response;
+    return response.then(reply => {
+      if (reply.outcome === 'confirmed') void this.refreshClimateModeAfterPower(key, revision);
+      return reply;
+    });
+  }
+  private async refreshClimateModeAfterPower(powerKey: string, revision: number): Promise<void> {
+    const context = this.context;
+    const device = this.currentDevice();
+    if (!context || device?.model !== 'xiaomi.airc.rr1r00' || !device.online || device.sharedReadOnly) return;
+    const epoch = this.panelEpoch;
+    const current = () => epoch === this.panelEpoch && sameContext(context, this.context) &&
+      this.propertyOps.get(powerKey)?.revision === revision && this.propertyOps.get(powerKey)?.outcome !== 'rejected' &&
+      !this.panelIsCached && !this.presentationRoute.changed && this.currentDevice()?.online && !this.currentDevice()?.sharedReadOnly;
+    const missingMode = () => {
+      const bindings = climateBindings(this.panel, undefined, device.controlServiceId);
+      const on = bindings?.on, mode = bindings?.mode;
+      if (!isReadableValue(on) || on.value !== true || this.operationKey(context.did,on.siid,on.piid) !== powerKey ||
+        !mode || mode.pending || mode.code === -704010000 ||
+        isReadableValue(mode) && mode.valueList?.some(choice => choice.value === mode.value)) return;
+      return mode;
+    };
+    if (!current() || !missingMode()) return;
+    try {
+      const fresh = await this.transport.readClimateMode(context);
+      if (!current() || !this.panel) return;
+      const mode = missingMode(), baseline = this.confirmedPanels.get(context.did);
+      if (!mode || !baseline || !isReadableValue(fresh) || fresh.code !== 0 ||
+        fresh.siid !== mode.siid || fresh.piid !== mode.piid || fresh.name !== mode.name ||
+        !mode.valueList?.some(choice => choice.value === fresh.value)) return;
+      const observed = { ...mode, value: fresh.value, code: 0, lastReported: undefined, recentObservation: undefined };
+      this.confirmedPanels.set(context.did, updateClimateMode(baseline, observed));
+      this.panel = updateClimateMode(this.panel, observed);
+      this.linkedPanels.set(context.did, this.panel);
+      this.render(true);
+    } catch (error) {
+      if (current()) this.handleSessionError(normalizeError(error));
+    }
   }
   private pendingDeviceSends=0;
   private serializeDevice<T>(did:string,send:()=>Promise<T>):Promise<T>{this.pendingDeviceSends++;const task=(this.deviceSends.get(did)??Promise.resolve()).then(send).finally(()=>{this.pendingDeviceSends--;});this.deviceSends.set(did,task.then(()=>{},()=>{}));return task;}
   private async propertyTransport(key:string,value:Json,read:boolean):Promise<PropertyReply>{
+    const panelEpoch=this.panelEpoch;
     const binding=this.propertyContexts.get(key);if(!binding)throw {kind:'staleContext',message:'The device is closed.'};
     const[did,siid,piid]=parseOperationKey(key),context={...binding.context},version=this.propertyOps.version;
     const current=()=>binding.homeEpoch===this.homeEpoch&&this.snapshot?.homeId===context.homeId&&this.snapshot.generation===context.generation;
@@ -4222,7 +4603,19 @@ export class App {
       if(!current())throw {kind:'staleContext',message:'The home has changed.'};
       if(result.panel.did!==did)throw {kind:'protocol',message:'The device read-back ID did not match; still waiting for confirmation.'};
       const actual=result.panel.services.find(service=>service.siid===(observed?.siid??siid))?.properties.find(property=>property.piid===(observed?.piid??piid));
-      this.acceptPanel(result.panel,version);
+      // A confirmation for an adjustment can carry mode metadata from before
+      // the focused mode read. Leave power and mode replies on their own path.
+      const before = result.panel.model === 'xiaomi.airc.rr1r00' && !(siid === 2 && (piid === 1 || piid === 2))
+        ? climateBindings(this.confirmedPanels.get(did))?.mode : undefined;
+      const readingId = observed ?? {siid,piid};
+      const panel = isReadableValue(before) && (before.siid !== readingId.siid || before.piid !== readingId.piid)
+        ? updateClimateMode(result.panel, before) : result.panel;
+      this.acceptPanel(panel,version);
+      if(!read&&confirmed&&cachedDetailViews&&this.propertyOps.get(key)?.target===value){
+        const controls=cachedDetailViews.bedControls(confirmed);
+        if(controls.axes.length&&p&&cachedDetailViews.bedCommandAvailable(controls,{property:p,value,momentary:false}))
+          this.followBedMotion(context,panelEpoch);
+      }
       if(submitOnly)return {outcome:'submitted',message:''};
       if(writeOnlyMotor)return {outcome:read&&actual?.code===0&&actual.value===expected?'confirmed':'pending',actual:undefined,message:result.message};
       return{outcome:(position?actual&&isReadableValue(actual)&&actual.value===value:result.verified)?'confirmed':'pending',actual:actual&&isReadableValue(actual)?actual.value:undefined,message:result.message};
@@ -4277,11 +4670,13 @@ export class App {
 
   private toiletSetting?:string;
   private directActions=new Set<string>();
-  private directActionKey(context:DeviceContext,epoch:number,{action,inputs}:{action:Action;inputs:Json[]}):string{
+  private directActionKey(context:DeviceContext,epoch:number,command:DirectCommand):string{
+    if('property' in command)return JSON.stringify([epoch,context.homeId,context.generation,context.did,'property',command.property.siid,command.property.piid,command.value]);
+    const {action,inputs}=command;
     return JSON.stringify([epoch,context.homeId,context.generation,context.did,action.siid,action.aiid,inputs]);
   }
-  private async submitDirectAction(context:DeviceContext,epoch:number,command:{action:Action;inputs:Json[]},allowed?:()=>boolean):Promise<void>{
-    const {action,inputs}=command,key=this.directActionKey(context,epoch,command);
+  private async submitDirectAction(context:DeviceContext,epoch:number,command:DirectCommand,allowed?:()=>boolean):Promise<void>{
+    const key=this.directActionKey(context,epoch,command);
     if(this.directActions.has(key))return;
     const current=()=>epoch===this.panelEpoch&&sameContext(context,this.context)&&!this.presentationRoute.changed;
     const queuedAt=Date.now();
@@ -4291,9 +4686,13 @@ export class App {
       const submitted=await this.serializeDevice(context.did,()=>{
         if(!current()||this.panelIsCached||!this.currentDevice()?.online||this.currentDevice()?.sharedReadOnly||allowed?.()===false||Date.now()-queuedAt>=30000)
           return Promise.resolve(false);
-        return this.transport.runAction(context,action.siid,action.aiid,inputs).then(()=>true);
+        if('property' in command)return this.transport.setProperty(context,command.property.siid,command.property.piid,command.value).then(()=>true);
+        return this.transport.runAction(context,command.action.siid,command.action.aiid,command.inputs).then(()=>true);
       });
-      if(submitted&&current())void this.readProperties();
+      if(submitted&&current()){
+        this.followBedMotion(context,epoch);
+        if(!this.bedMotion)void this.readProperties();
+      }
     }catch(error){if(current())this.handleSessionError(normalizeError(error));}
     finally{
       this.directActions.delete(key);
@@ -4303,6 +4702,7 @@ export class App {
 
   private async logout(): Promise<void> {
     if (this.logoutBusy) return;
+    this.feedbackGuide?.interrupt();
     this.cancelStartupMonitor();
     this.logoutBusy = true; this.render();
     try {
@@ -4311,15 +4711,16 @@ export class App {
       this.cancelHomeInventoryRead();
       if (this.loginTimer) clearTimeout(this.loginTimer);
       if (this.homeRefreshTimer) clearTimeout(this.homeRefreshTimer);
-      this.session = undefined;this.accountProfile=undefined;this.profileError=false;this.homes = []; this.selectedHomeId = ''; this.snapshot = undefined;
-      this.clearPanel(); this.resetLocalView(); this.homeError = undefined; this.loginError = undefined; this.loginState = 'idle'; this.homesLoading = false; this.homeBusy = false;
-    } catch (error) { this.homeError = normalizeError(error); }
+      this.session = undefined;this.accountProfile=undefined;this.profileError=false;this.homes = []; this.selectedHomeId = ''; this.feedback?.close();clearFeedbackCamera();this.snapshot = undefined;
+      this.homeRetryAt=this.loginRetryAt=0;
+      this.clearPanel(); this.resetLocalView(); this.homeError = undefined; this.loginState = 'idle'; this.homesLoading = false; this.homeBusy = false;
+    } catch (error) { showToast(document.body,normalizeError(error).message,false); }
     this.logoutBusy = false; this.render();
   }
-  private control(node: ControlNode, device: Device): HTMLElement {
+  private control(node: ControlNode, device: Device, allowed?:(property:Property)=>boolean): HTMLElement {
     const context=this.context?{...this.context}:undefined,epoch=this.panelEpoch;
     const current=()=>epoch===this.panelEpoch&&sameContext(context,this.context);
-    const control = renderControl(node, { device, busy:this.panelIsCached, write: (property, value) => { if(current())void this.setBoundProperty(property, value, device.did); }, error: error => { if(current()){this.panelNotice = { tone: 'error', title: normalizeError(error).message }; this.render();} },interactionEnded:()=>{if(current())this.render(true);} });
+    const control = renderControl(node, { device, busy:this.panelIsCached, write: (property, value) => { if(current()&&allowed?.(property)!==false)void this.setBoundProperty(property, value, device.did); }, error: error => { if(current()){this.panelNotice = { tone: 'error', title: normalizeError(error).message }; this.render();} },interactionEnded:()=>{if(current())this.render(true);} });
     control.dataset.boundDeviceId = device.did;
     return control;
   }

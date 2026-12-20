@@ -1,8 +1,9 @@
+import {brightnessPercent} from '../controls/brightness-value';
 import {missingReadingText} from '../layout/readings';
 import {button,element} from '../dom';
 import {bindRangeInteraction,brightnessSurface,curtainSliderSurface,setRangeReadout,temperatureSurface,type CurtainOpening} from '../controls/adjustment-surfaces';
 import {controlHeading} from '../controls/control-heading';
-import {captureCardHeader} from './card-size-motion';
+import {captureLateTemplate} from './card-size-motion';
 import type {CardControlBounds} from './card-metrics';
 
 export type CardValue = number | boolean | string | null | CardValue[] | { [key:string]:CardValue };
@@ -30,6 +31,14 @@ export interface CardReading {text:string;source?:string}
 interface ControlNode {root:HTMLElement;update:(control:CardControl,activate:Activate,reading?:CardReading)=>void;cancel:()=>void}
 interface Mounted {header:HTMLElement;body:HTMLElement;key:string;nodes:Map<string,ControlNode>;presentation?:CardPresentation;interactive:boolean;activate:Activate;size?:string;awaitingLargeHeader?:boolean}
 const mounted=new WeakMap<HTMLElement,Mounted>(),sizes=new WeakMap<HTMLElement,CardControlBounds>();
+// The size menu has already verified a dedicated layout. Reserve just the
+// header while the first reading is in flight, never a speculative control.
+const expected=new WeakSet<HTMLElement>();
+export function expectCardTemplate(card:HTMLElement){expected.add(card);}
+export function settleCardTemplate(card:HTMLElement){
+ const bounds=sizes.get(card);
+ if(bounds&&expected.delete(card)&&card.classList.contains('card-template-waiting'))fitCardControls(card,bounds);
+}
 const equal=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 const numberText=(v:unknown,unit='')=>typeof v==='number'&&Number.isFinite(v)?`${Number(v.toFixed(3))}${unit}`:undefined;
 const hasTrack=(control:CardControl|undefined)=>control?.kind==='slider'||control?.appearance==='temperature';
@@ -61,21 +70,24 @@ export function fitCardControls(card:HTMLElement,bounds:CardControlBounds,animat
   }
   return height>=required;
  };
- const normal=fits(false),compact=!normal;
+ const normal=fits(false),compact=!!p&&!normal;
  const shown=card.dataset.cardSize==='large'&&(normal||fits(true));
  const header=shown&&state.header.querySelector('.device-shortcut')!==null;
  const size=card.dataset.cardSize,previous=state.size;
- if(previous!==size)state.awaitingLargeHeader=animateSize&&previous==='medium'&&size==='large';
+ if(previous!==size)state.awaitingLargeHeader=animateSize&&size==='large';
  state.size=size;
  // The template can arrive after the resize has started. Capture its old position just before swapping layouts.
- const moveHeader=shown!==card.classList.contains('has-card-template')&&
-  (state.awaitingLargeHeader||animateSize&&previous==='large'&&size==='medium') ? captureCardHeader(card) : undefined;
+ if(size!=='large'||p)expected.delete(card);
+ const waiting=expected.has(card);
+ const completing=shown||(!waiting&&card.classList.contains('card-template-waiting'));
+ const moveHeader=completing&&previous===size&&state.awaitingLargeHeader ? captureLateTemplate(card,bounds) : undefined;
+ card.classList.toggle('card-template-waiting',waiting);
  if(shown)state.awaitingLargeHeader=false;
  card.classList.toggle('has-card-template',shown);card.classList.toggle('has-template-header',header);card.classList.toggle('card-template-compact',compact);
  card.classList.toggle('has-template-track',shown&&bottomTrack);
  card.classList.toggle('has-template-readings',shown&&bottomReadings);
  state.header.hidden=!header;state.body.hidden=!shown;
- moveHeader?.(state.body);
+ moveHeader?.();
  state.header.inert=state.body.inert=!shown||!state.interactive;
  if(!shown||!state.interactive)for(const node of state.nodes.values())node.cancel();
 }
@@ -89,7 +101,9 @@ function createControl(graphic:CardGraphic,header=false):ControlNode{
  const showRange=(value:number|null=range?Number(range.value):null)=>{
   if(!range||!model.range)return;
   const fill=value===null?0:100*(value-model.range.min)/(model.range.max-model.range.min);
-  const caption=numberText(value,model.range.unit);
+  const displayed=value!==null && model.appearance?.endsWith('brightness') && model.range.unit==='%'
+    ?brightnessPercent(value,model.range.min,model.range.max):value;
+  const caption=numberText(displayed,model.range.unit);
   setRangeCaption?.(caption);
   setRangeReadout(range,caption);
   range.style.setProperty('--fill',`${fill}%`);
