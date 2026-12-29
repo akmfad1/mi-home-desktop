@@ -81,12 +81,12 @@ pub fn acknowledge_app_update(id: String) -> Result<()> {
 }
 #[tauri::command]
 pub fn open_app_release_notes() -> Result<()> {
-    open_project_url("https://github.com/ALittlePandaMan/mijia-desktop/releases")
+    open_project_url("https://github.com/akmfad1/mi-home-desktop/releases")
 }
 #[tauri::command]
 pub fn open_app_project(page: String) -> Result<()> {
     open_project_url(match page.as_str() {
-        "github" => "https://github.com/ALittlePandaMan/mijia-desktop",
+        "github" => "https://github.com/akmfad1/mi-home-desktop",
         "issues" => "https://github.com/akmfad1/mi-home-desktop/issues",
         _ => return Err(issue("Invalid project link.")),
     })

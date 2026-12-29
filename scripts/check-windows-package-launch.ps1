@@ -104,7 +104,7 @@ if ((Test-Path -LiteralPath $uninstallRegistry) -or (Test-Path -LiteralPath $tel
     throw 'The smoke runner must start without an existing machine installation.'
 }
 $version = (Get-Content -LiteralPath 'package.json' -Raw | ConvertFrom-Json).version
-$prefix = "mijia-desktop-v$version-windows-x64"
+$prefix = "mi-home-desktop-v$version-windows-x64"
 $work = Join-Path $env:RUNNER_TEMP ('mijia-package-smoke-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work | Out-Null
 

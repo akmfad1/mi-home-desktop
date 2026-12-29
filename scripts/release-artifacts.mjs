@@ -4,8 +4,8 @@ import {createHash} from 'node:crypto';
 import {verifyUpdateSignature} from './updater-signatures.mjs';
 const version=JSON.parse(fs.readFileSync('package.json','utf8')).version;
 const platforms=['windows-x64'];
-const packages=['setup.exe','portable.zip'].map(suffix=>`mijia-desktop-v${version}-windows-x64-${suffix}`);
-const telemetrySources=`mijia-desktop-v${version}-windows-x64-telemetry-sources.zip`;
+const packages=['setup.exe','portable.zip'].map(suffix=>`mi-home-desktop-v${version}-windows-x64-${suffix}`);
+const telemetrySources=`mi-home-desktop-v${version}-windows-x64-telemetry-sources.zip`;
 const expectedFiles=new Set([...packages.flatMap(file=>[file,file+'.sig']),telemetrySources]);
 const output=path.resolve('release-assets');fs.mkdirSync(output,{recursive:true});
 const artifacts=[];
@@ -24,10 +24,10 @@ const platformsForUpdate={};
 for(const [index,file] of packages.entries()){
  const signature=fs.readFileSync(path.join(output,file+'.sig'),'utf8').trim();
  verifyUpdateSignature(path.join(output,file),signature,version);
- platformsForUpdate[index===0?'windows-x86_64':'windows-x86_64-portable']={url:`https://github.com/ALittlePandaMan/mijia-desktop/releases/download/v${version}/${file}`,signature};
+ platformsForUpdate[index===0?'windows-x86_64':'windows-x86_64-portable']={url:`https://github.com/akmfad1/mi-home-desktop/releases/download/v${version}/${file}`,signature};
 }
 const changelog=fs.readFileSync('CHANGELOG.md','utf8');
-const notes=changelog.split(/^## /m).find(section=>section.startsWith(version)||section.startsWith(`[${version}]`))?.trim().slice(0,16000)??`米家Desktop ${version}`;
+const notes=changelog.split(/^## /m).find(section=>section.startsWith(version)||section.startsWith(`[${version}]`))?.trim().slice(0,16000)??`Mi Home Desktop ${version}`;
 fs.writeFileSync(path.join(output,'latest.json'),JSON.stringify({version,notes,pub_date:new Date().toISOString(),platforms:platformsForUpdate},null,2)+'\n');
 artifacts.sort((a,b)=>a.file.localeCompare(b.file,'en'));
 fs.writeFileSync(path.join(output,'SHA256SUMS'),artifacts.map(a=>`${a.sha256}  ${a.file}`).join('\n')+'\n');

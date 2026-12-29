@@ -100,9 +100,9 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdBQkI1RUJDMDAwQkFFQjUKUldTMXJnc0F2RjY3ZXRGSEpDMVV4dVlRRDRmNlhvR0w5SUdlOWhVWTJqT2I3cDdCN0NlcDBCV08K",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDAyRjI4OUU5RjFGQ0IwMTQKUldRVXNQeng2WW55QWp2OHRpUmwwNksvNFlDNXJJWTlNZi8zNk9lMkVjZzY4RUQzMDVDMzNYWnMK",
       "endpoints": [
-        "https://github.com/ALittlePandaMan/mijia-desktop/releases/latest/download/latest.json"
+        "https://github.com/akmfad1/mi-home-desktop/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "quiet"

@@ -14,7 +14,7 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 
 pub mod portable;
 pub mod result;
-const REPOSITORY: &str = "ALittlePandaMan/mijia-desktop";
+const REPOSITORY: &str = "akmfad1/mi-home-desktop";
 const MAX_PACKAGE: u64 = 256 * 1024 * 1024;
 
 #[derive(Clone, Serialize)]
@@ -256,7 +256,7 @@ impl Updates {
             .map_err(|_| issue("The update manifest or signature is invalid."))?
             .ok_or_else(|| issue("The update version information is inconsistent."))?;
         let name = format!(
-            "mijia-desktop-v{remote}-windows-x64-{}",
+            "mi-home-desktop-v{remote}-windows-x64-{}",
             if kind == "portable" {
                 "portable.zip"
             } else {

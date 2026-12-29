@@ -37,7 +37,7 @@ Mi Home Desktop supports **Windows 10 and 11 (x64)** and requires Microsoft Edge
 
 - **Portable (`mi-home-desktop-v…-windows-x64-portable.zip`).** Extract the entire archive into one folder and run `mijia-desktop.exe`. No installation is needed. For hardware telemetry the app uses an installed telemetry service, or falls back to Windows user-mode APIs and AIDA64 shared memory when enabled.
 - **Installer.** This repository does not publish an installer yet, because building its telemetry service needs .NET SDK 10.0.404. You can [build it from source](#run-from-source).
-- **In-app updates** still point to the upstream repository. Updating from **About** replaces this build with the upstream release, without this branch's changes. Check this repository's releases for new builds of this branch.
+- **In-app updates** point to signed releases on this repository (`akmfad1/mi-home-desktop`) and work from **Settings → About** for both the portable archive and the installer. If you are running an earlier build of this branch, download a new release manually once from [this repository's releases](https://github.com/akmfad1/mi-home-desktop/releases/latest) so future updates apply in-app.
 
 After launching the app, scan the QR code with the Xiaomi Home mobile app, confirm sign-in, and choose a home. Available controls depend on the device model, firmware, and account permissions. [Platform support and data](docs/PLATFORMS.md) · [In-app updates](docs/APP_UPDATES.md) · [Device coverage](docs/DEVICE_COVERAGE.md)
 
